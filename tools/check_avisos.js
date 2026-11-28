@@ -115,7 +115,10 @@ function timesRev() {
 }
 
 // De que prefab es cada arista, como loadRoutePrefabs de app.js: con
-// ROUTE_PREFABS_REV en 0 la app no lo pide de R2 y aca tampoco.
+// ROUTE_PREFABS_REV en 0 la app no lo pide de R2 y aca tampoco. Con
+// TRUCKDASH_PREFABS_DIR, el de esa carpeta (<dir>/<variante>/route-graph-
+// <variante>-prefabs.bin, como r2-upload-prefabs del taller): para ver los
+// avisos con las rotondas marcadas ANTES de subirlo y de subir el numero.
 function prefabsRev() {
   const m = fs.readFileSync(path.join(APP, 'app.js'), 'utf8').match(/const ROUTE_PREFABS_REV = (\d+);/);
   return m ? Number(m[1]) : 0;
@@ -203,8 +206,11 @@ async function main() {
       const tb = await bajar(`${BASE}/${v}/route-graph-${v}-times.bin?v=${mapRev(v)}&g=${graphRev()}&t=${timesRev()}`);
       g.edgeT = h.pure.decodeTimesBin(tb.buffer.slice(tb.byteOffset, tb.byteOffset + tb.byteLength), decoded.n, decoded.ne);
     }
-    if (prefabsRev()) {
-      const pb = await bajar(`${BASE}/${v}/route-graph-${v}-prefabs.bin?v=${mapRev(v)}&g=${graphRev()}&p=${prefabsRev()}`);
+    const prefabsLocal = process.env.TRUCKDASH_PREFABS_DIR;
+    if (prefabsRev() || prefabsLocal) {
+      const pb = prefabsLocal
+        ? fs.readFileSync(path.join(prefabsLocal, v, `route-graph-${v}-prefabs.bin`))
+        : await bajar(`${BASE}/${v}/route-graph-${v}-prefabs.bin?v=${mapRev(v)}&g=${graphRev()}&p=${prefabsRev()}`);
       g.edgePrefab = h.pure.decodePrefabsBin(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
       if (h.pure.decodePrefabRoundabouts) g.edgeRoundabout = h.pure.decodePrefabRoundabouts(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
       if (!g.edgePrefab) throw new Error(`check_avisos: el -prefabs.bin de ${v} no es de este grafo`);

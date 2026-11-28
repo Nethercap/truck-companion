@@ -106,7 +106,7 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   22-10; los de antes no lo tienen). Si se regenera el grafo, se regeneran y
   suben los cinco juntos (`rebuild_graphs_only.py` del taller) y se sube
   `ROUTE_GRAPH_V3_REV` en `app.js` (8 desde el 24-11, con `ROUTE_PREFABS_REV`
-  en 1), no `mapDataVersion` (haria bajar de nuevo los tiles): un grafo del constructor de hoy sin su `-prefabs.bin` deja otra vez
+  en 2 desde el 28-11, con las rotondas marcadas), no `mapDataVersion` (haria bajar de nuevo los tiles): un grafo del constructor de hoy sin su `-prefabs.bin` deja otra vez
   la vuelta de Kiel (ver el ruteo). Los prefabs sin navCurves que lista el
   log del constructor (unidos todos contra todos, sin contramano) son
   patios, estaciones y talleres de dos nodos, y 15 `cross_temp` de ProMods.
@@ -688,7 +688,13 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   que la forma no reconoce (los de ATS) sigue avisando el giro. Los archivos
   salen con `generar_prefabs.py` del taller (corta si el v3 o el color no son
   los publicados) y se pide el nuevo subiendo `ROUTE_PREFABS_REV`, despues de
-  subirlos a R2. "Build my map" los marca desde la proxima version del cliente.
+  subirlos a R2: en R2 desde el 28-11 (`ROUTE_PREFABS_REV` 2), 20 variantes;
+  ats_161 sigue sin la seccion (no hay parse en el taller) y ahi la web hace lo
+  de antes. `TRUCKDASH_PREFABS_DIR` (check_avisos) y `--prefabs` (simulador)
+  prueban unos sin subir. En check_avisos: ETS2 con 13 rotondas nuevas y 3
+  "keep left" que pasan a rotonda en el mismo nodo (Kaliningrad, Valmiera,
+  Zenica), dibujadas con las calles ocultas, todas con la salida bien contada;
+  ATS igual. "Build my map" los marca desde la proxima version del cliente.
   Sin un nodo de la ruta antes de la entrada (recalculada a pocos metros: la
   ruta arranca en el tramo del camion, `startArcForHeading`, y sin lo
   recorrido) la entrada no se miraba como entrada y la rotonda salia como
