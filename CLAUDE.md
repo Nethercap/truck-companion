@@ -668,6 +668,27 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   una de tres brazos la primera salida dobla una vez y la segunda rodea media
   isla (0 y 48 grados de mas en la de Zurich, reporte #63, que se callaba).
   El simulador cuenta igual las salidas por angulo (`salidaPorAngulo`).
+  Prefabs de rotonda marcados por el constructor (28-11): `es_rotonda` de
+  `client/mapbuild/build_route_graph.py` mira la ruta del prefab en
+  prefabDescriptions (la palabra round o roundabout, o round2/round3 de
+  ProMods: en ETS2 1.62 son 194 de 3.165, en ATS 22, con ProMods 375) y
+  `write_prefabs` agrega al final del `-prefabs.bin` una seccion `TDRB` con una
+  marca por arista. La version sigue en 1 y la web de antes lee solo el color,
+  asi que no se rompe nada (`decodePrefabRoundabouts`, `routeGraph.edgeRoundabout`,
+  `roundaboutEdge` en el ctx). En `detectRoundabout` la marca saltea solo las
+  pruebas de las curvas (dos que rodeen la isla y la de la ruta): siguen los
+  brazos redondos, 150 m y la isla. Con la marca sola, en ATS se contaban mal
+  18 de 43 (los `us_divide_roundabout` de los distribuidores) y en ETS2 se
+  tomaban prefabs largos con "round" en el nombre que la ruta cruza derecho.
+  Asi, en 300 rutas por juego (semilla 7, con los archivos marcados): ETS2
+  anuncia 588 rotondas en vez de 242 (582 con la misma salida que el conteo por
+  angulo, que es otro metodo), ATS 22 en vez de 18; `giro_sin_aviso` de ETS2
+  173 -> 164 y de los 108 giros que se van, todos pasan a rotonda o se corren.
+  La regla de la T con la calle oculta no mira la marca: en un prefab marcado
+  que la forma no reconoce (los de ATS) sigue avisando el giro. Los archivos
+  salen con `generar_prefabs.py` del taller (corta si el v3 o el color no son
+  los publicados) y se pide el nuevo subiendo `ROUTE_PREFABS_REV`, despues de
+  subirlos a R2. "Build my map" los marca desde la proxima version del cliente.
   Sin un nodo de la ruta antes de la entrada (recalculada a pocos metros: la
   ruta arranca en el tramo del camion, `startArcForHeading`, y sin lo
   recorrido) la entrada no se miraba como entrada y la rotonda salia como

@@ -53,7 +53,7 @@ def test_prefabs_un_color_por_prefab_distinto_de_los_vecinos(tmp_path):
     prefab = [7, 7, 7, 9, 0, 4, 0]
     ruta = tmp_path / "g-prefabs.bin"
     stats = write_prefabs(nodos, aristas, prefab, str(ruta))
-    assert stats == {"aristas": 7, "de_prefab": 5, "prefabs": 3, "colores": 2}
+    assert stats == {"aristas": 7, "de_prefab": 5, "prefabs": 3, "colores": 2, "de_rotonda": 0}
     buf = ruta.read_bytes()
     assert buf[:4] == b"TDPF"
     assert struct.unpack_from("<III", buf, 4) == (1, 7, 7)
@@ -63,6 +63,40 @@ def test_prefabs_un_color_por_prefab_distinto_de_los_vecinos(tmp_path):
     assert color[4] == color[6] == 0
     assert color[5] != 0
     assert len(buf) % 4 == 0
+    # sin rotondas no hay seccion de marcas: el archivo es el de siempre
+    assert len(buf) == 16 + 8
+
+
+def test_prefabs_marca_las_rotondas_al_final(tmp_path):
+    # El prefab 9 es una rotonda (por su nombre). La marca va en una seccion
+    # despues del color: lo de antes queda igual, y la web vieja lee solo eso.
+    nodos = [[0, 0]] * 7
+    aristas = [[0, 1, 10, 2, 1], [1, 2, 10, 2, 1], [2, 0, 10, 0, 1], [2, 3, 10, 0, 1],
+               [3, 5, 100, 0, 6], [5, 6, 10, 0, 1], [6, 0, 900, 1, 80]]
+    prefab = [7, 7, 7, 9, 0, 4, 0]
+    sin, con = tmp_path / "sin.bin", tmp_path / "con.bin"
+    write_prefabs(nodos, aristas, prefab, str(sin))
+    stats = write_prefabs(nodos, aristas, prefab, str(con), rotondas={9})
+    assert stats["de_rotonda"] == 1
+    viejo, buf = sin.read_bytes(), con.read_bytes()
+    assert buf[:len(viejo)] == viejo
+    assert buf[len(viejo):len(viejo) + 4] == b"TDRB"
+    assert struct.unpack_from("<I", buf, len(viejo) + 4)[0] == 7
+    assert struct.unpack_from("<7B", buf, len(viejo) + 8) == (0, 0, 0, 1, 0, 0, 0)
+    assert len(buf) % 4 == 0
+
+
+def test_es_rotonda_por_el_nombre_del_prefab():
+    es = build_route_graph.es_rotonda
+    assert es("prefab2/round_temp/un/un_round_1-1_x_1-1_40m.ppd")
+    assert es("prefab2/cross_temp/ger/ger_r1_x_r1_y_sw_round_narrow_tmpl.ppd")  # Zurich, reporte #63
+    assert es("prefab2/cross_temp/balt/roundabout/balt_r2_x_r1_t_round_narrow_tmpl.ppd")
+    assert es("prefab/fork_temp/us_divide_roundabout_0-2_0-2_tmpl.ppd")
+    assert es("prefab/x/round2_entry.ppd")
+    assert not es("prefab2/depot/underground_parking_01.ppd")
+    assert not es("prefab2/x/ground_level_cross.ppd")
+    assert not es("prefab2/cross_temp/ger/ger_r1_x_r1.ppd")
+    assert not es(None)
 
 
 def armar(tmp_path, nodos, calles, prefabs, descripciones=()):

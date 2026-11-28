@@ -206,6 +206,7 @@ async function main() {
     if (prefabsRev()) {
       const pb = await bajar(`${BASE}/${v}/route-graph-${v}-prefabs.bin?v=${mapRev(v)}&g=${graphRev()}&p=${prefabsRev()}`);
       g.edgePrefab = h.pure.decodePrefabsBin(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
+      if (h.pure.decodePrefabRoundabouts) g.edgeRoundabout = h.pure.decodePrefabRoundabouts(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
       if (!g.edgePrefab) throw new Error(`check_avisos: el -prefabs.bin de ${v} no es de este grafo`);
     }
     h.mod.setLanes(await bajarCarriles(h.pure, v, decoded));

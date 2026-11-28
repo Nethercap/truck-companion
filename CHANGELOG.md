@@ -4,6 +4,12 @@ Changes to the Truck Dash client, newest first. Each release on GitHub
 shows its own section from this file. The web app at trucksim-dash.com
 updates on its own and is not versioned here.
 
+## Unreleased
+
+- Build my map: roundabout prefabs are marked in the map you build (by the name of the prefab),
+  so the dashboard announces "take the 2nd exit" also at small roundabouts it didn't recognize
+  before, like three-arm ones or those with a hidden road on one arm. Build the map again to get it.
+
 ## 1.5.50 (2026-11-27)
 
 - Build my map: the build log now lists the roads whose lanes the builder doesn't recognize

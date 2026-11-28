@@ -3615,9 +3615,16 @@ async function loadRoutePrefabs(base, v, game, decoded, graph, local) {
   try {
     const res = await fetch(`${base}-prefabs.bin${v}&g=${ROUTE_GRAPH_V3_REV}&p=${ROUTE_PREFABS_REV}`, { priority: 'low' });
     if (!res.ok) return;
-    const data = decodePrefabsBin(await res.arrayBuffer(), decoded.n, decoded.ne);
-    // La ruta calculada sin el (vueltas de Kiel, tocos) se rehace con el
-    if (data && currentGame === game && routeGraph === graph) { graph.edgePrefab = data; currentRouteTarget = null; routeForcedReason = 'road_data'; }
+    const buf = await res.arrayBuffer();
+    const data = decodePrefabsBin(buf, decoded.n, decoded.ne);
+    // La ruta calculada sin el (vueltas de Kiel, tocos) se rehace con el.
+    // Con las rotondas marcadas (decodePrefabRoundabouts, desde el 28-11),
+    // detectRoundabout reconoce las que la forma no dice.
+    if (data && currentGame === game && routeGraph === graph) {
+      graph.edgePrefab = data;
+      graph.edgeRoundabout = decodePrefabRoundabouts(buf, decoded.n, decoded.ne);
+      currentRouteTarget = null; routeForcedReason = 'road_data';
+    }
   } catch (e) { /* sin el archivo: uTurnPairs, como antes */ }
 }
 
@@ -5328,7 +5335,11 @@ function findUpcomingTurn(heading) {
     : (cum[here] >= 15 ? bearingBetween(pointAt(cum[here] - 15), pts[here]) : null);
   // stubs: los brazos de prefab con la calle oculta (prefabStubs), para la
   // cruz con el brazo de enfrente oculto (detectManeuver, Bakersfield).
-  const graph = routeGraph ? { nodes: routeGraph.nodes, nodeXY: routeGraph.nodeXY, adjacency: routeGraph.adjacency, incoming: routeGraph.incoming, stubs: prefabStubs(routeGraph) } : {};
+  // roundaboutEdge: si a -> b es de un prefab de rotonda (por su nombre, en el
+  // -prefabs.bin), para detectRoundabout y la T con la otra calle oculta.
+  const marcas = routeGraph && routeGraph.edgeRoundabout;
+  const roundaboutEdge = marcas ? (a, b) => { const k = routeGraph.dirEdge(a, b); return k !== -1 && marcas[routeGraph.adjEdge[k]] === 1; } : null;
+  const graph = routeGraph ? { nodes: routeGraph.nodes, nodeXY: routeGraph.nodeXY, adjacency: routeGraph.adjacency, incoming: routeGraph.incoming, stubs: prefabStubs(routeGraph), roundaboutEdge } : {};
   // La curva de un tramo del grafo (para reconocer rotondas de un prefab).
   const edgeLine = routeGraph ? (a, b) => {
     const k = routeGraph.dirEdge(a, b);
@@ -5359,7 +5370,7 @@ function findUpcomingTurn(heading) {
   let lastKeep = null; // ultimo "keep" por carriles, aunque haya quedado atras (NAV_LANE_KEEP_REPEAT_M)
   const passed = []; // cruces sin aviso de aca al proximo giro: [i, iEnd] (ver sideExitToward)
   const roundaboutAt = (i, iEnd) => graph.adjacency
-    ? detectRoundabout({ pts, cum, i, iEnd, adjacency: graph.adjacency, incoming: graph.incoming, nodeAt: graph.nodeXY, edgeLine, bearingBetween, stubs: graph.stubs }) : null;
+    ? detectRoundabout({ pts, cum, i, iEnd, adjacency: graph.adjacency, incoming: graph.incoming, nodeAt: graph.nodeXY, edgeLine, bearingBetween, stubs: graph.stubs, roundaboutEdge: graph.roundaboutEdge }) : null;
   for (let i = 1; i < pts.length - 1; i++) {
     if (cum[i] - cum[here] > NAV_TURN_LOOKAHEAD_M) break;
     if (pts[i][3] !== 1) continue; // no es interseccion: una curva no es un giro
@@ -5387,7 +5398,7 @@ function findUpcomingTurn(heading) {
       i = Math.max(iEnd, rb.leave);
       continue;
     }
-    const ctx = { pts, cum, pointAt, bearingBetween, nodes: graph.nodes, nodeXY: graph.nodeXY, adjacency: graph.adjacency, incoming: graph.incoming, stubs: graph.stubs, edgeLine, laneTurn, laneMask,
+    const ctx = { pts, cum, pointAt, bearingBetween, nodes: graph.nodes, nodeXY: graph.nodeXY, adjacency: graph.adjacency, incoming: graph.incoming, stubs: graph.stubs, roundaboutEdge: graph.roundaboutEdge, edgeLine, laneTurn, laneMask,
       turnThreshold: NAV_TURN_ANGLE_THRESHOLD_DEG, legM: NAV_TURN_LEG_M, forkLegM: NAV_FORK_LEG_M };
     // Si ahi no hay nada que avisar, el prefab entero, de punta a punta de
     // su curva (junctionManeuver): partida en dos, una T se callaba.
