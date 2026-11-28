@@ -165,6 +165,7 @@ async function cargarVariante(v, cache, H) {
     : prefabsRev() ? await archivo(`${v}-m${m}-prefabs-g${rev}-p${prefabsRev()}.bin`, `${BASE}/${v}/route-graph-${v}-prefabs.bin?v=${m}&g=${rev}&p=${prefabsRev()}`) : null;
   if (pb) {
     g.edgePrefab = H.pure.decodePrefabsBin(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
+    if (H.pure.decodePrefabRoundabouts) g.edgeRoundabout = H.pure.decodePrefabRoundabouts(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
     if (!g.edgePrefab) throw new Error(`el -prefabs.bin de ${v} no es de este grafo`);
   }
   // Los carriles, como loadRouteLanes: con ellos salen los "keep" de seguir
@@ -658,7 +659,7 @@ function analizarRuta(ctx, ruta, hallazgos) {
     if (r.kind !== 'roundabout' || !r.pasada) continue;
     const verdad = salidaPorAngulo(ctx, pts, r.k, ctx.manoIzq(r.node));
     if (!verdad || verdad.exit == null) { add('rotonda_sin_verificar', { donde: xy(r.node), exit: r.exit, motivo: verdad ? verdad.motivo : 'sin anillo ni prefab' }); continue; }
-    ctx.rotondas.push({ v: ctx.v, donde: xy(r.node), app: r.exit, angulo: verdad.exit, tipo: verdad.tipo, brazos: verdad.brazos, dobla: r.verdad ? Math.round(r.verdad.delta) : null });
+    ctx.rotondas.push({ v: ctx.v, ruta: nombre, donde: xy(r.node), app: r.exit, angulo: verdad.exit, tipo: verdad.tipo, brazos: verdad.brazos, dobla: r.verdad ? Math.round(r.verdad.delta) : null });
     if (verdad.exit !== r.exit) add('rotonda_salida_distinta', { donde: xy(r.node), app: r.exit, porAngulo: verdad.exit, tipoRotonda: verdad.tipo, brazos: verdad.brazos, mismoNodo: verdad.mismoNodo, porLargo: verdad.porLargo });
   }
   return { sim, lista, cruces };

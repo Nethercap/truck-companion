@@ -135,7 +135,7 @@ def write_times(node_list, edges, path):
     return {"aristas": len(edges), "con_decimas": sum(1 for t in tenths if t)}
 
 
-def write_prefabs(node_list, edges, prefab_ids, path):
+def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None):
     """De que prefab es cada arista ("TDPF" v1), en un archivo aparte del
     grafo: la web toma como vuelta en U llegar a un nodo por una arista de un
     prefab y salir por otra del mismo (se sale del prefab ahi y se vuelve a
@@ -148,9 +148,17 @@ def write_prefabs(node_list, edges, prefab_ids, path):
     repite el de ningun prefab con el que comparte un nodo: un byte por
     arista, y en un nodo, mismo color es mismo prefab.
 
+    rotondas: los prefab_ids que son rotondas (por el nombre del prefab,
+    es_rotonda de build_route_graph). Van en una seccion al final, despues
+    del color: la web de antes lee solo los nEdges bytes del color y no la
+    ve (la version sigue en 1). Con una rotonda que la forma no reconoce (de
+    tres brazos, con brazos ocultos), la web la marca igual.
+
     Layout (little-endian):
       header  'TDPF', u32 version=1, u32 nNodes, u32 nEdges
       color   u8[nEdges] (+pad)  0 = no es de un prefab
+      opcional, si hay rotondas:
+      'TDRB', u32 nEdges, marca u8[nEdges] (+pad)  bit 0 = arista de un prefab de rotonda
     """
     por_nodo = {}
     for e, pid in zip(edges, prefab_ids):
@@ -174,8 +182,12 @@ def write_prefabs(node_list, edges, prefab_ids, path):
     with open(path, "wb") as f:
         f.write(b"TDPF" + struct.pack("<III", 1, len(node_list), len(edges)))
         f.write(_pad4(colores))
+        marcas = bytes(1 if (pid and rotondas and pid in rotondas) else 0 for pid in prefab_ids)
+        if any(marcas):
+            f.write(b"TDRB" + struct.pack("<I", len(edges)))
+            f.write(_pad4(marcas))
     return {"aristas": len(edges), "de_prefab": sum(1 for c in colores if c), "prefabs": len(color),
-            "colores": max(color.values(), default=0)}
+            "colores": max(color.values(), default=0), "de_rotonda": sum(marcas)}
 
 
 def write_lanes(node_list, edges, records, path):

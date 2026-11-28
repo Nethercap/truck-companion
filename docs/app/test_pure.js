@@ -1847,6 +1847,26 @@ test('detectRoundabout: anillo de un sentido, cuenta las salidas hasta la de la 
   assert.equal(detectRoundabout({ ...rutaPor(nodos, [sur, 0, 1, 2, este]), i: 1, iEnd: 1, ...g2, bearingBetween: planarBearing }), null);
 });
 
+test('decodePrefabRoundabouts: la seccion de rotondas al final del -prefabs.bin, opcional', () => {
+  const { decodePrefabsBin, decodePrefabRoundabouts } = require('./pure.js');
+  // TDPF v1 con 5 aristas (color en 8 bytes con relleno) y despues TDRB
+  const armar = (conRotondas) => {
+    const largo = 16 + 8 + (conRotondas ? 8 + 8 : 0);
+    const buf = new ArrayBuffer(largo), dv = new DataView(buf), u8 = new Uint8Array(buf);
+    dv.setUint32(0, 0x54445046, false); dv.setUint32(4, 1, true); dv.setUint32(8, 3, true); dv.setUint32(12, 5, true);
+    u8.set([1, 1, 2, 0, 3], 16);
+    if (conRotondas) { dv.setUint32(24, 0x54445242, false); dv.setUint32(28, 5, true); u8.set([0, 0, 1, 0, 1], 32); }
+    return buf;
+  };
+  const con = armar(true), sin = armar(false);
+  // el color se lee igual: la web de antes no ve la seccion
+  assert.deepEqual([...decodePrefabsBin(con, 3, 5)], [1, 1, 2, 0, 3]);
+  assert.deepEqual([...decodePrefabRoundabouts(con, 3, 5)], [0, 0, 1, 0, 1]);
+  assert.equal(decodePrefabRoundabouts(sin, 3, 5), null);
+  // de otro grafo (otra cantidad de aristas), nada
+  assert.equal(decodePrefabRoundabouts(con, 3, 6), null);
+});
+
 test('detectRoundabout: la rotonda de tres brazos con uno oculto, con la geometria del grafo (Zurich, reporte #63)', () => {
   const { detectRoundabout } = require('./pure.js');
   // El prefab mod_ger_71 de ETS2 (-4320,18540), con +y al norte: se entra por
@@ -1891,6 +1911,14 @@ test('detectRoundabout: la rotonda de tres brazos con uno oculto, con la geometr
   // y la T con la calle oculta no se la toma: sus curvas rodean la isla
   const m = detectManeuver({ ...ctx, nodes: nodos, nodeXY: (n) => nodos[n], stubs: [0, 0, 0, 0, 1] });
   assert.ok(!m || !m.stubTee);
+  // marcada por el constructor como prefab de rotonda (el nombre del prefab, la
+  // seccion TDRB del -prefabs.bin): se reconoce aunque no se sepa del toco
+  const marcadas = new Set(['1>2', '1>4', '4>1', '4>2', '2>1', '2>4']);
+  const roundaboutEdge = (a, b) => marcadas.has(`${a}>${b}`);
+  assert.equal(detectRoundabout({ ...ctx, roundaboutEdge }).exit, 1);
+  assert.equal(detectRoundabout({ ...ctx, roundaboutEdge, stubs: [0, 0, 0, 0, 1] }).exit, 2);
+  // la marca de otra arista (la calle de llegada) no la hace rotonda
+  assert.equal(detectRoundabout({ ...ctx, roundaboutEdge: (a, b) => a === 0 && b === 1 }), null);
 });
 
 test('detectRoundabout: la salida que se abre en el mismo nodo de la entrada es la primera (Discord, 15-10)', () => {

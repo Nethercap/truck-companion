@@ -20,6 +20,7 @@ import heapq
 import json
 import os
 import math
+import re
 import sys
 from collections import Counter
 
@@ -75,6 +76,21 @@ CURVA_PASOS_MAX = 16
 # al modo conservador, que marca sentidos pero no borra nada.
 ENFORCE_MODE = os.environ.get("TRUCKDASH_ENFORCE_TURNS", "full")
 ENFORCE_TURNS = ENFORCE_MODE in ("full", "flags")
+
+
+# Un prefab de rotonda, por la ruta de su archivo (prefabDescriptions): la
+# palabra round o roundabout ("prefab2/round_temp/un/un_round_1-1_x_1-1_40m.ppd",
+# "..._sw_round_narrow_tmpl.ppd", ".../balt/roundabout/...") o round2, round3
+# (ProMods). En ETS2 1.62 son 194 de 3.165 prefabs, en ATS 22 de 1.738 y con
+# ProMods 375 de 5.257; las otras palabras con round son ground y underground.
+# La web reconoce las rotondas compactas por la forma, y las de tres brazos o
+# con brazos ocultos no la cumplen (la de Zurich del reporte #63, Kiruna,
+# Munchen, Atenas): con la marca, se reconocen igual (write_prefabs).
+_PALABRAS_DE_ROTONDA = re.compile(r"^round(about)?s?\d*$")
+
+
+def es_rotonda(path):
+    return any(_PALABRAS_DE_ROTONDA.match(w) for w in re.split(r"[/_.\-\s]+", (path or "").lower()))
 
 
 def rotate_right(items, count):
@@ -1092,6 +1108,7 @@ def main(argv=None):
     # a -prefabs.bin (write_prefabs).
     prefab_de_arista = {}
     prefab_de_giro = {}
+    prefabs_rotonda = set()
     # Por que nodos se entra a un prefab y por cuales se sale, segun las calles
     # (hasta aca en edges solo hay calles). Para los prefabs sin navCurves: un
     # nodo sin calle (pegado a otro prefab, o un brazo sin nada) vale para los dos.
@@ -1120,6 +1137,8 @@ def main(argv=None):
     for pi, p in enumerate(prefabs):
         uids = [u for u in p.get("nodeUids", []) if u in uid_to_index]
         desc = prefab_descs.get(p.get("token"))
+        if desc and es_rotonda(desc.get("path")):
+            prefabs_rotonda.add(pi + 1)
         note_prefab_shifts(p, uids, desc)
         # Cada SENTIDO por separado: (a, b) dirigido -> (largo, puntos).
         # Antes se guardaba uno solo por par, el mas corto, y la arista quedaba
@@ -1584,7 +1603,8 @@ def main(argv=None):
     except ImportError:
         from route_graph_bin import write_prefabs
     prefabs_path = bin_path[:-4] + "-prefabs.bin"
-    stats_p = write_prefabs(node_list, edges, [prefab_de_arista.get(id(e), 0) for e in edges], prefabs_path)
+    stats_p = write_prefabs(node_list, edges, [prefab_de_arista.get(id(e), 0) for e in edges], prefabs_path,
+                            rotondas=prefabs_rotonda)
     print(f"Prefabs en {prefabs_path} ({os.path.getsize(prefabs_path) / 1024:.0f} KB): {stats_p}")
 
 
