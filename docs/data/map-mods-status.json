@@ -1,11 +1,11 @@
 {
-  "checkedAt": "2026-11-23T21:29:55Z",
+  "checkedAt": "2026-11-30T22:41:24Z",
   "mods": {
     "c2c": {
       "ours": "2.24.62.1",
-      "upstream": null,
-      "status": "unknown",
-      "error": "HTTPError: HTTP Error 429: Too Many Requests",
+      "upstream": "2.24.62.0",
+      "status": "ok",
+      "error": null,
       "source": "https://forum.scssoft.com/viewtopic.php?t=202317"
     },
     "promods_canada": {
@@ -16,28 +16,28 @@
       "source": null
     },
     "promods": {
-      "ours": "2.84",
+      "ours": "2.85",
       "upstream": "2.84",
       "status": "ok",
       "error": null,
       "source": "https://truckymods.io/euro-truck-simulator-2/map-patches/promods-rusmap-connector-626771"
     },
     "promods_me": {
-      "ours": "2.84",
+      "ours": "2.85",
       "upstream": null,
       "status": "manual",
       "error": "va con la version de ProMods Europe",
       "source": null
     },
     "promods_maghreb": {
-      "ours": "1.04",
+      "ours": "1.05",
       "upstream": null,
       "status": "manual",
       "error": "promods.net bloquea scripts (403): verificar a mano",
       "source": null
     },
     "promods_tgs": {
-      "ours": "1.70",
+      "ours": "1.71",
       "upstream": null,
       "status": "manual",
       "error": "promods.net bloquea scripts (403): verificar a mano",
@@ -45,16 +45,16 @@
     },
     "rusmap": {
       "ours": "2.61",
-      "upstream": null,
-      "status": "unknown",
-      "error": "HTTPError: HTTP Error 429: Too Many Requests",
+      "upstream": "2.62",
+      "status": "outdated",
+      "error": null,
       "source": "https://forum.scssoft.com/viewtopic.php?t=332124"
     },
     "reforma": {
       "ours": "3.0.4.162",
-      "upstream": null,
-      "status": "unknown",
-      "error": "HTTPError: HTTP Error 429: Too Many Requests",
+      "upstream": "3.0.4.162",
+      "status": "ok",
+      "error": null,
       "source": "https://forum.scssoft.com/viewtopic.php?t=316081"
     },
     "roextended": {
@@ -142,10 +142,10 @@
       "source": null
     },
     "ats_expansion": {
-      "ours": "23.0",
+      "ours": "24.0",
       "upstream": null,
       "status": "manual",
-      "error": "hilo del foro de SCS (t=312717): verificar a mano. Con C2C va arriba (C2C abajo de todo): gana en los 10 sectores que tocan los dos",
+      "error": "hilo del foro de SCS (t=312717): verificar a mano. 24.0: para ATS 1.62, pide el DLC de South Dakota. Con C2C va arriba (C2C abajo de todo): gana en los 10 sectores que tocan los dos",
       "source": null
     }
   },
@@ -371,62 +371,62 @@
       "files": {
         "vector/ats_expansion.pmtiles": {
           "ok": true,
-          "bytes": 40678498,
-          "lastModified": "Sun, 01 Nov 2026 17:32:40 GMT"
+          "bytes": 40734797,
+          "lastModified": "Tue, 24 Nov 2026 20:03:39 GMT"
         },
         "ats_expansion/route-graph-ats_expansion-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:01 GMT"
+          "lastModified": "Tue, 24 Nov 2026 20:03:01 GMT"
         },
         "ats_expansion/route-graph-ats_expansion.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:19 GMT"
+          "lastModified": "Tue, 24 Nov 2026 20:02:47 GMT"
         },
         "ats_expansion/Cities.json": {
           "ok": true,
-          "bytes": 30640,
-          "lastModified": "Sun, 01 Nov 2026 17:32:20 GMT"
+          "bytes": 30803,
+          "lastModified": "Tue, 24 Nov 2026 20:02:46 GMT"
         },
         "ats_expansion/road-names.json": {
           "ok": true,
-          "bytes": 1198572,
-          "lastModified": "Sun, 01 Nov 2026 17:32:02 GMT"
+          "bytes": 1198514,
+          "lastModified": "Tue, 24 Nov 2026 20:02:49 GMT"
         }
       },
-      "totalBytes": 41907710,
+      "totalBytes": 41964114,
       "allOk": true
     },
     "ats_c2c_expansion": {
       "files": {
         "vector/ats_c2c_expansion.pmtiles": {
           "ok": true,
-          "bytes": 51073203,
-          "lastModified": "Thu, 12 Nov 2026 23:12:34 GMT"
+          "bytes": 51103407,
+          "lastModified": "Tue, 24 Nov 2026 20:03:10 GMT"
         },
         "ats_c2c_expansion/route-graph-ats_c2c_expansion-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Thu, 12 Nov 2026 23:12:15 GMT"
+          "lastModified": "Tue, 24 Nov 2026 20:02:47 GMT"
         },
         "ats_c2c_expansion/route-graph-ats_c2c_expansion.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Thu, 12 Nov 2026 23:12:19 GMT"
+          "lastModified": "Tue, 24 Nov 2026 20:02:48 GMT"
         },
         "ats_c2c_expansion/Cities.json": {
           "ok": true,
-          "bytes": 40739,
-          "lastModified": "Thu, 12 Nov 2026 23:12:18 GMT"
+          "bytes": 40902,
+          "lastModified": "Tue, 24 Nov 2026 20:02:53 GMT"
         },
         "ats_c2c_expansion/road-names.json": {
           "ok": true,
           "bytes": 1256839,
-          "lastModified": "Thu, 12 Nov 2026 23:12:15 GMT"
+          "lastModified": "Tue, 24 Nov 2026 20:02:46 GMT"
         }
       },
-      "totalBytes": 52370781,
+      "totalBytes": 52401148,
       "allOk": true
     },
     "ats_reforma": {
@@ -501,12 +501,12 @@
         "ets2/route-graph-ets2-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:58 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
         },
         "ets2/route-graph-ets2.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:58 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:39:19 GMT"
         },
         "ets2/Cities.json": {
           "ok": true,
@@ -532,12 +532,12 @@
         "ets2_161/route-graph-ets2_161-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:58 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:56 GMT"
         },
         "ets2_161/route-graph-ets2_161.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:59 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
         },
         "ets2_161/Cities.json": {
           "ok": true,
@@ -557,31 +557,31 @@
       "files": {
         "vector/ets2_promods.pmtiles": {
           "ok": true,
-          "bytes": 74615002,
-          "lastModified": "Thu, 22 Oct 2026 19:03:27 GMT"
+          "bytes": 75394252,
+          "lastModified": "Tue, 24 Nov 2026 20:04:42 GMT"
         },
         "ets2_promods/route-graph-ets2_promods-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:59 GMT"
+          "lastModified": "Tue, 24 Nov 2026 20:04:11 GMT"
         },
         "ets2_promods/route-graph-ets2_promods.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:59 GMT"
+          "lastModified": "Tue, 24 Nov 2026 20:04:13 GMT"
         },
         "ets2_promods/Cities.json": {
           "ok": true,
-          "bytes": 69608,
-          "lastModified": "Thu, 24 Sep 2026 12:06:50 GMT"
+          "bytes": 68950,
+          "lastModified": "Tue, 24 Nov 2026 20:04:16 GMT"
         },
         "ets2_promods/road-names.json": {
           "ok": true,
-          "bytes": 5060806,
-          "lastModified": "Thu, 24 Sep 2026 12:06:56 GMT"
+          "bytes": 5052958,
+          "lastModified": "Tue, 24 Nov 2026 20:04:11 GMT"
         }
       },
-      "totalBytes": 79745416,
+      "totalBytes": 80516160,
       "allOk": true
     },
     "ets2_promods_rusmap": {
@@ -594,12 +594,12 @@
         "ets2_promods_rusmap/route-graph-ets2_promods_rusmap-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:01 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
         },
         "ets2_promods_rusmap/route-graph-ets2_promods_rusmap.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:00 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:39:02 GMT"
         },
         "ets2_promods_rusmap/Cities.json": {
           "ok": true,
@@ -625,12 +625,12 @@
         "ets2_promods_roex/route-graph-ets2_promods_roex-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:01 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:58 GMT"
         },
         "ets2_promods_roex/route-graph-ets2_promods_roex.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:05 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:39:01 GMT"
         },
         "ets2_promods_roex/Cities.json": {
           "ok": true,
@@ -656,12 +656,12 @@
         "ets2_promods_rusmap_roex/route-graph-ets2_promods_rusmap_roex-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:08 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:56 GMT"
         },
         "ets2_promods_rusmap_roex/route-graph-ets2_promods_rusmap_roex.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:02 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:57 GMT"
         },
         "ets2_promods_rusmap_roex/Cities.json": {
           "ok": true,
@@ -718,12 +718,12 @@
         "ets2_eugu/route-graph-ets2_eugu-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:59 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
         },
         "ets2_eugu/route-graph-ets2_eugu.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:58 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
         },
         "ets2_eugu/Cities.json": {
           "ok": true,
@@ -749,12 +749,12 @@
         "ets2_promods_eugu/route-graph-ets2_promods_eugu-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:05 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
         },
         "ets2_promods_eugu/route-graph-ets2_promods_eugu.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:58:00 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:39:22 GMT"
         },
         "ets2_promods_eugu/Cities.json": {
           "ok": true,
@@ -780,12 +780,12 @@
         "ets2_tmp/route-graph-ets2_tmp-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Mon, 16 Nov 2026 17:51:28 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:57 GMT"
         },
         "ets2_tmp/route-graph-ets2_tmp.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Mon, 16 Nov 2026 17:51:35 GMT"
+          "lastModified": "Tue, 24 Nov 2026 00:38:57 GMT"
         },
         "ets2_tmp/Cities.json": {
           "ok": true,
