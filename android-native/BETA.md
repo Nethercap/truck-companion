@@ -36,8 +36,8 @@ You need Android 7 or newer, and Truck Dash on the PC where you play, the same a
 
 ## Not here yet
 
-- The website's classic and truck gauge styles, and the dashboard around the map. A second device
-  can still open them: Settings copies the link.
-- Moving the map buttons around, and sharing a single trip or the driven map as an image.
+- The website's other dashboard styles (classic, European, digital and American) and the
+  dashboard around the map: the Dashboard tab has the Modern one. A second device can still open
+  them: Settings copies the link.
 - Maps made with "Build my map" reach the phone only over your local network.
 - Translations other than English and Spanish haven't been reviewed by native speakers.
