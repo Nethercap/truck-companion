@@ -3609,7 +3609,7 @@ async function loadRouteTimes(base, v, game, decoded, graph) {
 // armados en la PC (local) lo traen desde el cliente con ese constructor, y
 // se pide siempre (el servidor del cliente no guarda nada). 1 = 22-10, con
 // ROUTE_GRAPH_V3_REV 6.
-const ROUTE_PREFABS_REV = 1;
+const ROUTE_PREFABS_REV = 2;
 async function loadRoutePrefabs(base, v, game, decoded, graph, local) {
   if (!ROUTE_PREFABS_REV && !local) return;
   try {
