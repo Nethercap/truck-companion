@@ -3121,6 +3121,13 @@ function gameScale() {
 function gameKmOf(points, full = currentRouteFull) {
   return points ? gameScale().routeMeters(full, points) / 1000 : null;
 }
+// Lo mismo sin los cruces en ferry o tren: lo que cuenta el GPS del juego
+// (routeFerryGameMeters y ROUTE_GAME_FERRY en pure.js, reporte #66). Para
+// comparar con el juego; lo que se muestra sigue siendo gameKmOf.
+function gameLandKmOf(points, full = currentRouteFull) {
+  if (!points) return null;
+  return Math.max(0, gameKmOf(points, full) - routeFerryGameMeters(points, gameScale().pathMeters) / 1000);
+}
 
 const POI_CODES = { g: 'poiCatFuel', p: 'poiCatRest', c: 'poiCatRest', s: 'poiCatService', r: 'poiCatGarage', d: 'poiCatDealer', w: 'poiCatWeigh', a: 'poiCatAtlas', b: 'poiCatBus' };
 const POI_ICONS_TEXT = { g: '⛽', p: '🅿️', c: '🅿️', s: '🔧', r: '🏠', d: '🚛', w: '⚖️', a: '🧭', b: '🚌' };
@@ -4012,9 +4019,16 @@ function ownRouteTime() {
 // cuanto falta: con 3 s de diferencia, la app mandaba por la I-84 y el GPS
 // del juego por la I-80 (Salt Lake City, Discord 19-10). Las alternativas
 // (routeAlternatives) se buscan solo si el largo no coincide con el juego.
-// Si ninguna coincide y la nuestra va por ferry, la de por tierra
-// (routeLikeGameByFerry). Devuelve { leg, switched, by, km }: by, 'alternative' o
-// 'ferry' si cambio, y km, los de la mas rapida (para el turn report).
+// Si ninguna coincide y la nuestra va por ferry, la de por tierra, o si el
+// juego va por un ferry que la nuestra no toma, esa (routeLikeGameByFerry).
+// Devuelve { leg, switched, by, km }: by, 'alternative' o 'ferry' si cambio, y
+// km, los de la mas rapida (para el turn report).
+// El GPS del juego no cuenta los cruces en ferry (reporte #66), y aca las
+// alternativas se comparan igual con todo (gameKmOf): por tierra (gameLandKmOf),
+// con el error de escala de los reportes (hasta 3,4 %) las rutas con ferry
+// caian en 'near' como las demas, y en 40 rutas largas de ETS2 con ferry
+// (semilla 7) se cambiaban 6 por otra con el juego yendo por la misma. Sin mas
+// medidas del juego, por tierra solo el caso del #66.
 function routeLikeGame(leg, from, to, rumbo, gameKm, tramo = null) {
   if (!leg) return { leg, switched: false };
   const km = gameKmOf(leg, leg);
@@ -4026,7 +4040,7 @@ function routeLikeGame(leg, from, to, rumbo, gameKm, tramo = null) {
     })), gameKm);
     if (k > 0) return { leg: rutas[k], switched: true, by: 'alternative', km };
   }
-  return { ...routeLikeGameByFerry(leg, km, from, to, rumbo, gameKm, tramo), km };
+  return { ...routeLikeGameByFerry(leg, km, gameLandKmOf(leg, leg), from, to, rumbo, gameKm, tramo), km };
 }
 
 // Las aristas de ferry o tren del grafo cargado.
@@ -4044,17 +4058,24 @@ function routeFerryEdges() {
 // misma con los ferrys encarecidos hasta que coincide con el juego
 // (routeGameFerryShorter y routeFerrySearch en pure.js; reporte #37, Hamburgo
 // -> Helsinki por los balticos y no por Suecia). km: el de leg.
-function routeLikeGameByFerry(leg, km, from, to, rumbo, gameKm, tramo) {
-  if (!routeGameFerryShorter(km, routeFerryLegs(leg, distanceScale()), gameKm)) return { leg, switched: false };
+// Y al reves: el GPS del juego da bastante menos que lo nuestro por tierra
+// (tierra, gameLandKmOf de leg): la misma con los ferrys abaratados, medida
+// por tierra (routeGameFerryLonger, cheaperFactors; reporte #66, Messina ->
+// Madrid por el ferry de Palermo a Valencia y no por Francia).
+function routeLikeGameByFerry(leg, km, tierra, from, to, rumbo, gameKm, tramo) {
   const ferrys = routeFerryEdges();
+  if (!ferrys.size) return { leg, switched: false };
+  const encarece = routeGameFerryShorter(km, routeFerryLegs(leg, distanceScale()), gameKm);
+  if (!encarece && !routeGameFerryLonger(tierra, gameKm)) return { leg, switched: false };
   const ferryS = (r) => routeEdgesOf(r).reduce((s, e) => s + (ferrys.has(e) ? edgeSecondsOf(e) : 0), 0);
+  const medir = encarece ? (r) => gameKmOf(r, r) : (r) => gameLandKmOf(r, r);
   const hallada = routeFerrySearch((f) => {
     const penal = new Map();
     for (const e of ferrys) penal.set(e, f);
     const r = findRoute(from, to, rumbo, penal, null, tramo);
-    return r ? { route: r, km: gameKmOf(r, r), ferryS: ferryS(r) } : null;
-  }, gameKm, ferryS(leg));
-  return hallada ? { leg: hallada.result.route, switched: true, by: 'ferry' } : { leg, switched: false };
+    return r ? { route: r, km: medir(r), ferryS: ferryS(r) } : null;
+  }, gameKm, ferryS(leg), ROUTE_GAME_FERRY, encarece ? ROUTE_GAME_FERRY.factors : ROUTE_GAME_FERRY.cheaperFactors);
+  return hallada ? { leg: hallada.result.route, switched: true, by: encarece ? 'ferry' : 'ferry_more' } : { leg, switched: false };
 }
 
 // Si se busca la ruta como la del GPS del juego (followGameRoute, pure.js).
@@ -4080,7 +4101,8 @@ function routeGameRecheck(routeKey, target, data) {
   const km = gameKmOf(currentRouteWorldPoints);
   const acuerdo = routeGameAgreement(km, data.routeDistanceKm);
   if (acuerdo === 'agree') { c.left = 0; return false; }
-  const porFerry = routeGameFerryShorter(km, routeFerryLegs(currentRouteWorldPoints, distanceScale()), data.routeDistanceKm);
+  const porFerry = routeGameFerryShorter(km, routeFerryLegs(currentRouteWorldPoints, distanceScale()), data.routeDistanceKm)
+    || (routeFerryEdges().size > 0 && routeGameFerryLonger(gameLandKmOf(currentRouteWorldPoints), data.routeDistanceKm));
   c.ticks = routeGameMayDiffer(acuerdo) || porFerry ? c.ticks + 1 : 0;
   if (c.ticks < ROUTE_GAME_RECHECK_TICKS) return false;
   c.left = 0;
@@ -4662,8 +4684,11 @@ function updateRouteSummary(data) {
   // ("says I'm at the location when clearly I'm not", Discord 10-10).
   // Con un trabajo de bus el GPS del juego cuenta hasta el final de la linea
   // y la ruta va a la proxima parada: lo que falta es el de nuestra ruta.
+  // Contra lo nuestro por tierra: el GPS del juego no cuenta los ferrys, y en
+  // el puerto de Palermo, con el cruce a Valencia por delante, daba menos de
+  // un cuarto de lo nuestro (reporte #66).
   const manual = waypoints.some(wp => !wp.inGame) || target.kind === 'waypoint' || !!target.bus
-    || useOwnRemaining(gameKm, ownKm);
+    || useOwnRemaining(gameKm, gameLandKmOf(currentRouteWorldPoints));
   const remainingKm = manual ? ownKm : gameKm;
   const key = routeIdentity(data) + target.key;
   if (routeProgressState.key !== key) routeProgressState = { key, kind: target.kind, total: 0, stored: readRouteProgress() };
@@ -4916,7 +4941,7 @@ function updateDestinationMarker(data) {
         leg = elegida.leg;
         if (elegida.switched) {
           routeGameCheck.left = 0;
-          eleccion = { pick: elegida.by === 'ferry' ? 'game_ferry' : 'game', fastest: elegida.km };
+          eleccion = { pick: elegida.by === 'ferry' ? 'game_ferry' : elegida.by === 'ferry_more' ? 'game_ferry_more' : 'game', fastest: elegida.km };
         }
       }
       if (leg) {
@@ -8098,7 +8123,11 @@ function buildTurnReport() {
     bus: turnReportBusLine(lastData),
     speed: lastData ? { kmh: lastData.speedKmh, limitKmh: lastData.speedLimitKmh } : null,
     graph: { state: routeGraphState, failures: routeGraphFail.failures, error: routeGraphFail.error },
-    routeKm: { app: currentRouteWorldPoints ? gameKmOf(currentRouteWorldPoints) : null, game: lastData ? lastData.routeDistanceKm : null },
+    routeKm: {
+      app: currentRouteWorldPoints ? gameKmOf(currentRouteWorldPoints) : null,
+      appLand: currentRouteWorldPoints ? gameLandKmOf(currentRouteWorldPoints) : null,
+      game: lastData ? lastData.routeDistanceKm : null,
+    },
     route: {
       profile: routeProfile,
       to: target && target.kind !== 'waypoint' ? { kind: target.kind, x: target.x, z: target.z, approx: !!target.approx, gameGps: !!target.gameGps } : null,

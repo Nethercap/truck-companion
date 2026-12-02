@@ -601,6 +601,25 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   cada ferry en linea recta y los datos del juego un largo propio (Rostock ->
   Gedser 65 km contra 22); si el GPS cuenta ese, en 600 rutas con ferry de
   ETS2 y ProMods (semilla 7) no cambia ninguna (`sim_ferry.js` del reporte).
+  Y al reves (reporte #66, 02-12, ETS2, Messina -> Madrid): el GPS del juego
+  no cuenta el cruce, solo lo que se maneja por tierra. Iba por el ferry de
+  Palermo a Valencia (465,2 km) y la app por Francia (2.862,5); por tierra la
+  ruta del ferry da entre 0,9 y 1,4 % menos que el GPS en las diez posiciones
+  del reporte, y con el cruce en linea recta, 1.609. Medido en un solo ferry
+  largo: con otros reportes, mirar la linea "Route left", que trae los dos.
+  Si lo nuestro por tierra (`gameLandKmOf`, `routeFerryGameMeters`) supera al
+  GPS en mas de 5 % y 5 km (`routeGameFerryLonger`), se busca con los ferrys
+  x0,5, x0,25 y x0,125 (`cheaperFactors`) y gana la primera que por tierra
+  queda a 4 % y va mas por ferry. La coincidencia, las alternativas y el caso
+  del #37 siguen con los km totales: con los de tierra, en 40 rutas largas de
+  ETS2 con ferry 6 cambiaban con el juego por la misma ruta. Con `sim66.js`
+  (150 pares con ferry, semilla 7, el GPS con -3,4 a +3,4 % de error): con el
+  juego por un ferry que la nuestra no toma se encuentra en 698 de 763 pruebas
+  en ETS2 y 643 de 686 en ProMods (antes 1 y 0); los que no, difieren menos de
+  6 % por tierra o la del ferry es mas larga tambien por tierra. Por la misma
+  ruta cambian 12 y 21 de 1.050, igual que antes (alternativas de siempre), y
+  el caso del #37 da igual. El resumen compara lo que falta por tierra
+  (`useOwnRemaining`) y el turn report dice "app X km (Y km by land)".
 - La distancia a la parada mas cercana en el overlay del juego ("near" en
   `nav_hud`, item `near_stops` del cliente, para jugar por Moonlight o con una
   sola pantalla) no usa `pickFuelStop`: lo que elige el boton cambia seguido

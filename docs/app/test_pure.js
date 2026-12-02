@@ -6141,6 +6141,10 @@ test('createRouteChangeLog: los ultimos recalculos con su motivo, juntando los s
   // list devuelve copias
   log.list()[0].count = 99;
   assert.equal(log.list()[0].count, 1);
+  // las elecciones que se conocen, y nada del prototipo
+  const picks = createRouteChangeLog();
+  for (const pick of ['game_ferry', 'game_ferry_more', 'toString']) picks.push({ t: 0, reason: 'refresh', pick, fastest: 1 });
+  assert.deepEqual(picks.list().map(c => c.pick), [null, 'game_ferry_more', 'game_ferry']);
 });
 
 test('routeChangeReason: por que se recalculo la ruta (reporte #39)', () => {
@@ -6184,16 +6188,18 @@ test('turnReportText: km por aviso y los cambios de ruta; sin ellos, como antes 
   log.push({ t: 30, reason: 'game_check', truck: [-101478.2, 17607], before: 1128.64, after: 1150.1, game: 1150.3, pick: 'game', fastest: 1128.6 });
   log.push({ t: 40, reason: 'road_data', truck: [1, 2], before: 50, after: null, game: 49, complete: false });
   log.push({ t: 50, reason: 'off_route', truck: [1, 2], before: 50, after: 2000, game: 49, pick: 'game_ferry', fastest: 1500 });
+  // y por mas ferrys: el GPS del juego cuenta solo lo que va por tierra (reporte #66)
+  log.push({ t: 60, reason: 'jump', truck: [13605, 71877], before: null, after: 1609.2, game: 465.2, pick: 'game_ferry_more', fastest: 2862.5 });
   const txt = turnReportText({ ...base, items: viejos, changes: log.list() });
   const lineas = txt.split('\n');
   const i = lineas.indexOf('Route changes, newest first:');
   assert.ok(i > lineas.indexOf('Last turn warnings, newest first:'));
   assert.deepEqual(lineas.slice(i + 1, -1), [
-    '1. h50 off route, truck at 1, 2: app 50.0 -> 2000.0 km, game 49.0 km, matched the game GPS with fewer ferries (fastest 1500.0 km)',
-    '2. h40 road data arrived, truck at 1, 2: app 50.0 -> no route (incomplete), game 49.0 km',
-    '3. h30 game GPS check, truck at -101478, 17607: app 1128.6 -> 1150.1 km, game 1150.3 km, matched the game GPS (fastest 1128.6 km)',
-    '4. h15 off route (2 times, last h16), truck at -100000, 17900: app 1150.0 -> 1148.5 km, game 1149.0 km',
-    '5. h10 new route, truck at -99000, 18000: app ? -> 1180.0 km, game 1181.0 km',
+    '1. h60 truck jumped, truck at 13605, 71877: app ? -> 1609.2 km, game 465.2 km, matched the game GPS with more ferries (fastest 2862.5 km)',
+    '2. h50 off route, truck at 1, 2: app 50.0 -> 2000.0 km, game 49.0 km, matched the game GPS with fewer ferries (fastest 1500.0 km)',
+    '3. h40 road data arrived, truck at 1, 2: app 50.0 -> no route (incomplete), game 49.0 km',
+    '4. h30 game GPS check, truck at -101478, 17607: app 1128.6 -> 1150.1 km, game 1150.3 km, matched the game GPS (fastest 1128.6 km)',
+    '5. h15 off route (2 times, last h16), truck at -100000, 17900: app 1150.0 -> 1148.5 km, game 1149.0 km',
   ]);
   assert.equal(lineas[lineas.length - 1], '```');
   // los cambios van aunque no haya avisos (sin modo navegacion no se anota ninguno)
@@ -6214,7 +6220,7 @@ test('turnReportText: km por aviso y los cambios de ruta; sin ellos, como antes 
       game: 12345.6, pick: 'game_ferry', fastest: 12345.6 });
   }
   const largo = { ...base, map: 'ats_c2c_promods', truck: [-123456, -98765], now: 1792000000000, items: avisos.list(), formatTime: () => '23:59',
-    speed: { kmh: 104.4, limitKmh: 104.6 }, routeKm: { app: 12345.6, game: 12345.6 } };
+    speed: { kmh: 104.4, limitKmh: 104.6 }, routeKm: { app: 12345.6, appLand: 12345.5, game: 12345.6 } };
   const todo = turnReportText({ ...largo, changes: cambios.list() });
   assert.ok(todo.length < 6000, `${todo.length} caracteres`);
   assert.ok(turnReportText(largo).length < 2000, `${turnReportText(largo).length} caracteres`);
@@ -6374,6 +6380,86 @@ test('routeFerrySearch: encarece los ferrys hasta que la ruta coincide con el ju
   assert.equal(routeFerrySearch(islandia, 501.7, 363).factor, 4);
   // Sin ruta, nada
   assert.equal(routeFerrySearch(() => null, 1673.9, 1100), null);
+});
+
+test('routeFerryGameMeters: los cruces en ferry o tren, medidos como el resto (reporte #66)', () => {
+  const { routeFerryGameMeters, createCityScale } = require('./pure.js');
+  const escala = createCityScale([], { outside: 19 });
+  // 100 m de tierra, 4 km de ferry, 100 m de tierra, 1 km de tren
+  const pts = [[0, 0, 0], [100, 0, 0], [4100, 0, 1], [4200, 0, 0], [5200, 0, 1]];
+  assert.equal(routeFerryGameMeters(pts, escala.pathMeters), 5000 * 19);
+  assert.equal(escala.pathMeters(pts) - routeFerryGameMeters(pts, escala.pathMeters), 200 * 19);
+  assert.equal(routeFerryGameMeters(pts.map(p => [p[0], p[1], 0]), escala.pathMeters), 0);
+  // Un punto sin marca (el camion, al principio de la ruta recortada) no es ferry
+  assert.equal(routeFerryGameMeters([[0, 0], [100, 0], [200, 0, 0]], escala.pathMeters), 0);
+  assert.equal(routeFerryGameMeters(null, escala.pathMeters), 0);
+  // El muelle adentro de una caja de ciudad va a 1:3, como en gameKmOf
+  const conPuerto = createCityScale([[4000, -50, 300, 100]], { outside: 19, margin: 0 });
+  assert.ok(routeFerryGameMeters(pts.slice(0, 3), conPuerto.pathMeters) < 4000 * 19);
+});
+
+test('routeGameFerryLonger: el GPS del juego da bastante menos que lo nuestro por tierra (reporte #66, Messina -> Madrid)', () => {
+  const { routeGameFerryLonger, routeGameAgreement } = require('./pure.js');
+  // La app por tierra, 2.862 km; el juego por el ferry de Palermo a Valencia,
+  // 465,2 sin contar el cruce. Con 515 % la comparacion de siempre no busca.
+  assert.equal(routeGameAgreement(2856.6, 465.2), 'unknown');
+  assert.equal(routeGameFerryLonger(2856.6, 465.2), true);
+  // Con el error de escala de siempre, no
+  assert.equal(routeGameFerryLonger(480, 465.2), false);
+  assert.equal(routeGameFerryLonger(487, 465.2), false);
+  assert.equal(routeGameFerryLonger(495, 465.2), true);
+  // Cortas: 5 km de diferencia al menos, y el juego con 40 km o mas
+  assert.equal(routeGameFerryLonger(54, 50), false);
+  assert.equal(routeGameFerryLonger(60, 30), false);
+  // El juego mas largo es el otro caso (routeGameFerryShorter)
+  assert.equal(routeGameFerryLonger(465.2, 2856.6), false);
+  assert.equal(routeGameFerryLonger(2856.6, null), false);
+  assert.equal(routeGameFerryLonger(0, 465.2), false);
+});
+
+test('routeFerrySearch con ferrys abaratados: el juego va por un ferry que la nuestra no toma (reporte #66)', () => {
+  const { routeFerrySearch, ROUTE_GAME_FERRY } = require('./pure.js');
+  const baratos = ROUTE_GAME_FERRY.cheaperFactors;
+  // Lo medido en el #66 al final: por tierra 2.856,6 km sin ferry (el estrecho,
+  // 81 s); con x0,75 o menos por Valencia, 458,5 por tierra.
+  const tierra = { km: 2856.6, ferryS: 81 }, valencia = { km: 458.5, ferryS: 6579 };
+  const probados = [];
+  const ruta = (corte) => (f) => { probados.push(Math.round(f * 1000) / 1000); return f <= corte ? valencia : tierra; };
+  assert.deepEqual(routeFerrySearch(ruta(0.75), 465.2, 81, ROUTE_GAME_FERRY, baratos), { result: valencia, factor: 0.5 });
+  // Primero el mas barato: si ni asi llega, no hay ruta por ferry que se parezca
+  assert.deepEqual(probados, [0.125, 0.5]);
+  probados.length = 0;
+  assert.equal(routeFerrySearch(ruta(0), 465.2, 81, ROUTE_GAME_FERRY, baratos), null);
+  assert.deepEqual(probados, [0.125]);
+  // Si recien x0,25 va por Valencia: 0,5 todavia no llega
+  probados.length = 0;
+  assert.deepEqual(routeFerrySearch(ruta(0.3), 465.2, 81, ROUTE_GAME_FERRY, baratos).factor, 0.25);
+  assert.deepEqual(probados, [0.125, 0.5, 0.25]);
+  // Con un ferry mas barato pasa de largo (va por otro, mas corto que el
+  // juego): parte al medio entre el ultimo que no llego y ese
+  const corto = { km: 300, ferryS: 9000 };
+  probados.length = 0;
+  const tres = (f) => { probados.push(Math.round(f * 1000) / 1000); return f >= 0.5 ? tierra : f >= 0.3 ? valencia : corto; };
+  assert.deepEqual(routeFerrySearch(tres, 465.2, 81, ROUTE_GAME_FERRY, baratos), { result: valencia, factor: Math.sqrt(0.125) });
+  assert.deepEqual(probados, [0.125, 0.5, 0.25, 0.354]);
+  // Coincide pero sin mas ferry que la nuestra: otra ruta por tierra, no se cambia
+  assert.equal(routeFerrySearch(() => ({ km: 470, ferryS: 81 }), 465.2, 81, ROUTE_GAME_FERRY, baratos), null);
+  // A mas de 4 % del juego, no
+  assert.equal(routeFerrySearch(() => ({ km: 440, ferryS: 6579 }), 465.2, 81, ROUTE_GAME_FERRY, baratos), null);
+  assert.equal(routeFerrySearch(() => null, 465.2, 81, ROUTE_GAME_FERRY, baratos), null);
+  // Encareciendo sigue igual que antes (reporte #37)
+  assert.deepEqual(routeFerrySearch((f) => (f < 4 ? { km: 1299.1, ferryS: 1100 } : { km: 1700.2, ferryS: 300 }), 1673.9, 1100).factor, 4);
+});
+
+test('turnReportText: con ferry, lo de tierra al lado (lo que cuenta el GPS del juego, reporte #66)', () => {
+  const { turnReportText } = require('./pure.js');
+  const base = { map: 'ets2', game: 'ets2', web: 'x', client: '1.5.50', truck: [0, 0], now: 0, items: [], formatTime: () => '00:00' };
+  assert.ok(turnReportText({ ...base, routeKm: { app: 1608.7, appLand: 458.5, game: 465.2 } })
+    .includes('Route left: app 1608.7 km (458.5 km by land), game GPS 465.2 km'));
+  // Sin ferry por delante, como siempre
+  assert.ok(turnReportText({ ...base, routeKm: { app: 178.94, appLand: 178.94, game: 164.2 } })
+    .includes('Route left: app 178.9 km, game GPS 164.2 km'));
+  assert.ok(turnReportText({ ...base, routeKm: { app: 12, game: null } }).includes('Route left: app 12.0 km, game GPS ?'));
 });
 
 test('navReportRefreshDue: el reporte abierto sigue al dia, salvo mandandolo o copiandolo (ShadE, 07-11)', () => {
