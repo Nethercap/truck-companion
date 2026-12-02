@@ -187,6 +187,8 @@ jobs:
           ``TruckDash-MapBuilder-*.zip`` is optional: the client downloads it by itself, only if you use "Build my map" for map mods that are not on our servers. It is GPL-3.0 (built from truckermudgeon/maps with our patch; source in [builder/](https://github.com/${{ github.repository }}/tree/main/builder)).
 
           Windows SmartScreen may warn about an unrecognized app because the executable is not code-signed: click "More info" → "Run anyway". Some antivirus engines flag the file for the same reason (an unsigned one-file PyInstaller executable that unpacks itself at startup) — it is a false positive; the source and this build log are public, and a code signing certificate for open source projects is in progress. The client is open source, needs no admin rights and never writes to the game or your saves.
+
+          Windows 11 Smart App Control ("blocked an app that may be unsafe") has no "Run anyway" and no per-app exception: until the build is signed, it has to be turned off to use the client (Windows Security → App & browser control → Smart App Control settings → Off). With it on, the game can't load the telemetry plugin either.
           "@
           Set-Content -Path release-notes.md -Value $notas -Encoding utf8
           Get-Content release-notes.md

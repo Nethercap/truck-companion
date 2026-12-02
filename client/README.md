@@ -179,6 +179,20 @@ anyway**. Every release is built by GitHub Actions from the tagged source and
 lists the SHA-256 of the files so you can verify what you downloaded — or
 just run it from source (below).
 
+### Windows Smart App Control ("blocked an app that may be unsafe")
+
+On Windows 11 with Smart App Control on, Windows may say "Smart App Control
+blocked an app that may be unsafe" and not start `TruckDash.exe`. Smart App
+Control only lets a program run if Microsoft's cloud already knows it or it is
+code-signed, and unlike SmartScreen it has no "Run anyway" and no exception for
+a single program. Unblocking the file or running it as administrator doesn't
+get around it, and running it from source still leaves the game unable to load
+the telemetry plugin (the Setup window says so when that happens). Until the
+signed build is out, the only way is to turn it off: **Windows Security → App &
+browser control → Smart App Control settings → Off**. Recent Windows 11 updates
+let you turn it back on later; on older versions, turning it back on means
+reinstalling Windows. Microsoft Defender keeps protecting the PC either way.
+
 ### Antivirus flags TruckDash.exe (false positive)
 
 Some engines flag the `.exe`, especially after you enable "start with

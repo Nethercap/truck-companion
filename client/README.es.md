@@ -122,6 +122,22 @@ Actions desde el código fuente del tag y lista el SHA-256 de los archivos
 para que verifiques lo que bajaste — o corrélo desde el código fuente (más
 abajo).
 
+### Control inteligente de aplicaciones de Windows ("bloqueó una aplicación que puede no ser segura")
+
+En Windows 11 con el Control inteligente de aplicaciones (Smart App Control)
+prendido, Windows puede decir que bloqueó una aplicación que puede no ser
+segura y no abrir `TruckDash.exe`. Deja correr un programa solo si la nube de
+Microsoft ya lo conoce o si tiene firma digital y, a diferencia de SmartScreen,
+no tiene "Ejecutar de todas formas" ni excepción para un solo programa.
+Desbloquear el archivo o ejecutarlo como administrador no sirve, y desde el
+código fuente el juego igual no puede cargar el plugin de telemetría (la
+ventana de Setup lo dice cuando pasa). Hasta que salga la versión firmada, la
+única forma es apagarlo: **Seguridad de Windows → Control de aplicaciones y
+navegador → Configuración del Control inteligente de aplicaciones →
+Desactivado**. Las actualizaciones recientes de Windows 11 dejan volver a
+prenderlo después; en las versiones más viejas, volver a prenderlo pide
+reinstalar Windows. Microsoft Defender sigue protegiendo la PC igual.
+
 ### El antivirus marca TruckDash.exe (falso positivo)
 
 Algunos antivirus lo marcan por cómo está empaquetado, no por lo que hace: es

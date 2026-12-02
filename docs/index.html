@@ -581,6 +581,10 @@ try { if (document.referrer.indexOf('android-app://com.trucksimdash.app') === 0)
       <span data-i18n="smartscreenBody">That's SmartScreen warning about any new, unsigned program — click "More info" → "Run anyway". The client is open source, doesn't need admin rights and never writes to the game or your saves. Every release page lists the file's SHA-256 so you can verify what you downloaded, and you can always run it straight from the source code instead.</span>
       <a href="https://github.com/Nethercap/truck-companion/tree/main/client#building-it-yourself" target="_blank" rel="noopener" data-i18n="sourceOptionLink">Run from source →</a>
     </div>
+    <div class="note">
+      <strong data-i18n="sacTitle">Blocked by Smart App Control?</strong>
+      <span data-i18n="sacBody">Windows 11's Smart App Control blocks unsigned programs and, unlike SmartScreen, has no "Run anyway" and no way to allow a single app. Until Truck Dash is code-signed (in progress), the only way is to turn it off: Windows Security → App &amp; browser control → Smart App Control settings → Off.</span>
+    </div>
   </section>
 
   <section id="features">
@@ -901,6 +905,7 @@ try { if (document.referrer.indexOf('android-app://com.trucksimdash.app') === 0)
     <div class="faq" id="faqList">
       <details><summary data-i18n="faqQ1">Is it really free? What's the catch?</summary><p data-i18n="faqA1">No catch. No account needed, no ads, no routing limits, no Pro tier. Everything is open source. <span data-donate>If you want to support it, you can <a href="https://tecito.app/truckdash" target="_blank" rel="noopener">buy me a tea on Tecito</a>: it's optional and doesn't unlock anything.</span></p></details>
       <details><summary data-i18n="faqQ2">Windows or my antivirus says the file is "unrecognized" or dangerous. Is it safe?</summary><p data-i18n="faqA2">Yes. SmartScreen shows that warning for any new program that isn't code-signed (signing certificates cost money). Click "More info" → "Run anyway". The client is open source, needs no admin rights, and never writes to the game or your saves. Each release lists the SHA-256 of the file so you can verify it, and you can run it from source with Python instead. Some antivirus engines flag it for the same reason (an unsigned, self-unpacking executable): it is a false positive: the source and the build log are public. If yours blocks it, you can add an exclusion or run the client from source.</p></details>
+      <details><summary data-i18n="faqQ11">Windows says "Smart App Control blocked an app that may be unsafe". What can I do?</summary><p data-i18n="faqA11">Smart App Control, in Windows 11, only lets a program run if Microsoft already knows it or it is digitally signed. Truck Dash isn't signed yet (the certificate for open source projects is in progress), and unlike SmartScreen there is no "Run anyway" and no exception for a single program: unblocking the file or running it as administrator doesn't help, and it would also keep the game from loading the telemetry plugin. To use Truck Dash now, turn it off: Windows Security → App &amp; browser control → Smart App Control settings → Off. Recent Windows 11 updates let you turn it back on later; on older versions, turning it back on means reinstalling Windows. Microsoft Defender keeps protecting your PC either way.</p></details>
       <details><summary data-i18n="faqQ3">Does my phone need to be on the same Wi-Fi as my PC?</summary><p data-i18n="faqA3">No. Truck Dash pairs your PC and your phone with an 8-letter code through a small relay server, so your phone can be on mobile data, on a different network, or you can even watch from somewhere else. Nothing to configure, no IP addresses to type.</p></details>
       <details><summary data-i18n="faqQ4">Does it work with ProMods, Coast to Coast or other map mods?</summary><p data-i18n="faqA4">Yes: ProMods (with RusMap and Roextended), Grand Utopia, European Grand Utopia and TruckersMP for ETS2; Coast to Coast, ProMods Canada, Western/Eastern Canada Expansion, ATS Expansion and Reforma for ATS — in any of the usual combinations. The client detects what your profile runs and the app switches by itself. Want another one? Ask on Discord.</p></details>
       <details><summary data-i18n="faqQ5">Does it modify the game, my saves or my achievements?</summary><p data-i18n="faqA5">No. It reads data through SCS Software's official Telemetry SDK, which is a supported, read-only feature of both games. If you allow it, it also reads your latest save to follow the in-game GPS. Nothing is written to the game, your profile or your saves, and achievements are unaffected. It also works alongside TruckersMP.</p></details>
@@ -1043,6 +1048,8 @@ const TRANSLATIONS = {
     gsStep3Link: 'Open the dashboard →',
     smartscreenTitle: 'Windows says "unrecognized app"?',
     smartscreenBody: 'That\'s SmartScreen warning about any new, unsigned program — click "More info" → "Run anyway". The client is open source, doesn\'t need admin rights and never writes to the game or your saves. Every release page lists the file\'s SHA-256 so you can verify what you downloaded, and you can always run it straight from the source code instead.',
+    sacTitle: 'Blocked by Smart App Control?',
+    sacBody: 'Windows 11\'s Smart App Control blocks unsigned programs and, unlike SmartScreen, has no "Run anyway" and no way to allow a single app. Until Truck Dash is code-signed (in progress), the only way is to turn it off: Windows Security → App &amp; browser control → Smart App Control settings → Off.',
     sourceOptionLink: 'Run from source →',
     featuresTitle: 'Everything a truck GPS should do. <span class="accent">And then some.</span>',
     featGroupNav: 'Navigate',
@@ -1165,6 +1172,8 @@ const TRANSLATIONS = {
     faqA9: 'Under Proton, yes: the Windows client runs inside the game\'s Proton prefix, plugin install and pairing code included. The steps and two ready-made launchers are in the <a href="https://github.com/Nethercap/truck-companion/tree/main/client#linux-through-proton" target="_blank" rel="noopener">client README</a>. The native Linux builds of the games are not supported yet.',
     faqQ10: 'Can I use it together with Trucky or other tools?',
     faqA10: 'Yes. Truck Dash installs its own telemetry plugin next to the one Trucky and similar tools use, without replacing or touching it, so both work at the same time.',
+    faqQ11: 'Windows says "Smart App Control blocked an app that may be unsafe". What can I do?',
+    faqA11: 'Smart App Control, in Windows 11, only lets a program run if Microsoft already knows it or it is digitally signed. Truck Dash isn\'t signed yet (the certificate for open source projects is in progress), and unlike SmartScreen there is no "Run anyway" and no exception for a single program: unblocking the file or running it as administrator doesn\'t help, and it would also keep the game from loading the telemetry plugin. To use Truck Dash now, turn it off: Windows Security → App &amp; browser control → Smart App Control settings → Off. Recent Windows 11 updates let you turn it back on later; on older versions, turning it back on means reinstalling Windows. Microsoft Defender keeps protecting your PC either way.',
     communityTitle: 'Community',
     discordTitle: 'Join the Discord',
     discordBody: 'Every job delivered with Truck Dash is posted live in the server. Ask for help, request a mod, share your rig.',
@@ -1280,6 +1289,8 @@ const TRANSLATIONS = {
     gsStep3Link: 'Abrir el tablero →',
     smartscreenTitle: '¿Windows dice "aplicación no reconocida"?',
     smartscreenBody: 'Es SmartScreen avisando sobre cualquier programa nuevo sin firmar — tocá "Más información" → "Ejecutar de todas formas". El cliente es código abierto, no necesita permisos de administrador y nunca escribe en el juego ni en tus partidas. Cada release lista el SHA-256 del archivo para que verifiques lo que bajaste, y siempre podés correrlo directo desde el código fuente.',
+    sacTitle: '¿Lo bloqueó el Control inteligente de aplicaciones?',
+    sacBody: 'El Control inteligente de aplicaciones (Smart App Control) de Windows 11 bloquea los programas sin firma y, a diferencia de SmartScreen, no tiene "Ejecutar de todas formas" ni forma de permitir una sola aplicación. Hasta que Truck Dash tenga firma digital (está en trámite), la única forma es apagarlo: Seguridad de Windows → Control de aplicaciones y navegador → Configuración del Control inteligente de aplicaciones → Desactivado.',
     sourceOptionLink: 'Correr desde el código fuente →',
     featuresTitle: 'Todo lo que un GPS de camión tiene que hacer. <span class="accent">Y bastante más.</span>',
     featGroupNav: 'Navegar',
@@ -1402,6 +1413,8 @@ const TRANSLATIONS = {
     faqA9: 'Con Proton, sí: el cliente de Windows corre adentro del prefijo de Proton del juego, con la instalación del plugin y el código de emparejamiento incluidos. Los pasos y dos lanzadores listos están en el <a href="https://github.com/Nethercap/truck-companion/tree/main/client#linux-through-proton" target="_blank" rel="noopener">README del cliente</a>. Los builds nativos de Linux de los juegos todavía no están soportados.',
     faqQ10: '¿Puedo usarlo junto con Trucky u otras herramientas?',
     faqA10: 'Sí. Truck Dash instala su propio plugin de telemetría al lado del que usan Trucky y herramientas parecidas, sin reemplazarlo ni tocarlo, así que andan los dos a la vez.',
+    faqQ11: 'Windows dice que el Control inteligente de aplicaciones (Smart App Control) bloqueó una aplicación que puede no ser segura. ¿Qué hago?',
+    faqA11: 'El Control inteligente de aplicaciones de Windows 11 deja correr un programa solo si Microsoft ya lo conoce o si tiene firma digital. Truck Dash todavía no la tiene (el certificado para proyectos de código abierto está en trámite) y, a diferencia de SmartScreen, no hay "Ejecutar de todas formas" ni excepción para un solo programa: desbloquear el archivo o ejecutarlo como administrador no sirve, y tampoco dejaría que el juego cargue el plugin de telemetría. Para usar Truck Dash ahora, apagalo: Seguridad de Windows → Control de aplicaciones y navegador → Configuración del Control inteligente de aplicaciones → Desactivado. Las actualizaciones recientes de Windows 11 dejan volver a prenderlo después; en las versiones más viejas, volver a prenderlo pide reinstalar Windows. Microsoft Defender sigue protegiendo tu PC igual.',
     communityTitle: 'Comunidad',
     discordTitle: 'Sumate al Discord',
     discordBody: 'Cada trabajo entregado con Truck Dash se publica en vivo en el servidor. Pedí ayuda, pedí un mod, mostrá tu equipo.',
