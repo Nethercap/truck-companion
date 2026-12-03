@@ -4063,19 +4063,121 @@ function routeFerryEdges() {
 // por tierra (routeGameFerryLonger, cheaperFactors; reporte #66, Messina ->
 // Madrid por el ferry de Palermo a Valencia y no por Francia).
 function routeLikeGameByFerry(leg, km, tierra, from, to, rumbo, gameKm, tramo) {
-  const ferrys = routeFerryEdges();
-  if (!ferrys.size) return { leg, switched: false };
+  if (!routeFerryEdges().size) return { leg, switched: false };
   const encarece = routeGameFerryShorter(km, routeFerryLegs(leg, distanceScale()), gameKm);
   if (!encarece && !routeGameFerryLonger(tierra, gameKm)) return { leg, switched: false };
+  return routeFerryRetry(leg, from, to, rumbo, gameKm, tramo, encarece, encarece ? (r) => gameKmOf(r, r) : (r) => gameLandKmOf(r, r));
+}
+
+// La ruta con todos los ferrys encarecidos (encarece) o abaratados que coincide
+// con el GPS del juego medida con medir(ruta) (km del juego, o null si no se
+// puede medir): routeFerrySearch en pure.js. Devuelve { leg, switched, by }.
+function routeFerryRetry(leg, from, to, rumbo, gameKm, tramo, encarece, medir) {
+  const ferrys = routeFerryEdges();
   const ferryS = (r) => routeEdgesOf(r).reduce((s, e) => s + (ferrys.has(e) ? edgeSecondsOf(e) : 0), 0);
-  const medir = encarece ? (r) => gameKmOf(r, r) : (r) => gameLandKmOf(r, r);
   const hallada = routeFerrySearch((f) => {
     const penal = new Map();
     for (const e of ferrys) penal.set(e, f);
     const r = findRoute(from, to, rumbo, penal, null, tramo);
-    return r ? { route: r, km: medir(r), ferryS: ferryS(r) } : null;
+    const km = r ? medir(r) : null;
+    return km != null ? { route: r, km, ferryS: ferryS(r) } : null;
   }, gameKm, ferryS(leg), ROUTE_GAME_FERRY, encarece ? ROUTE_GAME_FERRY.factors : ROUTE_GAME_FERRY.cheaperFactors);
   return hallada ? { leg: hallada.result.route, switched: true, by: encarece ? 'ferry' : 'ferry_more' } : { leg, switched: false };
+}
+
+// Si un camino pasa por algun ferry o tren (el tramo que llega a un punto, p[2]).
+function routeHasFerry(points) {
+  return !!points && points.some((p, i) => i > 0 && p[2] === 1);
+}
+
+// Trabajo de bus (followGameBusRoute en pure.js, reporte #67): el GPS del juego
+// va por todas las paradas que quedan y cuenta cada ferry por el largo de los
+// datos del juego (pois.ferries). Km del juego de un camino asi: lo de tierra
+// (gameLandKmOf) mas los cruces con ese largo (routeFerryDefKm). null sin los
+// datos (POIs de antes, un mapa armado en la PC con un cliente viejo) o con un
+// cruce sin par.
+function busLineKmOf(points, full = currentRouteFull) {
+  const datos = pois && poisVariant === currentGame ? pois : null;
+  if (!points || !datos || !Array.isArray(datos.ferries)) return null;
+  const cruces = routeFerryDefKm(points, datos.ferries);
+  return cruces == null ? null : gameLandKmOf(points, full) + cruces;
+}
+
+// Como se entra a una parada de bus, como en el calculo de la ruta: a la terminal
+// como al patio de una empresa, pasando por su calle si es una parada armada
+// sobre una calle; a un mirador, como a una parada propia.
+function busStopTramo(lugar) {
+  return lugar.terminal ? { entrar: true, empresa: true, puerta: null, parada: lugar.road || null } : { entrar: true };
+}
+
+// Lo que falta de un trabajo de bus despues de la proxima parada, en km del
+// juego con los cruces a su largo (busLineKmOf), etapa por etapa
+// (busRemainingLegs). Cada etapa se busca una vez por grafo y POIs, de a una por
+// llamada y con createBusyGate: sin JIT una etapa larga son segundos. Con
+// compute false solo se mira lo ya buscado. undefined mientras falte alguna;
+// null si no se puede medir (una parada sin lugar exacto, una etapa sin ruta o
+// con un cruce sin par).
+const busRestLegs = { of: null, km: new Map() };
+const busRestGate = createBusyGate();
+function busRestKm(data, compute) {
+  const datos = pois && poisVariant === currentGame ? pois : null;
+  if (!datos || !routeGraph || !Array.isArray(datos.ferries)) return null;
+  const de = [routeGraph, routeGraph.edgeT, routeGraph.edgePrefab, datos];
+  if (!busRestLegs.of || busRestLegs.of.some((v, i) => v !== de[i])) {
+    busRestLegs.of = de;
+    busRestLegs.km.clear();
+  }
+  const estaciones = { lines: datos.busStations, tourist: datos.busTouristStops };
+  const turismo = data.jobMarket === 'tourist_job';
+  const etapas = busRemainingLegs(busJobOf(data), (p) => busStopPlace(p, datos.viewpoints, findCity, estaciones, turismo));
+  if (!etapas) return null;
+  let km = 0;
+  for (const { from, to } of etapas) {
+    const clave = `${from.x},${from.z}>${to.x},${to.z}`;
+    if (!busRestLegs.km.has(clave)) {
+      const desde = Date.now();
+      if (!compute || !busRestGate.ready(desde)) return undefined;
+      const r = findRoute([from.x, from.z], [to.x, to.z], null, null, null, busStopTramo(to));
+      busRestLegs.km.set(clave, r ? busLineKmOf(r, r) : null);
+      const hasta = Date.now();
+      busRestGate.ran(hasta, hasta - desde);
+      return undefined;
+    }
+    const v = busRestLegs.km.get(clave);
+    if (v == null) return null;
+    km += v;
+  }
+  return km;
+}
+
+// Si un trabajo de bus se compara con el GPS del juego (followGameBusRoute). Con
+// paradas del GPS del juego (via) no, como en gameRouteComparable.
+function busRouteComparable(target) {
+  if (target && Array.isArray(target.via) && target.via.length) return false;
+  return followGameBusRoute(target, waypoints.length, routeProfile);
+}
+
+// La etapa de un bus con los ferrys encarecidos o abaratados si lo que falta de
+// la linea (la etapa mas rest, busRestKm) no coincide con el GPS del juego
+// (busGameFerryAction). Las alternativas de routeLikeGame no: ver
+// followGameBusRoute. Devuelve { leg, switched, by, km } como routeLikeGame.
+function routeLikeGameBus(leg, from, to, rumbo, gameKm, tramo, rest) {
+  const km = leg ? gameKmOf(leg, leg) : null;
+  const etapa = leg ? busLineKmOf(leg, leg) : null;
+  if (etapa == null || !Number.isFinite(rest)) return { leg, switched: false, km };
+  const accion = busGameFerryAction(etapa + rest, etapa, gameKm, routeHasFerry(leg), routeFerryEdges().size > 0);
+  if (!accion) return { leg, switched: false, km };
+  const medir = (r) => { const k = busLineKmOf(r, r); return k == null ? null : k + rest; };
+  return { ...routeFerryRetry(leg, from, to, rumbo, gameKm, tramo, accion === 'dearer', medir), km };
+}
+
+// Para el turn report: lo que falta hasta la ultima parada de un bus, con lo ya
+// medido (sin buscar nada: el reporte abierto se rehace cada segundo).
+function busLineLeftKm(data, target) {
+  if (!data || !currentRouteWorldPoints || !busRouteComparable(target)) return null;
+  const resto = busRestKm(data, false);
+  const etapa = busLineKmOf(currentRouteWorldPoints);
+  return Number.isFinite(resto) && etapa != null ? etapa + resto : null;
 }
 
 // Si se busca la ruta como la del GPS del juego (followGameRoute, pure.js).
@@ -4097,7 +4199,9 @@ const ROUTE_GAME_RECHECK_TICKS = 3;
 let routeGameCheck = { key: null, left: 0, ticks: 0 };
 function routeGameRecheck(routeKey, target, data) {
   const c = routeGameCheck;
-  if (c.key !== routeKey || c.left <= 0 || !currentRouteWorldPoints || !gameRouteComparable(target)) return false;
+  if (c.key !== routeKey || c.left <= 0 || !currentRouteWorldPoints) return false;
+  if (busRouteComparable(target)) return busRouteRecheck(c, target, data);
+  if (!gameRouteComparable(target)) return false;
   const km = gameKmOf(currentRouteWorldPoints);
   const acuerdo = routeGameAgreement(km, data.routeDistanceKm);
   if (acuerdo === 'agree') { c.left = 0; return false; }
@@ -4109,6 +4213,29 @@ function routeGameRecheck(routeKey, target, data) {
   const from = [data.position.x, data.position.z], rumbo = routeStartHeading(data);
   const tramo = { entrar: true, empresa: true, puerta: target.entry || null }; // gameRouteComparable: la empresa del trabajo
   return routeLikeGame(findRoute(from, [target.x, target.z], rumbo, null, null, tramo), from, [target.x, target.z], rumbo, data.routeDistanceKm, tramo).switched;
+}
+
+// routeGameRecheck con un trabajo de bus: primero se buscan las etapas que
+// quedan despues de la proxima parada (busRestKm, de a una por dato); con eso,
+// si lo que falta de la linea sigue sin coincidir con el GPS del juego unos
+// datos, la etapa con los ferrys encarecidos o abaratados (routeLikeGameBus).
+// Al recalcular, la eleccion la hace el calculo de la ruta con las etapas ya
+// medidas. El GPS de un bus no salta al llegar a una parada (va hasta el final),
+// asi que en las etapas siguientes alcanza con lo medido al calcular.
+function busRouteRecheck(c, target, data) {
+  const resto = busRestKm(data, true);
+  if (resto === undefined) return false;
+  const etapa = busLineKmOf(currentRouteWorldPoints);
+  if (!Number.isFinite(resto) || etapa == null) { c.left = 0; return false; }
+  const ownKm = etapa + resto;
+  if (routeGameAgreement(ownKm, data.routeDistanceKm) === 'agree') { c.left = 0; return false; }
+  const accion = busGameFerryAction(ownKm, etapa, data.routeDistanceKm, routeHasFerry(currentRouteWorldPoints), routeFerryEdges().size > 0);
+  c.ticks = accion ? c.ticks + 1 : 0;
+  if (c.ticks < ROUTE_GAME_RECHECK_TICKS) return false;
+  c.left = 0;
+  const from = [data.position.x, data.position.z], rumbo = routeStartHeading(data), to = [target.x, target.z];
+  const tramo = busStopTramo(target);
+  return routeLikeGameBus(findRoute(from, to, rumbo, null, null, tramo), from, to, rumbo, data.routeDistanceKm, tramo, resto).switched;
 }
 
 // El rumbo con que arranca la ruta al recalcular: el del juego, solo si el
@@ -4935,9 +5062,18 @@ function updateDestinationMarker(data) {
       const puerta = empresa(legIdx) ? target.entry || null : null;
       let leg = findRoute(from, to, rumbo, null, null, { desde: llegada, pasar: pasa(legIdx), entrar: entra(legIdx), empresa: empresa(legIdx), puerta, parada: parada(legIdx), siguiente });
       llegada = leg ? leg.llegada || null : null;
-      // Casi empatada con otra, la que va por donde el GPS del juego.
+      // Casi empatada con otra, la que va por donde el GPS del juego. Con un bus,
+      // si ya se midio lo que falta de la linea despues de esta etapa (busRestKm;
+      // si no, lo mide routeGameRecheck en los datos que siguen).
+      let elegida = null;
+      const tramoJuego = () => ({ entrar: entra(legIdx), empresa: empresa(legIdx), puerta, parada: parada(legIdx) });
       if (leg && legs.length === 1 && gameRouteComparable(target)) {
-        const elegida = routeLikeGame(leg, from, to, rumbo, data.routeDistanceKm, { entrar: entra(legIdx), empresa: empresa(legIdx), puerta, parada: parada(legIdx) });
+        elegida = routeLikeGame(leg, from, to, rumbo, data.routeDistanceKm, tramoJuego());
+      } else if (leg && legs.length === 1 && busRouteComparable(target)) {
+        const resto = busRestKm(data, false);
+        if (Number.isFinite(resto)) elegida = routeLikeGameBus(leg, from, to, rumbo, data.routeDistanceKm, tramoJuego(), resto);
+      }
+      if (elegida) {
         leg = elegida.leg;
         if (elegida.switched) {
           routeGameCheck.left = 0;
@@ -8126,6 +8262,7 @@ function buildTurnReport() {
     routeKm: {
       app: currentRouteWorldPoints ? gameKmOf(currentRouteWorldPoints) : null,
       appLand: currentRouteWorldPoints ? gameLandKmOf(currentRouteWorldPoints) : null,
+      busLine: busLineLeftKm(lastData, target),
       game: lastData ? lastData.routeDistanceKm : null,
     },
     route: {

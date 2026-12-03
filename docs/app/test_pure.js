@@ -6460,6 +6460,109 @@ test('turnReportText: con ferry, lo de tierra al lado (lo que cuenta el GPS del 
   assert.ok(turnReportText({ ...base, routeKm: { app: 178.94, appLand: 178.94, game: 164.2 } })
     .includes('Route left: app 178.9 km, game GPS 164.2 km'));
   assert.ok(turnReportText({ ...base, routeKm: { app: 12, game: null } }).includes('Route left: app 12.0 km, game GPS ?'));
+  // Con un bus, tambien hasta la ultima parada con los cruces a su largo del juego (reporte #67)
+  assert.ok(turnReportText({ ...base, routeKm: { app: 233.1, appLand: 73.1, busLine: 1016.5, game: 1148.6 } })
+    .includes('Route left: app 233.1 km (73.1 km by land, 1016.5 km to the last stop), game GPS 1148.6 km'));
+  assert.ok(turnReportText({ ...base, routeKm: { app: 300, appLand: 300, busLine: 1000, game: 1010 } })
+    .includes('Route left: app 300.0 km (1000.0 km to the last stop), game GPS 1010.0 km'));
+});
+
+test('followGameBusRoute: con un bus, la ruta como la del GPS del juego con la parada exacta, sin waypoints y con la mas rapida', () => {
+  const { followGameBusRoute, followGameRoute } = require('./pure.js');
+  const parada = { kind: 'dest', bus: true, terminal: true };
+  assert.equal(followGameBusRoute(parada, 0, 'fastest'), true);
+  assert.equal(followGameBusRoute({ kind: 'dest', bus: true }, 0, 'fastest'), true); // un mirador
+  // La de siempre sigue sin el bus: las alternativas por otro camino no van
+  assert.equal(followGameRoute(parada, 0, 'fastest'), false);
+  assert.equal(followGameBusRoute({ ...parada, approx: true }, 0, 'fastest'), false);
+  assert.equal(followGameBusRoute(parada, 1, 'fastest'), false);
+  assert.equal(followGameBusRoute(parada, 0, 'shortest'), false);
+  assert.equal(followGameBusRoute({ kind: 'dest' }, 0, 'fastest'), false);
+  assert.equal(followGameBusRoute(null, 0, 'fastest'), false);
+});
+
+test('ferryGameKm: el largo de un cruce en los datos del juego, por las terminales (reporte #67)', () => {
+  const { ferryGameKm } = require('./pure.js');
+  // Patras -> Argostoli, 131 km; Igoumenitsa -> Argostoli, 240
+  const ferrys = [[41000, 70101, 39500, 69801, 131], [44000, 62000, 39600, 69900, 240]];
+  // El grafo une el nodo mas cercano a cada terminal: a unos metros
+  assert.equal(ferryGameKm(ferrys, [41040, 70080], [39520, 69790]), 131);
+  assert.equal(ferryGameKm(ferrys, [39520, 69790], [41040, 70080]), 131); // de vuelta
+  assert.equal(ferryGameKm(ferrys, [44030, 62010], [39610, 69880]), 240);
+  // Dos terminales a 400 m (Rio y Rio B, ProMods): la de las puntas mas cerca
+  const rio = [[100, 0, 5000, 0, 5], [100, 400, 5000, 0, 4]];
+  assert.equal(ferryGameKm(rio, [100, 30], [5020, 0]), 5);
+  assert.equal(ferryGameKm(rio, [100, 380], [5020, 0]), 4);
+  // Una punta lejos: no es ese
+  assert.equal(ferryGameKm(ferrys, [41040, 70080], [37000, 69790]), null);
+  assert.equal(ferryGameKm(ferrys, [41040, 70080], [39520, 70700], 500), null);
+  assert.equal(ferryGameKm(ferrys, [41040, 70080], [39520, 70700]), 131);
+  assert.equal(ferryGameKm(null, [0, 0], [1, 1]), null);
+  assert.equal(ferryGameKm([[0, 0, 1000, 0, 0], [0, 0, 1000]], [0, 0], [1000, 0]), null);
+});
+
+test('routeFerryDefKm: los cruces de una ruta con su largo del juego, arista por arista (reporte #67)', () => {
+  const { routeFerryDefKm } = require('./pure.js');
+  const ferrys = [[41000, 70101, 39500, 69801, 131], [39500, 69801, 30000, 60000, 50]];
+  // [x, z, ferry (el tramo que llega), _, nodo]
+  const tierra = [[0, 0, 0, 0, 1], [40000, 70000, 0, 0, 2], [41040, 70080, 0, 0, 3]];
+  const ruta = [...tierra, [39520, 69790, 1, 0, 4], [39000, 69000, 0, 0, 5]];
+  assert.equal(routeFerryDefKm(ruta, ferrys), 131);
+  // Con puntos de dibujo en el medio del cruce (sin nodo)
+  assert.equal(routeFerryDefKm([...tierra, [40500, 70000, 1, 0, null], [39520, 69790, 1, 0, 4], [39000, 69000, 0, 0, 5]], ferrys), 131);
+  // Dos ferrys seguidos son dos cruces, y la ruta puede terminar en el muelle
+  assert.equal(routeFerryDefKm([...tierra, [39520, 69790, 1, 0, 4], [30010, 60020, 1, 0, 6]], ferrys), 181);
+  assert.equal(routeFerryDefKm([...tierra, [39520, 69790, 1, 0, null]], ferrys), 131);
+  // Sin ferry, 0; con un cruce sin par (arriba del barco, otro mapa), null
+  assert.equal(routeFerryDefKm(tierra, ferrys), 0);
+  assert.equal(routeFerryDefKm(null, ferrys), 0);
+  assert.equal(routeFerryDefKm([[40000, 69500, 0, 0, null], [39520, 69790, 1, 0, 4]], ferrys), null);
+  assert.equal(routeFerryDefKm(ruta, []), null);
+});
+
+test('busRemainingLegs: las etapas despues de la que se maneja, hasta la ultima parada (reporte #67)', () => {
+  const { busRemainingLegs, busJobOf } = require('./pure.js');
+  const lugares = { skopje: { x: 1, z: 1 }, argostoli: { x: 2, z: 2 }, heraklion: { x: 3, z: 3 }, patras: { x: 4, z: 4, approx: true } };
+  const lugar = (p) => lugares[p.id] || null;
+  const bus = (stage, ids) => busJobOf({ bus: { stage, stops: ids.map(id => ({ id, type: 'city' })) } });
+  const linea = ['pristina', 'skopje', 'argostoli', 'heraklion'];
+  assert.deepEqual(busRemainingLegs(bus(1, linea), lugar), [{ from: lugares.argostoli, to: lugares.heraklion }]);
+  assert.deepEqual(busRemainingLegs(bus(0, linea), lugar), [
+    { from: lugares.skopje, to: lugares.argostoli }, { from: lugares.argostoli, to: lugares.heraklion }]);
+  // La proxima es la ultima: nada mas
+  assert.deepEqual(busRemainingLegs(bus(2, linea), lugar), []);
+  // Una parada sin lugar exacto (el centro de la ciudad) o sin lugar: no se compara
+  assert.equal(busRemainingLegs(bus(0, ['pristina', 'skopje', 'patras', 'heraklion']), lugar), null);
+  assert.equal(busRemainingLegs(bus(0, ['pristina', 'skopje', 'nadie']), lugar), null);
+  assert.equal(busRemainingLegs(bus(0, ['pristina', 'patras', 'heraklion']), lugar), null);
+  assert.equal(busRemainingLegs(null, lugar), null);
+});
+
+test('busGameFerryAction: con un bus, ferrys mas caros o mas baratos segun la linea entera (reporte #67)', () => {
+  const { busGameFerryAction } = require('./pure.js');
+  // De Skopje a Argostoli por Igoumenitsa, 313,1 km con el cruce a su largo del
+  // juego, mas Argostoli -> Heraklion, 703,4: 1.016,5 contra 1.148,6 del GPS
+  assert.equal(busGameFerryAction(1016.5, 313.1, 1148.6, true, true), 'dearer');
+  // Por Patras, 1.139,6: coincide
+  assert.equal(busGameFerryAction(1139.6, 436.2, 1148.6, true, true), null);
+  // Encarecer pide un ferry en la etapa que se maneja
+  assert.equal(busGameFerryAction(1016.5, 313.1, 1148.6, false, true), null);
+  // Con el error de escala de siempre, nada (5 % y 5 km)
+  assert.equal(busGameFerryAction(1100, 400, 1148.6, true, true), null);
+  assert.equal(busGameFerryAction(50, 50, 54, true, true), null);
+  // Mas de 60 % mas largo, el juego va a otra cosa
+  assert.equal(busGameFerryAction(600, 300, 1148.6, true, true), null);
+  // El juego da bastante menos: ferrys mas baratos, si el grafo tiene alguno
+  assert.equal(busGameFerryAction(1300, 500, 1148.6, false, true), 'cheaper');
+  assert.equal(busGameFerryAction(1300, 500, 1148.6, true, false), null);
+  // La proxima parada es la ultima: es la etapa sola
+  assert.equal(busGameFerryAction(313.1, 313.1, 436.2, true, true), 'dearer');
+  // Si la etapa sola coincide con el juego, su GPS va a la proxima parada: nada
+  assert.equal(busGameFerryAction(1500, 410, 420, true, true), null);
+  // Sin el GPS del juego, o a menos de 40 km
+  assert.equal(busGameFerryAction(1016.5, 313.1, null, true, true), null);
+  assert.equal(busGameFerryAction(20, 10, 30, true, true), null);
+  assert.equal(busGameFerryAction(0, 0, 1148.6, true, true), null);
 });
 
 test('navReportRefreshDue: el reporte abierto sigue al dia, salvo mandandolo o copiandolo (ShadE, 07-11)', () => {

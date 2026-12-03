@@ -9,6 +9,9 @@ updates on its own and is not versioned here.
 - Build my map: roundabout prefabs are marked in the map you build (by the name of the prefab),
   so the dashboard announces "take the 2nd exit" also at small roundabouts it didn't recognize
   before, like three-arm ones or those with a hidden road on one arm. Build the map again to get it.
+- Build my map: the map you build keeps the length the game gives each ferry and train crossing,
+  so on bus line jobs the dashboard can follow the in-game GPS when it takes a different ferry.
+  Build the map again to get it.
 
 ## 1.5.50 (2026-11-27)
 

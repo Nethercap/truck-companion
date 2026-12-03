@@ -35,6 +35,9 @@ Formato compacto (coordenadas de juego, redondeadas al metro):
     "busTouristStops": {"city_token": [x, z], ...},  # y donde suben los de
                                               # un viaje de turismo, si la
                                               # ciudad tiene uno aparte
+    "ferries":    [[ax, az, bx, bz, km], ...],  # solo ETS2: cada ferry o tren
+                                              # con sus dos terminales y su
+                                              # largo en los datos del juego
     "areas":      [[x, z, ancho, alto], ...]  # areas de ciudad (esquina de
                                               # arriba a la izquierda): adentro
                                               # el juego va a escala 1:3
@@ -350,6 +353,41 @@ def bus_stations(parser_dir, prefix):
     return lineas, turismo
 
 
+def ferries(parser_dir, prefix):
+    """[[ax, az, bx, bz, km], ...]: cada conexion de ferry o tren de
+    <prefijo>-ferries.json con sus dos terminales y su largo en los datos del
+    juego (distance, en km), una por par de terminales.
+
+    El grafo tiene cada cruce en linea recta (build_route_graph.py), y el GPS
+    del juego de un trabajo de bus (DLC Coaches) lo cuenta por este largo: en el
+    reporte #67 (03-12, ProMods, Skopje -> Argostoli -> Heraklion) lo que falta
+    del juego daba entre 0,6 y 1,9 % mas que lo nuestro por tierra con estos
+    largos, en las 11 posiciones. La web empareja cada arista de ferry del grafo
+    con su conexion por las puntas (ferryGameKm en pure.js): el grafo une el nodo
+    mas cercano a cada terminal, a menos de 210 m en todas las variantes. Solo
+    ETS2, que es donde hay trabajos de bus."""
+    path = os.path.join(parser_dir, f"{prefix}-ferries.json")
+    if prefix != "europe" or not os.path.exists(path):
+        return []
+    out, vistos = [], set()
+    for t in _cargar(path):
+        for c in t.get("connections") or []:
+            try:
+                ax, az, bx, bz = float(t["x"]), float(t["y"]), float(c["x"]), float(c["y"])
+                km = c["distance"]
+                float(km)
+            except (KeyError, TypeError, ValueError):
+                continue
+            if isinstance(km, bool) or not all(math.isfinite(v) for v in (ax, az, bx, bz, float(km))) or km <= 0:
+                continue
+            par = tuple(sorted((str(t.get("token")), str(c.get("token")))))
+            if par in vistos:
+                continue
+            vistos.add(par)
+            out.append([round(ax), round(az), round(bx), round(bz), km])
+    return out
+
+
 def build(parser_dir, prefix, work_points=None, atlas_names=None):
     """El dict de POIs, o None si esa carpeta no tiene salida del parser.
 
@@ -449,6 +487,9 @@ def build(parser_dir, prefix, work_points=None, atlas_names=None):
         out["busStations"] = lineas
     if turismo:
         out["busTouristStops"] = turismo
+    cruces = ferries(parser_dir, prefix)
+    if cruces:
+        out["ferries"] = cruces
     if areas:
         out["areas"] = areas
     fill_missing_cities(out)
