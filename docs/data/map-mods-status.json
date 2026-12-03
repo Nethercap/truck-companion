@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-11-30T22:41:24Z",
+  "checkedAt": "2026-12-03T17:12:57Z",
   "mods": {
     "c2c": {
       "ours": "2.24.62.1",
@@ -100,16 +100,16 @@
       "source": null
     },
     "grand_utopia": {
-      "ours": "1.20d",
+      "ours": "1.21",
       "upstream": "1.21",
-      "status": "outdated",
+      "status": "ok",
       "error": null,
       "source": "https://truckymods.io/euro-truck-simulator-2/maps/grand-utopia-map"
     },
     "eu_grand_utopia": {
-      "ours": "1.12",
+      "ours": "1.13",
       "upstream": "1.13",
-      "status": "outdated",
+      "status": "ok",
       "error": null,
       "source": "https://truckymods.io/euro-truck-simulator-2/maps/european-grand-utopia"
     },
@@ -681,93 +681,93 @@
       "files": {
         "vector/ets2_gu.pmtiles": {
           "ok": true,
-          "bytes": 7523026,
-          "lastModified": "Thu, 22 Oct 2026 19:03:16 GMT"
+          "bytes": 7786370,
+          "lastModified": "Thu, 03 Dec 2026 17:08:06 GMT"
         },
         "ets2_gu/route-graph-ets2_gu-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:58 GMT"
+          "lastModified": "Thu, 03 Dec 2026 17:08:07 GMT"
         },
         "ets2_gu/route-graph-ets2_gu.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 10 Nov 2026 22:57:59 GMT"
+          "lastModified": "Thu, 03 Dec 2026 17:08:34 GMT"
         },
         "ets2_gu/Cities.json": {
           "ok": true,
-          "bytes": 9119,
-          "lastModified": "Tue, 06 Oct 2026 17:16:37 GMT"
+          "bytes": 9393,
+          "lastModified": "Thu, 03 Dec 2026 17:08:08 GMT"
         },
         "ets2_gu/road-names.json": {
           "ok": true,
-          "bytes": 459796,
-          "lastModified": "Tue, 06 Oct 2026 17:16:37 GMT"
+          "bytes": 470481,
+          "lastModified": "Thu, 03 Dec 2026 17:08:42 GMT"
         }
       },
-      "totalBytes": 7991941,
+      "totalBytes": 8266244,
       "allOk": true
     },
     "ets2_eugu": {
       "files": {
         "vector/ets2_eugu.pmtiles": {
           "ok": true,
-          "bytes": 61967455,
-          "lastModified": "Thu, 22 Oct 2026 19:03:28 GMT"
+          "bytes": 64040147,
+          "lastModified": "Thu, 03 Dec 2026 17:08:49 GMT"
         },
         "ets2_eugu/route-graph-ets2_eugu-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
+          "lastModified": "Thu, 03 Dec 2026 17:08:09 GMT"
         },
         "ets2_eugu/route-graph-ets2_eugu.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
+          "lastModified": "Thu, 03 Dec 2026 17:08:07 GMT"
         },
         "ets2_eugu/Cities.json": {
           "ok": true,
-          "bytes": 42009,
-          "lastModified": "Mon, 05 Oct 2026 15:21:30 GMT"
+          "bytes": 43516,
+          "lastModified": "Thu, 03 Dec 2026 17:08:30 GMT"
         },
         "ets2_eugu/road-names.json": {
           "ok": true,
-          "bytes": 3675713,
-          "lastModified": "Mon, 05 Oct 2026 15:21:11 GMT"
+          "bytes": 3759410,
+          "lastModified": "Thu, 03 Dec 2026 17:08:08 GMT"
         }
       },
-      "totalBytes": 65685177,
+      "totalBytes": 67843073,
       "allOk": true
     },
     "ets2_promods_eugu": {
       "files": {
         "vector/ets2_promods_eugu.pmtiles": {
           "ok": true,
-          "bytes": 82854712,
-          "lastModified": "Thu, 22 Oct 2026 19:03:38 GMT"
+          "bytes": 84118597,
+          "lastModified": "Thu, 03 Dec 2026 17:08:46 GMT"
         },
         "ets2_promods_eugu/route-graph-ets2_promods_eugu-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
+          "lastModified": "Thu, 03 Dec 2026 17:08:13 GMT"
         },
         "ets2_promods_eugu/route-graph-ets2_promods_eugu.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:39:22 GMT"
+          "lastModified": "Thu, 03 Dec 2026 17:08:07 GMT"
         },
         "ets2_promods_eugu/Cities.json": {
           "ok": true,
-          "bytes": 78727,
-          "lastModified": "Mon, 05 Oct 2026 15:21:42 GMT"
+          "bytes": 78343,
+          "lastModified": "Thu, 03 Dec 2026 17:08:12 GMT"
         },
         "ets2_promods_eugu/road-names.json": {
           "ok": true,
-          "bytes": 5520601,
-          "lastModified": "Mon, 05 Oct 2026 15:21:38 GMT"
+          "bytes": 5523438,
+          "lastModified": "Thu, 03 Dec 2026 17:08:21 GMT"
         }
       },
-      "totalBytes": 88454040,
+      "totalBytes": 89720378,
       "allOk": true
     },
     "ets2_tmp": {
