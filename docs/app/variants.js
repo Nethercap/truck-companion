@@ -1,6 +1,6 @@
 // GENERADO por tools/build_variants_js.py desde docs/data/map-manifest.json.
 // No editar a mano: se regenera al publicar o actualizar una variante.
-// Fuente: manifest del 2026-11-24.
+// Fuente: manifest del 2026-12-02.
 const MAP_DATA_VERSION = {
   "ats": "20261103",
   "ats_161": "20261103",
@@ -19,9 +19,9 @@ const MAP_DATA_VERSION = {
   "ets2_promods_rusmap": "20261022",
   "ets2_promods_roex": "20261103",
   "ets2_promods_rusmap_roex": "20261103",
-  "ets2_gu": "20261022",
-  "ets2_eugu": "20261022",
-  "ets2_promods_eugu": "20261022",
+  "ets2_gu": "20261202",
+  "ets2_eugu": "20261202",
+  "ets2_promods_eugu": "20261202",
   "ets2_tmp": "20261116"
 };
 
@@ -303,7 +303,7 @@ const VARIANT_META = {
     "mods": [
       "grand_utopia"
     ],
-    "gameVersion": "1.61.1"
+    "gameVersion": "1.62.3.2"
   },
   "ets2_eugu": {
     "label": "Euro Truck Simulator 2 + European Grand Utopia",
@@ -318,7 +318,7 @@ const VARIANT_META = {
       "grand_utopia",
       "eu_grand_utopia"
     ],
-    "gameVersion": "1.61.1"
+    "gameVersion": "1.62.3.2"
   },
   "ets2_promods_eugu": {
     "label": "Euro Truck Simulator 2 + ProMods + European Grand Utopia",
@@ -337,7 +337,8 @@ const VARIANT_META = {
       "grand_utopia",
       "eu_grand_utopia"
     ],
-    "gameVersion": "1.61.1"
+    "gameVersion": "1.62.3.2",
+    "basemap": "europe-promods285"
   },
   "ets2_tmp": {
     "label": "Euro Truck Simulator 2 + TruckersMP",

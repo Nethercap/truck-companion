@@ -39,13 +39,13 @@ VARIANTS = {
     "ets2": ("parser-output-ets2", "europe"),  # ETS2 1.62.2.1 (con Islandia)
     # ETS2 1.61.1.0, para quien volvio a la 1.61 en Steam
     "ets2_161": ("parser-output-ets2_161", "europe"),
-    "ets2_promods": ("parser-output-ets2_promods", "europe"),  # ProMods 2.85 + ME 2.85 + Maghreb 1.05 + TGS 1.71 (ETS2 1.62.3; las combinaciones siguen en 2.84)
+    "ets2_promods": ("parser-output-ets2_promods", "europe"),  # ProMods 2.85 + ME 2.85 + Maghreb 1.05 + TGS 1.71 (ETS2 1.62.3; RusMap y Roextended siguen en 2.84)
     "ets2_promods_rusmap": ("parser-output-ets2_promods_rusmap", "europe"),  # + RusMap 2.61 + conector 2.84/2.61
     "ets2_promods_roex": ("parser-output-ets2_promods_roex", "europe"),  # ProMods + Roextended Hybrid 1.61 v3 + ROEX53PMME284
     "ets2_promods_rusmap_roex": ("parser-output-ets2_promods_rusmap_roex", "europe"),  # + RusMap + ROEX53RM261
-    "ets2_gu": ("parser-output-ets2_gu", "europe"),  # Grand Utopia 1.20c (standalone)
-    "ets2_eugu": ("parser-output-ets2_eugu", "europe"),  # European Grand Utopia 1.12 + GU 1.20d
-    "ets2_promods_eugu": ("parser-output-ets2_promods_eugu", "europe"),  # ProMods + EUGU 1.12 (+ su parche para ProMods)
+    "ets2_gu": ("parser-output-ets2_gu", "europe"),  # Grand Utopia 1.21 (standalone, ETS2 1.62.3)
+    "ets2_eugu": ("parser-output-ets2_eugu", "europe"),  # European Grand Utopia 1.13 + GU 1.21 (ETS2 1.62.3)
+    "ets2_promods_eugu": ("parser-output-ets2_promods_eugu", "europe"),  # ProMods 2.85 + EUGU 1.13 (+ su parche para ProMods)
     "ets2_tmp": ("parser-output-ets2_tmp", "europe"),  # TruckersMP (sede TMP + CD road)
 }
 
