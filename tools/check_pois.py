@@ -11,7 +11,8 @@ sale de un bug real:
   - forma de cada fila (coordenadas numericas, codigos que la web conoce; una
     empresa con 5 elementos, o 7 con su icono);
   - "countries" (opcional), el estado de cada ciudad: {token: country_token};
-  - "areas" (opcional), las cajas de ciudad: [x, z, ancho, alto] con lados > 0.
+  - "areas" (opcional), las cajas de ciudad: [x, z, ancho, alto] con lados > 0;
+  - "ferries" (opcional), cada cruce con sus terminales y su largo: [ax, az, bx, bz, km].
 
 Uso:
   python tools/check_pois.py          sale con 1 si algo falla
@@ -89,6 +90,13 @@ def check_file(path, fix=False):
                 and (len(v) == 2 or math.hypot(v[2] - v[0], v[3] - v[1]) <= 100)
                 for k, v in tabla.items()):
             errores.append(f"'{clave}' raro: tiene que ser {{ciudad: [x, z]}} o [x, z, xc, zc] con la calle cerca")
+    # Opcional (desde el 03-12, ETS2): cada ferry o tren con sus terminales y su
+    # largo en los datos del juego (pois.ferries), [ax, az, bx, bz, km] con km > 0.
+    # El GPS del juego de un bus cuenta los cruces asi (ferryGameKm de pure.js).
+    cruces = d.get("ferries")
+    if cruces is not None and not (isinstance(cruces, list) and all(
+            isinstance(f, list) and len(f) == 5 and all(_num(v) for v in f) and f[4] > 0 for f in cruces)):
+        errores.append("'ferries' raro: tiene que ser [[ax, az, bx, bz, km], ...] con km > 0")
     if fix:
         if mapbuild_pois.fill_missing_cities(d):
             mapbuild_pois.write(d, path)

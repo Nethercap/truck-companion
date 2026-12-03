@@ -1004,6 +1004,33 @@ def test_pois_guarda_las_areas_de_ciudad(tmp_path):
     assert "areas" not in pois.build(str(tmp_path), "usa")
 
 
+def test_pois_guarda_el_largo_de_los_ferrys(tmp_path):
+    """El GPS del juego de un trabajo de bus cuenta cada ferry por el largo de
+    los datos del juego, y el grafo lo tiene en linea recta (reporte #67,
+    Patras -> Argostoli). Uno por par de terminales, aunque venga de los dos
+    lados; una conexion sin largo o con un largo raro no va. Solo ETS2."""
+    import json
+    from mapbuild import pois
+    (tmp_path / "europe-pois.json").write_text(json.dumps([
+        {"x": 10, "y": 20, "type": "company", "icon": "stokes", "label": "Stokes", "cityToken": "patras"},
+    ]))
+    (tmp_path / "europe-ferries.json").write_text(json.dumps([
+        {"token": "patras", "x": 41000.4, "y": 70100.6, "connections": [
+            {"token": "argostoli", "x": 39500.2, "y": 69800.7, "distance": 131, "time": 300},
+            {"token": "bari", "x": 30000, "y": 60000, "distance": None},
+            {"token": "ancona", "x": 20000, "y": 50000, "distance": 0},
+        ]},
+        {"token": "argostoli", "x": 39500.2, "y": 69800.7, "connections": [
+            {"token": "patras", "x": 41000.4, "y": 70100.6, "distance": 131},
+        ]},
+    ]))
+    datos = pois.build(str(tmp_path), "europe")
+    assert datos["ferries"] == [[41000, 70101, 39500, 69801, 131]]
+    (tmp_path / "usa-pois.json").write_text((tmp_path / "europe-pois.json").read_text())
+    (tmp_path / "usa-ferries.json").write_text((tmp_path / "europe-ferries.json").read_text())
+    assert "ferries" not in pois.build(str(tmp_path), "usa")
+
+
 def test_nombres_de_ruta_con_el_cartelito():
     """Rockford es la Business US-20 (West State St) y el tablero decia
     "Keep right onto US-20" (Discord 14-10): el cartelito BUSINESS de abajo

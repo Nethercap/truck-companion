@@ -620,6 +620,36 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   ruta cambian 12 y 21 de 1.050, igual que antes (alternativas de siempre), y
   el caso del #37 da igual. El resumen compara lo que falta por tierra
   (`useOwnRemaining`) y el turn report dice "app X km (Y km by land)".
+  Con un trabajo de bus es otra cosa (reporte #67, 03-12, ProMods, linea
+  Pristina -> Skopje -> Argostoli -> Heraklion): el GPS del juego va por todas
+  las paradas que quedan y cuenta cada cruce por el largo de los datos del
+  juego (`distance` de `<prefijo>-ferries.json`), no en linea recta ni sin
+  contarlo como el de un camion. La app iba de Skopje a Argostoli por el ferry
+  de Igoumenitsa y el juego por tierra hasta Patras y el ferry corto: con esos
+  largos y Argostoli -> Heraklion, lo que falta del juego da entre 0,6 y 1,9 %
+  mas que la ruta por Patras en las 11 posiciones del reporte. No hay un peso
+  del ferry que cierre con los dos reportes (el #66 pide x1,04 o menos sobre el
+  tiempo del juego, el #67 x1,04 o mas): no se cambia el costo. Los POIs de ETS2
+  traen cada cruce con sus terminales y su largo (`ferries`, `pois.ferries` de
+  `client/mapbuild/pois.py`; la arista del grafo se empareja por las puntas,
+  `ferryGameKm`, a menos de 210 m en todas las variantes). Con un bus exacto,
+  sin waypoints y "fastest" (`followGameBusRoute`), lo que falta es la etapa
+  mas las que quedan (`busRemainingLegs`, `busRestKm` en app.js: cada etapa se
+  busca una vez por grafo, de a una por dato con `createBusyGate`, desde
+  `routeGameRecheck`), con los cruces a su largo (`busLineKmOf`,
+  `routeFerryDefKm`); si eso difiere del GPS en mas de 5 % y 5 km
+  (`busGameFerryAction`), se buscan solo en la etapa los ferrys encarecidos o
+  abaratados (`routeLikeGameBus`, `routeFerrySearch`). Las alternativas por
+  otro camino no: con todas las etapas sumadas, el error de escala de las que
+  quedan se come la diferencia de la etapa. Si la etapa sola coincide con el
+  GPS y con las demas no, el GPS va a la proxima parada (un trabajo que no
+  vimos) y no se hace nada. Con lineas inventadas entre terminales (270 por
+  juego, semillas 7 y 11, `sim67.js` del reporte): con el GPS por nuestra misma
+  ruta y -3,4 a +3,4 % de error no cambia ninguna de 1.350 pruebas por juego;
+  con el juego por otro ferry en la etapa se encuentra en 189 de 238 en ETS2 y
+  159 de 237 en ProMods, y en 3 se elige otra que tambien coincide. En la app,
+  con la telemetria del reporte, cambia a Patras a los pocos datos de salir de
+  Skopje. El turn report suma "N km to the last stop".
 - La distancia a la parada mas cercana en el overlay del juego ("near" en
   `nav_hud`, item `near_stops` del cliente, para jugar por Moonlight o con una
   sola pantalla) no usa `pickFuelStop`: lo que elige el boton cambia seguido
@@ -1344,9 +1374,10 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   ProMods) sigue al centro con `busStationApprox`. Un parse de antes del
   13-11 no tiene `europe-busStops.json`, y sin el `build_pois.py` deja la
   variante sin terminales (el de `ets2` se copio de la 1.62.3, cuyo parse es
-  igual byte a byte al de la 1.62.2.1 publicada). No se sigue la ruta del GPS
-  del juego (`followGameRoute`): va por todas las paradas hasta el final. Lo
-  que falta es el de nuestra ruta, y abajo del resumen la parada con su
+  igual byte a byte al de la 1.62.2.1 publicada). El GPS del juego va por todas
+  las paradas hasta el final, y la ruta solo a la proxima: las alternativas de
+  `followGameRoute` no van, solo los ferrys (`followGameBusRoute`, ver el ruteo,
+  reporte #67). Lo que falta es el de nuestra ruta, y abajo del resumen la parada con su
   horario (`busNextStopLine`). La app nativa lo dibuja desde el 27-11 (`paradaBus`).
   Un trabajo de linea o de turismo se elige en el mapa del juego y se toma en
   la terminal (Discord 14-11, 1.5.41; el rapido te lleva ahi y anda): hasta
