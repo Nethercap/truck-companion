@@ -114,6 +114,8 @@ CITY_NAMES_EXTRA = {
     "busko": "Busko-Zdrój", "czluchow": "Człuchów", "dziwnowek": "Dziwnówek", "ilza": "Iłża",
     "miedzyzdroje": "Międzyzdroje", "piatnica": "Piątnica",
     "svalsateast": "Svalbard Eastern Satellite station", "svalsatwest": "Svalbard Western Satellite station",
+    # ProMods Canada 1.71: lo mismo desde sus iconos (05-12-2026), de def/city/bc/whistler.sui
+    "whistler_bc": "Whistler",
 }
 
 

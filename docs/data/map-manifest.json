@@ -70,8 +70,8 @@
       "label": "ATS + ProMods Canada",
       "game": "ats",
       "gameVersion": "1.62.2.0",
-      "built": "2026-11-12",
-      "mapDataVersion": "20261112",
+      "built": "2026-12-05",
+      "mapDataVersion": "20261205",
       "mods": [
         "promods_canada"
       ],
@@ -92,8 +92,8 @@
       "label": "ATS + Coast to Coast + ProMods Canada",
       "game": "ats",
       "gameVersion": "1.62.2.0",
-      "built": "2026-11-12",
-      "mapDataVersion": "20261112",
+      "built": "2026-12-05",
+      "mapDataVersion": "20261205",
       "mods": [
         "c2c",
         "promods_canada"
@@ -232,8 +232,8 @@
       "label": "ATS + Coast to Coast + ProMods Canada + Reforma",
       "game": "ats",
       "gameVersion": "1.62.2.0",
-      "built": "2026-11-12",
-      "mapDataVersion": "20261112",
+      "built": "2026-12-05",
+      "mapDataVersion": "20261205",
       "mods": [
         "c2c",
         "promods_canada",
@@ -453,8 +453,8 @@
       "label": "ETS2 + ProMods Europe + European Grand Utopia",
       "game": "ets2",
       "gameVersion": "1.62.3.2",
-      "built": "2026-12-02",
-      "mapDataVersion": "20261202",
+      "built": "2026-12-05",
+      "mapDataVersion": "20261205",
       "mods": [
         "promods",
         "promods_me",
