@@ -109,6 +109,11 @@ CITY_NAMES_EXTRA = {
     "longyearbyem": "Longyearbyen", "strzelcekraj": "Strzelce Krajeńskie",
     "alakurtti_rm": "Alakurtti", "kandalrm": "Kandalaksha", "kola_rm": "Kola", "murmansk_rm": "Murmansk",
     "cernihiv": "Chernihiv", "rivnne": "Rivne", "ribnita": "Rîbnița",
+    # ProMods 2.85: ciudades de def/city sin area en el mapa, con empresas
+    # desde que se extraen sus iconos (03-12-2026); nombres de sus .sui
+    "busko": "Busko-Zdrój", "czluchow": "Człuchów", "dziwnowek": "Dziwnówek", "ilza": "Iłża",
+    "miedzyzdroje": "Międzyzdroje", "piatnica": "Piątnica",
+    "svalsateast": "Svalbard Eastern Satellite station", "svalsatwest": "Svalbard Western Satellite station",
 }
 
 
