@@ -576,10 +576,14 @@ def _correr(cmd: list, log_path: str, cancel: threading.Event, env: dict):
         raise RuntimeError(f"{os.path.basename(cmd[1])} failed {detalle}")
 
 
-def _linea_de_memoria(total_gb: float | None, libre_gb: float | None, limite_mb: int) -> str:
+def _linea_de_memoria(total_gb: float | None, libre_gb: float | None, limite_mb: int,
+                      con_juego: bool = False) -> str:
+    """La primera linea del build.log. Con el juego abierto lo dice: un armado
+    sin memoria con el juego al lado se lee distinto."""
     def gb(valor):
         return "?" if valor is None else f"{valor:.1f}"
-    return f"{LOG_MEMORIA}{gb(total_gb)} GB total, {gb(libre_gb)} GB free, builder limit {limite_mb} MB"
+    juego = ", game open" if con_juego else ""
+    return f"{LOG_MEMORIA}{gb(total_gb)} GB total, {gb(libre_gb)} GB free, builder limit {limite_mb} MB{juego}"
 
 
 def write_mod_list(mod_paths: list, lista: str, log_path: str) -> str:
@@ -671,10 +675,11 @@ def _poner_en_su_lugar(tmp: str, final: str):
 
 def build_map(game: str, game_dir: str, mod_paths: list, client_version: str,
               progress=lambda paso: None, cancel: threading.Event | None = None,
-              mod_names: list | None = None) -> dict:
+              mod_names: list | None = None, con_juego: bool = False) -> dict:
     """Arma el mapa y devuelve su manifest. progress(paso) con un nombre de
     STEPS. Tira BuildCancelled si se cancela y RuntimeError si algo falla (el
-    detalle queda en build.log de la carpeta a medias)."""
+    detalle queda en build.log de la carpeta a medias). con_juego: se eligio
+    armarlo con el juego abierto (va al log)."""
     from mapbuild import build_cities_json, build_route_graph, extract_road_names
     from mapbuild import pois as mapbuild_pois
 
@@ -697,7 +702,7 @@ def build_map(game: str, game_dir: str, mod_paths: list, client_version: str,
     total_gb = total_memory_gb()
     limite_mb = node_memory_mb(total_gb)
     with open(log_path, "a", encoding="utf-8") as log:
-        log.write(_linea_de_memoria(total_gb, free_memory_gb(), limite_mb) + "\n")
+        log.write(_linea_de_memoria(total_gb, free_memory_gb(), limite_mb, con_juego) + "\n")
     env = dict(os.environ)
     env["NODE_OPTIONS"] = f"--max-old-space-size={limite_mb}"
     env["TM_SECTORS_ONLY_MOD"] = "0"

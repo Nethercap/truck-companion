@@ -6,6 +6,12 @@ updates on its own and is not versioned here.
 
 ## Unreleased
 
+- Build my map: with the game open, Setup now asks whether to build the map anyway instead of
+  refusing. It still needs about 7 GB of memory on top of what the game uses, so the question says
+  how much is free, and if that's too little the default answer is No. If you build with the game
+  open, the build doesn't stop when the game is running. Closing the game first is still best on a
+  PC without memory to spare. On Linux (Proton), closing the game also closes Truck Dash, so you had
+  to start Truck Dash alone, build the map and then open everything again.
 - Build my map: roundabout prefabs are marked in the map you build (by the name of the prefab),
   so the dashboard announces "take the 2nd exit" also at small roundabouts it didn't recognize
   before, like three-arm ones or those with a hidden road on one arm. Build the map again to get it.

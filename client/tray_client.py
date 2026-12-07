@@ -1404,18 +1404,30 @@ class SetupWindow:
         self.flash_local_map(T("local_map_reread_done", time=time.strftime("%H:%M:%S")), MUTED)
 
     def build_my_map(self, game):
-        if map_builder.game_running():
-            self.flash_local_map(T("local_map_game_running"), RED)
-            return
+        from tkinter import messagebox
         libre = map_builder.free_memory_gb()
-        if libre is not None and libre < map_builder.MIN_FREE_GB:
-            from tkinter import messagebox
+        poca = libre is not None and libre < map_builder.MIN_FREE_GB
+        con_juego = map_builder.game_running()
+        if con_juego:
+            # Con el juego abierto se negaba ("cerra el juego"). Con memoria de sobra
+            # no hace falta, y en Linux cerrar el juego cierra tambien Truck Dash: era
+            # abrirlo solo, armar y volver a abrir todo (Discord 07-12, "Map build
+            # forced game close", 256 GB de RAM). Se avisa y elige la persona; la
+            # memoria libre ya descuenta la del juego.
+            texto = T("local_map_game_open_low", free=f"{libre:.1f}") if poca else T("local_map_game_open_ask")
+            if not messagebox.askyesno("Truck Dash", texto, icon=messagebox.WARNING,
+                                       default=messagebox.NO if poca else messagebox.YES, parent=self.root):
+                return
+        elif poca:
             if not messagebox.askyesno("Truck Dash", T("local_map_low_memory", free=f"{libre:.1f}"), parent=self.root):
                 return
         if not game_dir_for(game):
             self.flash_local_map(T("local_map_no_game_dir", game=GAME_LABELS.get(game, game)), RED)
             return
-        start_map_build(game)
+        if con_juego:
+            logging.info("Building the %s map with the game open (%s GB free)", game,
+                         "?" if libre is None else f"{libre:.1f}")
+        start_map_build(game, con_juego=con_juego)
         self.render_local_map()
 
     def flash_local_map(self, text, color):
@@ -2303,7 +2315,8 @@ def on_offmap(game: str):
 def frenar_armado_si_se_abre_el_juego(juego_abierto: threading.Event, termino: threading.Event):
     """El boton mira si el juego esta abierto solo al apretarlo, y el armado
     tarda minutos: si despues se abria el juego, el armador seguia con sus
-    ~7 GB de memoria y el juego andando al lado. Se corta como con Cancelar."""
+    ~7 GB de memoria y el juego andando al lado. Se corta como con Cancelar.
+    No corre si se eligio armar con el juego abierto (start_map_build)."""
     while not termino.wait(map_builder.GAME_WATCH_SECONDS):
         if map_builder.game_running():
             juego_abierto.set()  # antes que cancelar: correr() lo mira al cortarse
@@ -2337,8 +2350,9 @@ def parar_armado_al_salir():
     hilo.join(ARMADO_ESPERA_AL_SALIR_S)
 
 
-def start_map_build(game: str) -> bool:
-    """Arma el mapa en un hilo. False si ya hay uno en curso."""
+def start_map_build(game: str, con_juego: bool = False) -> bool:
+    """Arma el mapa en un hilo. False si ya hay uno en curso. con_juego: la
+    persona eligio armarlo con el juego abierto, y abrirlo no lo frena."""
     if state.map_build and state.map_build.get("running"):
         return False
     rutas = list((state.mounted_mods or {}).get(game) or [])
@@ -2356,7 +2370,7 @@ def start_map_build(game: str) -> bool:
     def correr():
         try:
             map_builder.build_map(game, carpeta, rutas, client_lib.CLIENT_VERSION, progress=paso,
-                                  cancel=state.map_build_cancel, mod_names=nombres)
+                                  cancel=state.map_build_cancel, mod_names=nombres, con_juego=con_juego)
             refresh_local_maps()
             state.map_build = {"game": game, "step": "done", "error": None, "running": False}
         except map_builder.BuildCancelled:
@@ -2379,8 +2393,9 @@ def start_map_build(game: str) -> bool:
 
     state.map_build_thread = threading.Thread(target=vigilar_hilo(correr, "map build"), daemon=True)
     state.map_build_thread.start()
-    threading.Thread(target=vigilar_hilo(lambda: frenar_armado_si_se_abre_el_juego(juego_abierto, termino),
-                                         "map build game watch"), daemon=True).start()
+    if not con_juego:
+        threading.Thread(target=vigilar_hilo(lambda: frenar_armado_si_se_abre_el_juego(juego_abierto, termino),
+                                             "map build game watch"), daemon=True).start()
     return True
 
 

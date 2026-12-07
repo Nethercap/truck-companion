@@ -494,6 +494,12 @@ def test_sin_saber_la_memoria_el_log_igual_dice_el_limite():
             == "Memory: ? GB total, ? GB free, builder limit 8192 MB")
 
 
+def test_el_log_dice_si_se_armo_con_el_juego_abierto():
+    """Un armado sin memoria con el juego al lado se lee distinto (Discord 07-12)."""
+    assert (map_builder._linea_de_memoria(255.9, 180.0, 24576, con_juego=True)
+            == "Memory: 255.9 GB total, 180.0 GB free, builder limit 24576 MB, game open")
+
+
 @pytest.mark.parametrize("linea", [
     MENSAJE_SIN_HEAP,
     "FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory",

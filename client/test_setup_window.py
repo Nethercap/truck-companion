@@ -347,6 +347,89 @@ def test_setup_dice_que_el_armado_se_freno_y_deja_armarlo_de_nuevo(ventana, monk
     assert tray_client.T("local_map_build") in textos
 
 
+def test_armado_elegido_con_el_juego_abierto_no_se_frena(monkeypatch):
+    """Quien eligio armar con el juego abierto no quiere que se corte a los 5 s."""
+    mirados = []
+
+    def armar(*args, cancel, con_juego=False, **kwargs):
+        # Mas que varias vueltas de la vigilancia (GAME_WATCH_SECONDS = 0,01)
+        assert not cancel.wait(0.2)
+        mirados.append(con_juego)
+
+    avisos = _armado_de_prueba(monkeypatch, armar, juego_abierto=True)
+    assert tray_client.start_map_build("ats", con_juego=True)
+    tray_client.state.map_build_thread.join(10)
+    assert mirados == [True]
+    assert tray_client.state.map_build["step"] == "done"
+    assert avisos == []
+
+
+def _armar_desde_setup(monkeypatch, v, juego_abierto, libre, respuesta):
+    """build_my_map con el juego abierto o no, la memoria libre dada y lo que
+    contesta la persona. Devuelve los armados que arrancaron y las preguntas."""
+    from tkinter import messagebox
+    arrancados, preguntas = [], []
+    monkeypatch.setattr(tray_client, "start_map_build",
+                        lambda g, con_juego=False: arrancados.append((g, con_juego)))
+    monkeypatch.setattr(tray_client, "game_dir_for", lambda game: "juego")
+    monkeypatch.setattr(tray_client.map_builder, "game_running", lambda: juego_abierto)
+    monkeypatch.setattr(tray_client.map_builder, "free_memory_gb", lambda: libre)
+
+    def preguntar(titulo, texto, **kwargs):
+        preguntas.append((texto, kwargs.get("default")))
+        return respuesta
+
+    monkeypatch.setattr(messagebox, "askyesno", preguntar)
+    v.build_my_map("ats")
+    return arrancados, preguntas
+
+
+def test_con_el_juego_abierto_pregunta_en_vez_de_negarse(ventana, monkeypatch):
+    """Discord 07-12 ("Map build forced game close"): con 256 GB de RAM, y en Linux,
+    donde cerrar el juego cierra Truck Dash, se negaba a armar con el juego abierto.
+    Ahora pregunta, y lo elegido llega al armado (sin vigilancia del juego)."""
+    from tkinter import messagebox
+    v, _ = ventana
+    monkeypatch.setattr(tray_client.state, "map_build", None)
+
+    arrancados, preguntas = _armar_desde_setup(monkeypatch, v, True, 200.0, False)
+    assert arrancados == []
+    assert preguntas == [(tray_client.T("local_map_game_open_ask"), messagebox.YES)]
+
+    arrancados, preguntas = _armar_desde_setup(monkeypatch, v, True, 200.0, True)
+    assert arrancados == [("ats", True)]
+    assert len(preguntas) == 1
+
+    # Con poca memoria libre (ya descontada la del juego) una sola pregunta, con el
+    # numero y "No" de entrada, no esa y despues la de la memoria.
+    arrancados, preguntas = _armar_desde_setup(monkeypatch, v, True, 3.2, True)
+    assert arrancados == [("ats", True)]
+    assert preguntas == [(tray_client.T("local_map_game_open_low", free="3.2"), messagebox.NO)]
+
+    # Sin saber la memoria, la pregunta comun
+    arrancados, preguntas = _armar_desde_setup(monkeypatch, v, True, None, True)
+    assert arrancados == [("ats", True)]
+    assert preguntas == [(tray_client.T("local_map_game_open_ask"), messagebox.YES)]
+
+    # Con el juego cerrado no pregunta nada si sobra memoria, y la de memoria si falta
+    arrancados, preguntas = _armar_desde_setup(monkeypatch, v, False, 16.0, False)
+    assert arrancados == [("ats", False)]
+    assert preguntas == []
+    arrancados, preguntas = _armar_desde_setup(monkeypatch, v, False, 3.2, False)
+    assert arrancados == []
+    assert preguntas == [(tray_client.T("local_map_low_memory", free="3.2"), None)]
+
+
+def test_armar_con_el_juego_abierto_esta_en_las_ocho_lenguas():
+    ingles = i18n._STRINGS["en"]
+    for lang, textos in i18n._STRINGS.items():
+        assert "{free}" in textos["local_map_game_open_low"], lang
+        assert "{free}" not in textos["local_map_game_open_ask"], lang
+        for clave in ("local_map_game_open_ask", "local_map_game_open_low"):
+            assert textos.get(clave), (lang, clave)
+            assert lang == "en" or textos[clave] != ingles[clave], (lang, clave)
+
+
 def test_el_aviso_del_armado_frenado_esta_en_todas_las_lenguas():
     for lang, textos in i18n._STRINGS.items():
         aviso = textos.get("local_map_game_opened")
@@ -1130,12 +1213,7 @@ def test_armar_mi_mapa_con_mods_y_primero_si_salio_del_mapa(ventana, monkeypatch
     assert tray_client.T("local_map_build") in textos
 
     arrancados = []
-    monkeypatch.setattr(tray_client, "start_map_build", lambda g: arrancados.append(g))
-    monkeypatch.setattr(tray_client.map_builder, "game_running", lambda: True)
-    v.build_my_map("ats")
-    assert arrancados == []
-    assert tray_client.T("local_map_game_running") in _textos(v.local_map_body)
-
+    monkeypatch.setattr(tray_client, "start_map_build", lambda g, con_juego=False: arrancados.append(g))
     monkeypatch.setattr(tray_client.map_builder, "game_running", lambda: False)
     monkeypatch.setattr(tray_client.map_builder, "free_memory_gb", lambda: 16.0)
     v.build_my_map("ats")
@@ -1173,7 +1251,7 @@ def test_un_mapa_armado_se_puede_armar_de_nuevo(ventana, monkeypatch, tmp_path):
     assert tray_client.T("local_map_rebuild") in textos
 
     arrancados = []
-    monkeypatch.setattr(tray_client, "start_map_build", lambda g: arrancados.append(g))
+    monkeypatch.setattr(tray_client, "start_map_build", lambda g, con_juego=False: arrancados.append(g))
     monkeypatch.setattr(tray_client.map_builder, "game_running", lambda: False)
     monkeypatch.setattr(tray_client.map_builder, "free_memory_gb", lambda: 16.0)
     boton = next(w for w in v.local_map_body.winfo_children()
