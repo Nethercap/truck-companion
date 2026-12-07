@@ -1,11 +1,11 @@
 {
-  "checkedAt": "2026-12-03T17:12:57Z",
+  "checkedAt": "2026-12-07T22:58:09Z",
   "mods": {
     "c2c": {
       "ours": "2.24.62.1",
-      "upstream": "2.24.62.0",
-      "status": "ok",
-      "error": null,
+      "upstream": null,
+      "status": "unknown",
+      "error": "TimeoutError: The read operation timed out",
       "source": "https://forum.scssoft.com/viewtopic.php?t=202317"
     },
     "promods_canada": {
@@ -45,16 +45,16 @@
     },
     "rusmap": {
       "ours": "2.61",
-      "upstream": "2.62",
-      "status": "outdated",
-      "error": null,
+      "upstream": null,
+      "status": "unknown",
+      "error": "TimeoutError: The read operation timed out",
       "source": "https://forum.scssoft.com/viewtopic.php?t=332124"
     },
     "reforma": {
       "ours": "3.0.4.162",
-      "upstream": "3.0.4.162",
-      "status": "ok",
-      "error": null,
+      "upstream": null,
+      "status": "unknown",
+      "error": "HTTPError: HTTP Error 429: Too Many Requests",
       "source": "https://forum.scssoft.com/viewtopic.php?t=316081"
     },
     "roextended": {
@@ -557,31 +557,31 @@
       "files": {
         "vector/ets2_promods.pmtiles": {
           "ok": true,
-          "bytes": 75394252,
-          "lastModified": "Tue, 24 Nov 2026 20:04:42 GMT"
+          "bytes": 75912804,
+          "lastModified": "Sat, 05 Dec 2026 14:32:57 GMT"
         },
         "ets2_promods/route-graph-ets2_promods-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 20:04:11 GMT"
+          "lastModified": "Sat, 05 Dec 2026 14:32:52 GMT"
         },
         "ets2_promods/route-graph-ets2_promods.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 20:04:13 GMT"
+          "lastModified": "Sat, 05 Dec 2026 14:32:51 GMT"
         },
         "ets2_promods/Cities.json": {
           "ok": true,
           "bytes": 68950,
-          "lastModified": "Tue, 24 Nov 2026 20:04:16 GMT"
+          "lastModified": "Sat, 05 Dec 2026 14:32:49 GMT"
         },
         "ets2_promods/road-names.json": {
           "ok": true,
           "bytes": 5052958,
-          "lastModified": "Tue, 24 Nov 2026 20:04:11 GMT"
+          "lastModified": "Sat, 05 Dec 2026 14:33:11 GMT"
         }
       },
-      "totalBytes": 80516160,
+      "totalBytes": 81034712,
       "allOk": true
     },
     "ets2_promods_rusmap": {
