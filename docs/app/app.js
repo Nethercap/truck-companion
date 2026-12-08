@@ -2347,7 +2347,7 @@ function addBusStopImages() {
 // los suyos, con los de sus mods (companyIconsBase, ver applyLocalMaps). Si
 // no esta en ningun lado queda sin dibujar, nunca con un icono generico.
 // Subir COMPANY_ICONS_REV si se agregan o cambian: Cloudflare guarda los 404.
-const COMPANY_ICONS_REV = '4';
+const COMPANY_ICONS_REV = '5';
 // Los que ya se pidieron en este mapa: uno que no se encontro se vuelve a
 // buscar al cambiar de mapa (puede ser uno armado que si lo trae).
 const companyIconsAsked = new Set();
