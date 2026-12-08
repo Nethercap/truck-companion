@@ -45,6 +45,8 @@ if (-not $habiaContrasena) {
 # Sin daemon: uno que queda andando se quedaria con la contrasena en el entorno.
 Push-Location $raiz
 try {
+    # El id de la beta (com.trucksimdash.app.nativa), no el de Play: ver app/build.gradle.kts.
+    $env:TD_BETA = "1"
     $env:TD_KEYSTORE = $Clave
     $env:TD_KEY_ALIAS = $Alias
     $env:TD_KEY_PASSWORD = $env:TD_KEYSTORE_PASSWORD
@@ -53,7 +55,7 @@ try {
 }
 finally {
     Pop-Location
-    Remove-Item Env:TD_KEYSTORE, Env:TD_KEY_ALIAS, Env:TD_KEY_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:TD_BETA, Env:TD_KEYSTORE, Env:TD_KEY_ALIAS, Env:TD_KEY_PASSWORD -ErrorAction SilentlyContinue
     if (-not $habiaContrasena) { Remove-Item Env:TD_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue }
 }
 
@@ -64,6 +66,7 @@ if ($LASTEXITCODE -ne 0 -or $certificado -match "Android Debug") { throw "El APK
 $datos = & (Join-Path $herramientas.FullName "aapt2.exe") dump badging $apk | Select-String "^package:" | Out-String
 if ($datos -notmatch "versionName='([^']+)'") { throw "No pude leer la version del APK." }
 $version = $Matches[1]
+if ($datos -notmatch "name='com.trucksimdash.app.nativa'") { throw "El APK no tiene el id de la beta." }
 
 $beta = Join-Path $raiz "app\build\beta"
 Remove-Item $beta -Recurse -Force -ErrorAction SilentlyContinue

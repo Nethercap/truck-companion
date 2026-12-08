@@ -4,7 +4,8 @@ name: Build Android nativa
 # corre si cambia lo que esta portado de la web o lo que manda el cliente: los dos
 # --check comparan contra ese codigo y avisan que hay que portar el cambio a Kotlin. El
 # motor de navegacion es el codigo de la web, armado al compilar: probar_motor lo maneja.
-# No firma ni publica: la app de Play sigue siendo la TWA de android/.
+# Tambien arma el AAB de Play (com.trucksimdash.app) firmado con la clave de debug, para
+# ver que sale: el que se sube lo firma tools/armar_play.ps1 en la PC. No publica nada.
 
 on:
   push:
@@ -77,6 +78,19 @@ jobs:
           TD_VERSION_CODE: ${{ github.run_number }}
           TD_VERSION_NAME: 0.1.${{ github.run_number }}
         run: bash gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --stacktrace
+
+      # Corrida de Gradle aparte: con un bundle en la lista de tareas los APK salen sin splits
+      # (build.gradle.kts los apaga, porque con ellos AGP 9 no arma el AAB).
+      - name: AAB de Play
+        working-directory: android-native
+        env:
+          TD_VERSION_CODE: ${{ github.run_number }}
+          TD_VERSION_NAME: 0.1.${{ github.run_number }}
+        run: |
+          bash gradlew :app:bundleRelease --no-daemon --stacktrace
+          m=app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+          grep -q 'package="com.trucksimdash.app"' "$m" || { echo "El AAB no tiene el paquete de Play"; exit 1; }
+          if grep -q 'LOCATION' "$m"; then echo "El AAB pide la ubicacion (MapLibre la trae)"; exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: always()
