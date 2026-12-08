@@ -5,14 +5,14 @@ const MAP_DATA_VERSION = {
   "ats": "20261103",
   "ats_161": "20261103",
   "ats_c2c": "20261112",
-  "ats_promods": "20261112",
-  "ats_c2c_promods": "20261112",
+  "ats_promods": "20261205",
+  "ats_c2c_promods": "20261205",
   "ats_canada": "20261112",
   "ats_c2c_canada": "20261112",
   "ats_expansion": "20261124",
   "ats_c2c_expansion": "20261124",
   "ats_reforma": "20261112",
-  "ats_reforma_c2c_promods": "20261112",
+  "ats_reforma_c2c_promods": "20261205",
   "ets2": "20261110",
   "ets2_161": "20261105",
   "ets2_promods": "20261205",
@@ -21,7 +21,7 @@ const MAP_DATA_VERSION = {
   "ets2_promods_rusmap_roex": "20261103",
   "ets2_gu": "20261202",
   "ets2_eugu": "20261202",
-  "ets2_promods_eugu": "20261202",
+  "ets2_promods_eugu": "20261205",
   "ets2_tmp": "20261116"
 };
 
