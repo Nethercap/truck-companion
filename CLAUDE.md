@@ -1596,7 +1596,9 @@ Salieron de comparar con los pedidos y resenas de TruckSim GPS.
 
 ## App de Android (13-10)
 
-- `android/` es una TWA: la app de Play es la web misma. Un link nuevo que
+- `android/` es una TWA, la que se penso para Play el 13-10. Desde el 08-12 la de Play
+  es la nativa (ver abajo), con el mismo paquete: no subir un AAB de `android/`.
+  Lo de abajo sigue para quien instalo la TWA. Un link nuevo que
   pida plata (donar) lleva `data-donate`: adentro de la app se oculta
   (`.twa [data-donate]`, el script del `<head>` de app, cuenta, guia y
   landing marca `html.twa`), porque Play no deja mandar a pagar afuera.
@@ -1607,9 +1609,18 @@ Salieron de comparar con los pedidos y resenas de TruckSim GPS.
 ## App nativa de Android (05-11)
 
 - `android-native/` es la app nativa (Kotlin, Compose, MapLibre Native): interfaz
-  propia, sin WebView. La TWA de `android/` sigue siendo la de Play hasta que esta la
-  alcance; conviven en el telefono porque el `applicationId` es otro. Lo que tiene y lo
-  que falta esta en `android-native/README.md`.
+  propia, sin WebView. Es la de Google Play (08-12): `com.trucksimdash.app`, el paquete que
+  era de la TWA. La beta de GitHub sigue con `com.trucksimdash.app.nativa` (`TD_BETA=1`, lo
+  pone `armar_beta.ps1`) para instalarse al lado, y la de debug es `.debug`. El AAB de Play
+  lo arma `tools/armar_play.ps1` (clave de subida, Play App Signing); el `versionCode` se
+  sube a mano en cada subida. Sin links de donar ni nada que mande a pagar afuera (Play).
+  Lo que tiene y lo que falta esta en `android-native/README.md`.
+- Para Play pesan dos cosas del armado: con splits de ABI AGP 9 no arma el AAB, asi que se
+  apagan cuando Gradle arma un bundle (el AAB va en una corrida de Gradle aparte); y MapLibre
+  mete los permisos de ubicacion, que el manifiesto saca (`tools:node="remove"`): un permiso
+  nuevo que entre por una libreria cambia lo que Play muestra y la seccion Data safety.
+  `ServicioManejo` (`connectedDevice`) esta declarado en Play Console con video: cambiar su
+  tipo o para que sirve es declararlo de nuevo.
 - Habla con el relay como un dispositivo mas de la sesion (`/ws/live/<codigo>`, sin
   Origin) o directo por LAN (27766), y con la API de cuentas por `/auth/device` y
   Bearer, sin pedir contrasena: valen la lista de supuestos de abajo y las reglas de

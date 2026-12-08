@@ -1,4 +1,9 @@
-# Truck Dash for Android (Google Play)
+# Truck Dash for Android (Trusted Web Activity)
+
+> **Not the Play app anymore.** Since December 2026 the app on Google Play is the native
+> one in [`../android-native/`](../android-native/), with this same package
+> (`com.trucksimdash.app`). Don't upload an AAB built from here: it would replace the
+> native app on every phone. This folder stays as it was, for reference.
 
 The Android app is a **Trusted Web Activity**: it opens
 `https://trucksim-dash.com/app/` full screen in the phone's Chrome, with the

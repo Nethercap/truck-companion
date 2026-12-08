@@ -1,5 +1,9 @@
 name: Build Android
 
+# YA NO ES LA APP DE PLAY: desde el 08-12-2026 la de Play es la nativa
+# (android-native/, tools/armar_play.ps1), con el mismo paquete. Un AAB de aca
+# subido a Play reemplazaria la nativa en todos los telefonos.
+#
 # La app de Android (android/, una Trusted Web Activity) como AAB para Google
 # Play. Corre sola cuando cambia android/ (sin firmar: solo ver que compila) y
 # a mano con "Run workflow" para sacar una version para subir.

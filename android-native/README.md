@@ -1,10 +1,11 @@
 # Truck Dash native app for Android
 
 A real Android app: Kotlin, Jetpack Compose and MapLibre Native, with its own
-interface and no WebView. It's a work in progress. The app on Google Play is still the
-Trusted Web Activity in [`../android/`](../android/); the two can be installed side by
-side because this one has its own application id (`com.trucksimdash.app.nativa`, and
-`.debug` on top of that for debug builds).
+interface and no WebView. It's the app that goes to Google Play, with the package
+`com.trucksimdash.app`, in place of the Trusted Web Activity in [`../android/`](../android/)
+(still in the repo, no longer uploaded). Betas handed out on GitHub keep their own id,
+`com.trucksimdash.app.nativa`, so they install next to the Play app; debug builds are
+`com.trucksimdash.app.debug`.
 
 ## What it does today
 
@@ -34,9 +35,9 @@ The 8 languages of the web. Phone in portrait or landscape.
   that panel: Settings copies its link.
 - Moving each map button on its own: here the buttons move and resize as one block, and so do
   the turn panel and the mini-HUD.
-- Before replacing the TWA on Play: this has to reach feature parity, use the package
-  name `com.trucksimdash.app`, and get its store listing, Data safety form and the
-  foreground service (`connectedDevice`, declared in the Play Console) reviewed.
+- Google's review: the store listing, the Data safety form and the foreground service
+  declaration (`connectedDevice`, with a video) are filled in the Play Console and still
+  have to pass it.
 
 Not tried yet: a real phone, the real game, a real account, and hearing the voice (the
 emulator here runs without sound). The rest was checked on an emulator, with a fake PC and
@@ -147,6 +148,7 @@ Handing the APK to testers, without Play. `BETA.md` is the text for them.
 powershell -ExecutionPolicy Bypass -File tools/armar_beta.ps1
 ```
 
+It builds with `TD_BETA=1`, which keeps the beta's id and the label "Truck Dash Beta".
 The first time, it creates a signing key in your user folder. It asks for the password each
 time and never stores it. It leaves the APKs, named with the version, in `app/build/beta/`.
 Keep a copy of the key: installed apps only update from the same key, and a different one means
@@ -164,6 +166,35 @@ download button points at `releases/latest/download/TruckDash-windows.zip`.
 ```bash
 gh release create android-0.2.3 --target main --prerelease --latest=false --title "Truck Dash Beta 0.2.3" --notes-file BETA.md app/build/beta/*.apk
 ```
+
+## Google Play
+
+The Play build is the release bundle without `TD_BETA`: package `com.trucksimdash.app`, label
+"Truck Dash". `tools/armar_play.ps1` builds it signed with the upload key (by default the beta
+key in your user folder, `-Clave` and `-Alias` for another one), checks the package, the version
+and that no location permission crept back in, and leaves
+`app/build/play/TruckDash-<version>-<code>.aab`. It asks for the password and never stores it:
+
+```bash
+powershell -ExecutionPolicy Bypass -File tools/armar_play.ps1
+```
+
+Play App Signing keeps the key that signs what phones install. The upload key only proves the
+bundle is yours, and if it's lost Play can register a new one. Play rejects a `versionCode` it
+has already seen for the package: raise it in `app/build.gradle.kts` (or pass `TD_VERSION_CODE`)
+for each upload. The beta has another id, so its codes don't collide with Play's.
+
+Two things the Play build depends on:
+
+- ABI splits are off when Gradle builds a bundle. With them AGP 9 refuses to build one
+  (issuetracker 402800800), and Play already serves each phone its own architecture. APKs keep
+  their splits, so build a bundle in a Gradle run of its own.
+- MapLibre brings `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION` for its location
+  component, which the app doesn't use (the truck comes from the telemetry, never from the
+  phone's GPS). The manifest removes them with `tools:node="remove"`; without that, Play lists
+  the app as asking for location.
+
+The R8 mapping travels inside the bundle, so Play can read the crash traces.
 
 ## Testing
 
@@ -208,13 +239,13 @@ Install both APKs from `android-native/`:
 Run the test once. It fails asking for the scripts, and that creates the app's folder:
 
 ```bash
-adb shell am instrument -w -e class com.trucksimdash.app.MotorGuionTest com.trucksimdash.app.nativa.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb shell am instrument -w -e class com.trucksimdash.app.MotorGuionTest com.trucksimdash.app.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Upload them, and run the same command again:
 
 ```bash
-adb push guion/. /sdcard/Android/data/com.trucksimdash.app.nativa.debug/files/guion/
+adb push guion/. /sdcard/Android/data/com.trucksimdash.app.debug/files/guion/
 ```
 
 It reports timings and memory in logcat under the tag `GuionMotor`.

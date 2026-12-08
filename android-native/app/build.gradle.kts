@@ -68,28 +68,33 @@ val armarMotor = tasks.register<ArmarMotor>("armarMotor") {
     salida.set(layout.buildDirectory.dir("generated/motorNav"))
 }
 
+val beta = System.getenv("TD_BETA") == "1"
+
 android {
-    // El namespace es el de la app de Play. El applicationId no todavia: mientras
-    // esta no reemplace a la TWA, las dos conviven en el telefono.
     namespace = "com.trucksimdash.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.trucksimdash.app.nativa"
+        // La de Play es com.trucksimdash.app (no se puede cambiar nunca). La beta que se
+        // reparte por GitHub (tools/armar_beta.ps1 pone TD_BETA=1) sigue con su id: se
+        // instala al lado de la de Play y encima de las betas anteriores, que tienen otra firma.
+        applicationId = if (beta) "com.trucksimdash.app.nativa" else "com.trucksimdash.app"
         minSdk = 24
         targetSdk = 36
-        // Se suben a mano en cada beta: Android no instala una con un versionCode mas bajo.
-        versionCode = (System.getenv("TD_VERSION_CODE") ?: "6").toInt()
-        versionName = System.getenv("TD_VERSION_NAME") ?: "0.2.4"
-        // En el telefono esta al lado de la TWA de Play: que el icono diga cual es.
-        manifestPlaceholders["etiqueta"] = "Truck Dash Beta"
+        // Se suben a mano en cada version: ni Android ni Play aceptan un versionCode mas bajo.
+        versionCode = (System.getenv("TD_VERSION_CODE") ?: "7").toInt()
+        versionName = System.getenv("TD_VERSION_NAME") ?: "0.3.0"
+        // Con la beta al lado de la de Play, que el icono diga cual es.
+        manifestPlaceholders["etiqueta"] = if (beta) "Truck Dash Beta" else "Truck Dash"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Ademas del APK universal, uno por arquitectura: el de un telefono pesa la mitad.
+    // Ademas del APK universal, uno por arquitectura: el de un telefono pesa la mitad. No
+    // al armar el AAB de Play: con los splits AGP no lo arma (issuetracker 402800800), y
+    // Play ya le baja a cada telefono solo lo de su arquitectura.
     splits {
         abi {
-            isEnable = true
+            isEnable = gradle.startParameter.taskNames.none { it.contains("bundle", ignoreCase = true) }
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
@@ -124,6 +129,7 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            manifestPlaceholders["etiqueta"] = "Truck Dash Debug"
         }
         release {
             isMinifyEnabled = true
