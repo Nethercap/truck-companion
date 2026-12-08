@@ -64,7 +64,7 @@ internal fun fondoDelMapa(proyeccion: String, mods: List<String>, propio: String
 // (ReferenciaWebTest). Se suben junto con las de la web, despues de subir el archivo
 // a R2: Cloudflare guarda lo que reciba con ese numero, aunque sea un 404.
 internal const val VERSION_MAPA_BASE = "20261112" // BASEMAP_VERSION
-internal const val REV_LOGOS_EMPRESA = "5" // COMPANY_ICONS_REV
+internal const val REV_LOGOS_EMPRESA = "6" // COMPANY_ICONS_REV
 
 /**
  * Las variantes publicadas, del mismo docs/data/map-manifest.json que genera
