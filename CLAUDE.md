@@ -1269,6 +1269,14 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
 
 ## Pendientes y decisiones (18-10)
 
+- Armar el mapa con el juego abierto (Discord 07-12, "Map build forced game close": 256 GB de
+  RAM, y en Linux cerrar el juego cierra Truck Dash): Setup pregunta en vez de negarse
+  (`build_my_map`, `local_map_game_open_ask` y `_low`, con "No" de entrada si quedan menos de
+  `MIN_FREE_GB`), elegido asi no corre `frenar_armado_si_se_abre_el_juego` y el build.log dice
+  ", game open". Espera release del cliente (la 1.5.51, en "Unreleased" del CHANGELOG): hasta
+  entonces la gente sigue viendo "Close the game first". Al publicarla, la guia
+  (`docs/guide/text.js`, "close the game" de "Build my map", las 8 lenguas y su `?v=`) dice que
+  se puede armar con el juego abierto si sobra memoria, y se contesta el hilo de Discord.
 - macOS: un usuario porto el plugin (dice que el juego en Mac lo carga) e
   hizo su propia app estilo CarPlay. Plan propio, por etapas: el plugin con
   `shm_open` o un archivo en vez de `CreateFileMapping`
