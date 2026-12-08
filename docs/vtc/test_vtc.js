@@ -40,7 +40,9 @@ test('las que se arman con lo que manda la API estan todas', () => {
   de('livePublic_', ['off', 'anonymous', 'names']);
   de('livePublicNote_', ['off', 'anonymous', 'names']);
   de('feed_', ['founded', 'joined', 'left', 'kicked', 'applied', 'delivered', 'cancelled', 'promoted', 'role', 'owner', 'dissolved', 'renamed']);
-  de('event_', ['delivered', 'cancelled', 'joined', 'left', 'kicked', 'applied', 'promoted', 'role', 'owner', 'renamed']);
+  de('event_', ['delivered', 'cancelled', 'joined', 'left', 'kicked', 'applied', 'promoted', 'role', 'owner', 'renamed',
+    'event_new', 'event_soon', 'event_done', 'event_cancel']);
+  de('rsvp_', ['going', 'maybe', 'no']);
   de('area_', ['members', 'applications', 'roles', 'dispatch', 'events', 'competitions', 'trips', 'settings', 'discord']);
   de('reason_', ['impossible_speed', 'impossible_pace', 'no_distance', 'distance_over_plan', 'low_coverage', 'top_speed', 'modded_economy', 'heavy_damage']);
   de('report_', ['name', 'content', 'impersonation', 'other']);
@@ -53,6 +55,8 @@ const ERRORES = [
   'demasiados_pedidos', 'falta_username', 'no_autenticado', 'viaje_no_encontrado', 'vtc_accept_public',
   'vtc_already_applied', 'vtc_already_member', 'vtc_answer_missing', 'vtc_application_closed',
   'vtc_application_not_found', 'vtc_applied_recently', 'vtc_closed', 'vtc_confirm_tag', 'vtc_default_role',
+  'vtc_event_closed', 'vtc_event_far', 'vtc_event_not_found', 'vtc_event_past', 'vtc_event_place', 'vtc_event_title',
+  'vtc_too_many_events',
   'vtc_field', 'vtc_found_requirements', 'vtc_full', 'vtc_games', 'vtc_higher_role', 'vtc_invite_invalid',
   'vtc_link', 'vtc_member_is_public', 'vtc_member_not_found', 'vtc_name_chars', 'vtc_name_fixed',
   'vtc_name_length', 'vtc_name_reserved', 'vtc_name_taken', 'vtc_no_discord_icon', 'vtc_no_permission',

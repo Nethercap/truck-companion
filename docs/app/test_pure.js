@@ -5336,6 +5336,20 @@ test('codigo recordado: /app sin ?code= se conecta con el ultimo que el relay ac
   }
 });
 
+test('convoy que no existe: el codigo de un evento lo crea, tras un redeploy se reintenta', () => {
+  const { convoyNotFoundAction } = require('./pure.js');
+  const join = { kind: 'join', code: 'QWERTY', nickname: 'Ana' };
+  assert.equal(convoyNotFoundAction(null, 1000, 5000), 'fail');
+  assert.equal(convoyNotFoundAction(join, 1000, 0), 'fail');
+  assert.equal(convoyNotFoundAction(join, 1000, 5000), 'retry');
+  assert.equal(convoyNotFoundAction(join, 6000, 5000), 'fail');
+  // Entrando con el codigo del evento: se crea, aunque este en la ventana de reintento
+  assert.equal(convoyNotFoundAction({ ...join, orCreate: true }, 1000, 0), 'create');
+  assert.equal(convoyNotFoundAction({ ...join, orCreate: true }, 1000, 5000), 'create');
+  // Ya se pidio crear: lo que conteste el relay no vuelve a pedirlo
+  assert.equal(convoyNotFoundAction({ ...join, kind: 'create', orCreate: true }, 1000, 0), 'fail');
+});
+
 test('link de convoy: con el codigo guardado entra a manejar, sin el mira (Discord 27-11)', () => {
   const { convoyLinkStart, convoyDriverUrl, pairingCodeToSave } = require('./pure.js');
   const RELAY = 'wss://truck-companion-production.up.railway.app';
@@ -5352,6 +5366,11 @@ test('link de convoy: con el codigo guardado entra a manejar, sin el mira (Disco
   assert.deepEqual(convoyLinkStart('?local=1&convoy=QWERTY', null, RELAY), { convoy: 'QWERTY', mode: 'join', pairing: null });
   // No es un link de convoy
   for (const search of ['', '?code=WXYZ6789', '?convoy=', '?convoy=%20']) assert.equal(convoyLinkStart(search, saved, RELAY), null, search);
+
+  // El link de un evento de empresa lo marca, con o sin codigo guardado
+  assert.deepEqual(convoyLinkStart('?convoy=QWERTY&event=1', saved, RELAY), { convoy: 'QWERTY', mode: 'join', pairing: 'ABCD2345', event: true });
+  assert.deepEqual(convoyLinkStart('?convoy=QWERTY&event=1', null, RELAY), { convoy: 'QWERTY', mode: 'spectator', pairing: null, event: true });
+  assert.equal(convoyLinkStart('?convoy=QWERTY&event=0', saved, RELAY).event, undefined);
 
   // De espectador a conductor: la misma pagina con los dos codigos, sin perder ?lang= ni ?backend=
   const url = new URL(convoyDriverUrl('https://trucksim-dash.com/app/?convoy=QWERTY&lang=es#x', ' abcd2345 ', 'qwerty'));

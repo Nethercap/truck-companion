@@ -105,8 +105,12 @@ const CONVOY_REJOIN_EVERY_MS = 5000;
 function convoySendPending() {
   const p = convoy.pending;
   if (!p) return;
-  convoySend({ type: p.kind === 'create' ? 'convoy_create' : 'convoy_join', code: p.code, nickname: p.nickname,
-    mapVariant: convoyMyVariant(), shareIncome: convoyShareIncome, postSummary: !!p.postSummary });
+  const msg = { type: p.kind === 'create' ? 'convoy_create' : 'convoy_join', code: p.code, nickname: p.nickname,
+    mapVariant: convoyMyVariant(), shareIncome: convoyShareIncome, postSummary: !!p.postSummary };
+  // Codigo de un evento: si otro lo creo mientras tanto, el relay hace entrar en vez de
+  // crear otro convoy con otro codigo.
+  if (p.orCreate) msg.event = true;
+  convoySend(msg);
 }
 
 function convoyHandleMessage(data) {
@@ -199,7 +203,13 @@ function convoyOnEvent(ev) {
 }
 
 function convoyOnError(err) {
-  if (err.reason === 'not_found' && convoy.pending && Date.now() < (convoy.rejoinUntil || 0)) {
+  const notFound = err.reason === 'not_found' ? convoyNotFoundAction(convoy.pending, Date.now(), convoy.rejoinUntil) : null;
+  if (notFound === 'create') {
+    convoy.pending.kind = 'create';
+    convoySendPending();
+    return;
+  }
+  if (notFound === 'retry') {
     clearTimeout(convoy.rejoinTimer);
     convoy.rejoinTimer = setTimeout(convoySendPending, CONVOY_REJOIN_EVERY_MS);
     return;
@@ -557,10 +567,13 @@ function convoyRenderModal() {
   list.querySelectorAll('button[data-kick]').forEach(b => b.addEventListener('click', () => convoySend({ type: 'convoy_kick', id: b.dataset.kick })));
 }
 
-function convoyOpenModal(prefillCode) {
+function convoyOpenModal(prefillCode, fromEvent) {
   convoyTakeOver(); // abrir el convoy aca = esta es la pestana que se esta usando
   convoyRenderModal();
   if (prefillCode) document.getElementById('convoyCodeInput').value = prefillCode;
+  // Abierto desde el link de un evento de empresa: entrar con ese codigo lo crea si
+  // todavia no existe (convoyNotFoundAction).
+  if (prefillCode) convoy.eventCode = fromEvent ? prefillCode : null;
   document.getElementById('convoyModal').style.display = 'flex';
 }
 
@@ -591,7 +604,8 @@ function convoyWireUi() {
     if (nickname.length < 2) { showToast(t('convoyErrNick'), 'danger'); return; }
     const code = kind === 'join' ? $('convoyCodeInput').value.trim().toUpperCase() : null;
     if (kind === 'join' && code.length !== 6) { showToast(t('convoyErrNotFound'), 'danger'); return; }
-    convoy.pending = { kind, code, nickname, postSummary: $('convoyPostSummary').checked };
+    convoy.pending = { kind, code, nickname, postSummary: $('convoyPostSummary').checked,
+      orCreate: kind === 'join' && !!convoy.eventCode && code === convoy.eventCode };
     convoy.active = true;
     convoyOnSocketOpen();
   };

@@ -2177,6 +2177,11 @@ def handle_convoy_message(session: "Session", websocket: WebSocket, msg_type: st
         nickname = clean_nickname(payload.get("nickname"))
         if not nickname:
             return {"type": "convoy_error", "reason": "bad_nickname"}
+        if msg_type == "convoy_create" and payload.get("event") and valid_convoy_code(payload.get("code")) in convoys:
+            # El codigo de un evento de empresa (lo reserva la API de cuentas): el que
+            # llega primero lo crea; si otro lo creo entre el not_found y este pedido,
+            # se entra a ese en vez de abrir otro convoy con otro codigo.
+            msg_type = "convoy_join"
         if msg_type == "convoy_create":
             wanted = valid_convoy_code(payload.get("code"))
             existing = convoys.get(wanted) if wanted else None

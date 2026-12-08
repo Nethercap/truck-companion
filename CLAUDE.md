@@ -94,6 +94,21 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   4503. El cliente siempre habla con el relay, tambien en modo LAN: no hizo falta nada para
   la decision 5. La pestana Live proyecta en el navegador (`aLngLat` de `mapa.js`, la forma
   cerrada de `proyeccion.py` de la API, probada con sus mismos valores de proj4).
+- Eventos (08-12, primera parte del 3.8 del plan): pestana Eventos de `/vtc/?TAG` sobre
+  `/vtc/{tag}/events*` de la API (`vtc_eventos.py`). Para miembros siempre; para los de
+  afuera solo si hay un evento publico por venir (`next_event` de la pagina de la empresa,
+  que tambien pinta la tarjeta "Next event" del Resumen). Encuentro y destino salen de los
+  POIs de la web (`/data/pois-<variante>.json`): el token de la ciudad es lo que la API
+  compara con el trabajo (asistencia = trabajo para la empresa de una ciudad a la otra que
+  arranca entre 60 min antes y 90 despues; entregado si se entrega); las coordenadas son
+  solo para el mapita. Cada evento trae un codigo de convoy que reserva la API, y el link es
+  `/app/?convoy=CODIGO&event=1`. El relay no guarda convoyes: el primero que llega lo crea
+  con ese codigo (`convoyNotFoundAction` en `pure.js`: el `not_found` de un link de evento
+  pasa a `convoy_create` con `event: true`), y el relay convierte un create con `event` de
+  un codigo que ya existe en un join (dos que llegan juntos). Calendario en
+  `/vtc/{tag}/events.ics`; con `?k=` (clave HMAC por persona) trae tambien los de solo
+  miembros. Falta, en otra vuelta: cuenta regresiva e "ir al punto de encuentro" en el
+  tablero y aviso de Windows del cliente (piden release).
 - Entrar desde `/vtc/` deja en sessionStorage a donde volver (`truckdash_volver`,
   30 minutos) y `account.js` vuelve solo a rutas `/vtc/`.
 
