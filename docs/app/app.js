@@ -9719,7 +9719,7 @@ initCab();
     window.__convoySpectator = { code: convoyStart.convoy, backend: document.getElementById('backendUrl').value.replace('wss://', 'https://').replace('ws://', 'http://') };
     return;
   }
-  if (convoyStart) setTimeout(() => convoyOpenModal(convoyStart.convoy), 800);
+  if (convoyStart) setTimeout(() => convoyOpenModal(convoyStart.convoy, !!convoyStart.event), 800);
   if (params.get('local')) {
     // Servido por el cliente en la LAN: el WebSocket esta en el mismo host,
     // puerto fijo (ver client/local_server.py).

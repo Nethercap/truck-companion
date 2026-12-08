@@ -250,6 +250,34 @@ dialog.vtc-dialogo .botones { margin-top: 1rem; justify-content: flex-end; }
 .chofer-mapa .muestra { width: 0.9rem; height: 0.3rem; border-radius: 2px; background: var(--c); flex: none; }
 .chofer-mapa .muted { font-size: 0.8rem; }
 
+/* Eventos de la empresa */
+.eventos-vtc { display: grid; gap: 0.7rem; margin-top: 0.9rem; }
+.evento-vtc { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.9rem; align-items: start;
+  padding: 0.8rem; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.evento-vtc.cancelado { opacity: 0.6; }
+.fecha-evento { display: grid; justify-items: center; width: 3.4rem; padding: 0.35rem 0; border-radius: 8px;
+  background: var(--vtc); color: var(--vtc-tinta, #06121f); line-height: 1.1; }
+.fecha-evento b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.fecha-evento span { font-size: 0.72rem; text-transform: uppercase; font-weight: 700; }
+.card .evento-vtc h3 { margin: 0 0 0.2rem; font-size: 1rem; color: var(--text); }
+.evento-vtc h3 .linkish { color: var(--text); font-weight: 700; font-size: inherit; text-align: left; }
+.evento-vtc p { margin: 0.15rem 0; }
+.evento-vtc .chips, dialog.vtc-dialogo .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; margin-top: 0.4rem; }
+.titulo-evento { color: var(--text); font-weight: 700; }
+.lugares-evento { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.25rem 0.8rem; margin: 0.6rem 0; }
+.lugares-evento dt { color: var(--muted); font-size: 0.85rem; }
+.lugares-evento dd { margin: 0; overflow-wrap: anywhere; }
+.tmp-evento a { color: var(--accent); }
+.convoy-evento { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; margin: 0.7rem 0; padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.convoy-evento p { flex-basis: 100%; margin: 0; }
+.codigo-convoy { font-family: ui-monospace, Consolas, monospace; font-size: 1.15rem; font-weight: 700; letter-spacing: 0.15em; }
+.grupo-evento h3 { font-size: 0.9rem; color: var(--muted); margin: 0.8rem 0 0.4rem; }
+.gente-evento { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.mapa-caja-vtc.chica { height: 260px; min-height: 0; }
+dialog.vtc-dialogo.ancho { width: min(46rem, calc(100vw - 2rem)); }
+.campo[hidden] { display: none; }
+
 @media (max-width: 820px) { .dos { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 @media (max-width: 640px) {
   .top { flex-wrap: wrap; gap: 0.5rem 1rem; }
@@ -275,5 +303,7 @@ dialog.vtc-dialogo .botones { margin-top: 1rem; justify-content: flex-end; }
   .lista.puestos .crece { flex-basis: 7rem; }
   .modo-vtc .rango { margin-left: 0; flex: 1 1 100%; }
   .fila-rango { grid-template-columns: auto minmax(0, 1fr) 7.5rem 2.2rem; }
+  .evento-vtc { grid-template-columns: auto minmax(0, 1fr); }
+  .evento-vtc .rsvp { grid-column: 1 / -1; justify-self: start; }
 }
 @media (prefers-reduced-motion: reduce) { .empresa { transition: none; } }

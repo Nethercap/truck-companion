@@ -493,6 +493,8 @@
   const PESTANAS = [
     // [hash, clave del texto, quien la ve]
     ['overview', 'tabOverview', () => true],
+    // Eventos: los miembros siempre; los demas si hay uno publico por venir.
+    ['events', 'tabEvents', (p) => p.relation.member || !!p.next_event],
     ['members', 'tabMembers', (p) => p.relation.member],
     ['ranking', 'tabRanking', () => true],
     ['stats', 'tabStats', (p) => p.relation.member],
@@ -648,6 +650,7 @@
     }
     const textos = [['fAbout', v.about], ['fRequirements', v.requirements], ['fRules', v.rules]].filter(([, x]) => x);
     if (textos.length) izquierda.append(tarjeta(null, textos.map(([clave, x]) => [el('h3', {}, t(clave)), el('p', { class: 'texto-largo' }, x)])));
+    if (p.next_event) derecha.append(tarjetaProximoEvento(p.next_event));
     derecha.append(tarjeta(t('topMonth'), listaDeRanking(p.leaderboard, 'distance')),
       tarjeta(t('achievements'), (p.achievements || []).filter((l, i, todos) => l.unlocked || !todos.slice(0, i).some((o) => !o.unlocked && o.id.split('_')[0] === l.id.split('_')[0])).map(filaLogro)));
     cuerpo.replaceChildren(el('div', { class: 'dos' }, izquierda, derecha), tarjeta(t('team'), organigrama(p.roles)));
@@ -720,7 +723,7 @@
   }
 
   // --------------------------------------------------------------- miembros
-  const estado = { periodoMiembros: 'month', juegoMiembros: '', orden: 'distance_km', periodo: 'month', metrica: 'distance', juego: '', statsPeriodo: 'month', revision: false, mapaJuego: '', mapaPeriodo: 'month', vivoJuego: '' };
+  const estado = { periodoMiembros: 'month', juegoMiembros: '', orden: 'distance_km', periodo: 'month', metrica: 'distance', juego: '', statsPeriodo: 'month', revision: false, mapaJuego: '', mapaPeriodo: 'month', vivoJuego: '', eventosCuando: 'upcoming', eventosPagina: 0 };
   const opcionesPeriodo = () => ['week', 'month', 'last_month', 'year', 'total'].map((x) => [x, t('period_' + x)]);
   const opcionesJuego = () => [['', t('anyGame')]].concat((pagina.vtc.games || []).map((j) => [j, j.toUpperCase()]));
 
@@ -868,6 +871,376 @@
       if ((semanas.length - 1 - i) % cada === 0) dibujo.appendChild(svg('text', { x: Math.min(Math.max(i * paso + paso / 2, 22), ancho - 22), y: alto - 8, 'text-anchor': 'middle' }, texto(s.inicio)));
     });
     caja.replaceChildren(dibujo);
+  }
+
+  // ---------------------------------------------------------------- eventos
+  // Salidas y convoyes de la empresa (vtc_eventos.py de la API). Quien fue lo
+  // anota la API sola con el trabajo (para la empresa, de la ciudad del
+  // encuentro a la del destino, alrededor de la hora): aca solo se muestra. El
+  // convoy se abre en la app con el codigo del evento (/app/?convoy=CODIGO&event=1):
+  // el primero que entra lo crea con ese codigo (convoyNotFoundAction de pure.js).
+  const DURACIONES = [30, 60, 90, 120, 180, 240, 360, 480];
+  const abierto = (e) => e.status === 'upcoming' || e.status === 'live';
+  const conPunto = (l) => !!l && typeof l.x === 'number' && typeof l.z === 'number';
+  const lugarTexto = (l) => (l ? (l.company_name ? l.city_name + ' (' + l.company_name + ')' : l.city_name) : '?');
+  const linkDeConvoy = (codigo) => '/app/?convoy=' + encodeURIComponent(codigo) + '&event=1';
+
+  // La hora con el formato que eligio la persona en la app (Ajustes, formato de hora).
+  function formatoHora() {
+    try {
+      const f = (JSON.parse(localStorage.getItem(AJUSTES_APP)) || {}).clockFormat;
+      if (f === '24') return { hourCycle: 'h23' };
+      if (f === '12') return { hour12: true };
+    } catch (e) { /* sin ajustes */ }
+    return {};
+  }
+  function fechaEvento(iso, larga) {
+    try {
+      return new Date(iso).toLocaleString(idioma, Object.assign(larga
+        ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }
+        : { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, formatoHora()));
+    } catch (e) { return String(iso).slice(0, 16).replace('T', ' '); }
+  }
+  // Para el <input type="datetime-local">: la hora local, sin zona.
+  function aLocal(d) {
+    const dos = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate()) + 'T' + dos(d.getHours()) + ':' + dos(d.getMinutes());
+  }
+  function zonaHoraria() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
+  }
+
+  function chipsDeEvento(e) {
+    return [juegoChip(e.game),
+      e.status === 'live' ? el('span', { class: 'chip ok' }, t('evLive')) : null,
+      e.status === 'cancelled' ? el('span', { class: 'chip bad' }, t('evCancelled')) : null,
+      el('span', { class: 'chip' }, e.place === 'tmp' ? 'TruckersMP' : t('evConvoy')),
+      e.public ? el('span', { class: 'chip' }, t('evPublic')) : null];
+  }
+  function cuentas(e) {
+    const c = e.counts || {};
+    if (e.status === 'ended' || (e.status === 'cancelled' && c.attended)) return t('evAttendedCount', { attended: numero(c.attended || 0), delivered: numero(c.delivered || 0) });
+    if (e.status === 'cancelled') return '';
+    return t('evCounts', { going: numero(c.going || 0), maybe: numero(c.maybe || 0) });
+  }
+
+  VISTAS.events = async function (cuerpo, p) {
+    const tag = p.vtc.tag, cuando = estado.eventosCuando, pagina = cuando === 'past' ? estado.eventosPagina : 0;
+    const recargar = () => VISTAS.events(cuerpo, p);
+    const lista = el('div', { 'aria-live': 'polite' }, cargando());
+    const pie = el('div', { class: 'paginas' });
+    const abajo = el('div', { class: 'botones', style: 'margin-top:1rem' });
+    const elegir = (c) => { if (c === estado.eventosCuando) return; estado.eventosCuando = c; estado.eventosPagina = 0; recargar(); };
+    cuerpo.replaceChildren(el('section', { class: 'card' },
+      el('div', { class: 'filtros' },
+        el('span', { class: 'interruptor', role: 'group', 'aria-label': t('tabEvents') },
+          [['upcoming', t('evUpcoming')], ['past', t('evPast')]].map(([c, texto]) =>
+            el('button', { type: 'button', 'aria-pressed': String(cuando === c), on: { click: () => elegir(c) } }, texto))),
+        puede(p, 'events', 'edit') ? el('span', { style: 'margin-left:auto' }, boton(t('evNew'), 'vtc chico', async () => dialogoEvento(p, null, recargar))) : null),
+      lista, pie, abajo));
+    const r = await pedir('/vtc/' + tag + '/events?when=' + cuando + '&page=' + pagina);
+    if (!lista.isConnected) return;
+    if (!r.ok) { lista.replaceChildren(vacio('error')); return; }
+    const eventos = r.datos.events || [];
+    lista.replaceChildren(eventos.length
+      ? el('div', { class: 'eventos-vtc' }, eventos.map((e) => tarjetaDeEvento(e, p, recargar)))
+      : vacio(cuando === 'past' ? 'evNoPast' : 'evNoUpcoming'));
+    pie.replaceChildren(
+      ...(pagina ? [boton(t('prev'), 'chico', async () => { estado.eventosPagina--; await recargar(); })] : []),
+      ...(r.datos.more ? [boton(t('next'), 'chico', async () => { estado.eventosPagina++; await recargar(); })] : []));
+    abajo.append(boton(t('evCalendar'), 'chico', async () => dialogoCalendario(p, r.datos.calendar_key)));
+  };
+
+  function tarjetaDeEvento(e, p, recargar) {
+    const inicio = new Date(e.starts_at);
+    const abrir = () => dialogoDetalle(p, e.id, recargar);
+    return el('article', { class: 'evento-vtc' + (e.status === 'cancelled' ? ' cancelado' : '') },
+      el('div', { class: 'fecha-evento', 'aria-hidden': 'true' },
+        el('b', {}, inicio.toLocaleDateString(idioma, { day: 'numeric' })),
+        el('span', {}, inicio.toLocaleDateString(idioma, { month: 'short' }))),
+      el('div', { class: 'cuerpo-evento' },
+        el('h3', {}, el('button', { type: 'button', class: 'linkish', on: { click: abrir } }, e.title)),
+        el('p', { class: 'small' }, fechaEvento(e.starts_at), abierto(e) ? el('span', { class: 'muted' }, ' · ' + hace(e.starts_at)) : null),
+        el('p', { class: 'small' }, lugarTexto(e.meetup), ' → ', lugarTexto(e.dest)),
+        el('div', { class: 'chips' }, chipsDeEvento(e), el('span', { class: 'muted small' }, cuentas(e)))),
+      p.relation.member && abierto(e) ? respuestaAlEvento(p, e, recargar) : null);
+  }
+
+  // Voy, tal vez o no voy. Tocar la marcada la saca.
+  function respuestaAlEvento(p, e, alCambiar) {
+    const mia = (e.mine && e.mine.answer) || null;
+    const caja = el('span', { class: 'interruptor rsvp', role: 'group', 'aria-label': t('evYourAnswer') });
+    ['going', 'maybe', 'no'].forEach((r) => {
+      const b = el('button', { type: 'button', 'aria-pressed': String(mia === r) }, t('rsvp_' + r));
+      b.addEventListener('click', async () => {
+        caja.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+        const listo = await hacerPedido('POST', '/vtc/' + p.vtc.tag + '/events/' + e.id + '/rsvp', { answer: mia === r ? null : r }, alCambiar);
+        if (!listo) caja.querySelectorAll('button').forEach((x) => { x.disabled = false; });
+      });
+      caja.append(b);
+    });
+    return caja;
+  }
+
+  async function dialogoDetalle(p, id, alCambiar) {
+    const r = await pedir('/vtc/' + p.vtc.tag + '/events/' + encodeURIComponent(id));
+    if (!r.ok) { avisar(textoDeError(r.datos), 'bad'); return; }
+    const e = r.datos.event;
+    const info = el('div', {});
+    const lienzo = el('div', { class: 'mapa-vtc' });
+    const aviso = el('p', { class: 'mapa-aviso-vtc', role: 'status' }, t('mapLoading'));
+    const hayMapa = conPunto(e.meetup) || conPunto(e.dest);
+    // Los botones van al pie, debajo del mapa.
+    const pie = el('div', { class: 'botones' });
+    const d = dialogo(e.title, el('div', {}, info, hayMapa ? el('div', { class: 'mapa-caja-vtc chica' }, lienzo, aviso) : null, pie));
+    d.classList.add('ancho');
+    // El mapa es uno solo (mapa.js): al cerrar se suelta el contexto de WebGL.
+    d.addEventListener('close', () => { if (window.VtcMapa) VtcMapa.cerrar(); });
+    // Contestar repinta lo de arriba y la lista de atras, no el mapa.
+    const repintar = async (datos) => {
+      if (datos && datos.event) pintarDetalle(info, pie, d, p, datos.event, repintar, alCambiar);
+      if (alCambiar) await alCambiar();
+    };
+    pintarDetalle(info, pie, d, p, e, repintar, alCambiar);
+    if (!hayMapa || !window.VtcMapa) return;
+    const problema = await VtcMapa.abrir(lienzo, e.game);
+    if (problema === 'cancelado' || !lienzo.isConnected) return;
+    if (problema) { aviso.textContent = t(problema); return; }
+    aviso.hidden = true;
+    const puntos = [e.meetup, e.dest].filter(conPunto).map((l) => VtcMapa.aLngLat(e.game, l.x, l.z));
+    VtcMapa.dibujar({ lines: puntos.length === 2 ? [puntos] : [], cities: puntos.map((lnglat) => ({ lnglat, visits: 12 })) }, e.game);
+  }
+
+  function pintarDetalle(caja, pie, d, p, e, repintar, alCambiar) {
+    d.querySelector('h2').textContent = e.title;
+    const miembro = p.relation.member;
+    const ventana = e.attendance_window || { before_min: 60, after_min: 90 };
+    const mia = e.mine || {};
+    const gente = e.people || [];
+    const grupo = (clave, filtro) => {
+      const quienes = gente.filter(filtro);
+      return quienes.length ? el('div', { class: 'grupo-evento' }, el('h3', {}, t(clave) + ' (' + numero(quienes.length) + ')'),
+        el('div', { class: 'gente-evento' }, quienes.map((x) => el('span', { class: 'ficha' }, persona(x.user),
+          x.delivered ? el('small', { vars: { '--r': 'var(--ok)' } }, t('evDelivered')) : null)))) : null;
+    };
+    const editar = e.can_edit && abierto(e);
+    // replaceChildren escribe "null" y no aplana: los huecos se sacan antes.
+    caja.replaceChildren(...[
+      el('div', { class: 'chips' }, chipsDeEvento(e)),
+      el('p', {}, el('b', {}, fechaEvento(e.starts_at, true)), el('br'),
+        el('span', { class: 'muted small' }, t('evDuration') + ': ' + horas(e.duration_min / 60) + (abierto(e) ? ' · ' + hace(e.starts_at) : ''))),
+      el('dl', { class: 'lugares-evento' },
+        el('dt', {}, t('evMeetup')), el('dd', {}, lugarTexto(e.meetup)),
+        el('dt', {}, t('evDest')), el('dd', {}, lugarTexto(e.dest))),
+      e.place === 'tmp' && (e.server || e.tmp_url) ? el('p', { class: 'small tmp-evento' }, e.server ? [t('evServer') + ': ', el('b', {}, e.server), ' '] : null,
+        e.tmp_url ? el('a', { href: e.tmp_url, target: '_blank', rel: 'noopener nofollow ugc' }, t('evTmpOpen')) : null) : null,
+      e.convoy_code && abierto(e) ? el('div', { class: 'convoy-evento' },
+        el('span', { class: 'muted small' }, t('evConvoyCode')), el('span', { class: 'codigo-convoy' }, e.convoy_code),
+        el('a', { class: 'btn vtc chico', href: linkDeConvoy(e.convoy_code), target: '_blank', rel: 'noopener' }, t('evOpenConvoy')),
+        el('p', { class: 'muted small' }, t('evConvoyNote'))) : null,
+      e.description ? el('p', { class: 'texto-largo' }, e.description) : null,
+      e.status === 'ended' || (e.counts && e.counts.attended) ? el('p', { class: 'small' }, el('b', {}, cuentas(e)),
+        mia.delivered ? [' · ', el('span', { class: 'chip ok' }, t('evYouDelivered'))] : mia.attended ? [' · ', el('span', { class: 'chip ok' }, t('evYouAttended'))] : null) : null,
+      abierto(e) ? el('p', { class: 'muted small' }, t('evAttendanceNote', {
+        from: e.meetup ? e.meetup.city_name : '?', to: e.dest ? e.dest.city_name : '?', before: ventana.before_min, after: ventana.after_min })) : null,
+      miembro && abierto(e) ? el('div', { class: 'botones', style: 'justify-content:flex-start' }, el('span', { class: 'muted small' }, t('evYourAnswer')), respuestaAlEvento(p, e, repintar)) : null,
+      miembro ? [grupo('evPeopleAttended', (x) => x.attended), abierto(e) ? [grupo('rsvp_going', (x) => x.answer === 'going'), grupo('rsvp_maybe', (x) => x.answer === 'maybe'), grupo('rsvp_no', (x) => x.answer === 'no')] : null] : null,
+      e.created_by ? el('p', { class: 'muted small' }, t('evOrganizedBy') + ' ', persona(e.created_by)) : null,
+    ].flat(3).filter(Boolean));
+    pie.replaceChildren(...[
+      editar ? botonArmado(t('evCancelEvent'), 'danger chico', () => hacerPedido('POST', '/vtc/' + p.vtc.tag + '/events/' + e.id + '/cancel', {}, repintar, t('evCancelledToast'))) : null,
+      editar ? boton(t('evEdit'), 'chico', async () => { d.close(); await dialogoEvento(p, e, alCambiar); }) : null,
+      boton(t('close'), '', async () => d.close()),
+    ].filter(Boolean));
+  }
+
+  // La direccion para suscribirse desde un calendario (Google, Outlook, Apple).
+  // Con la clave de un miembro trae tambien los eventos solo para miembros.
+  function dialogoCalendario(p, clave) {
+    const url = API + '/vtc/' + encodeURIComponent(p.vtc.tag) + '/events.ics' + (clave ? '?k=' + encodeURIComponent(clave) : '');
+    const campoUrl = el('input', { type: 'text', readonly: true, value: url });
+    campoUrl.addEventListener('focus', () => campoUrl.select());
+    const d = dialogo(t('evCalendar'), el('div', {},
+      el('p', {}, clave ? t('evCalendarHelp') : t('evCalendarPublic')),
+      el('div', { class: 'campos una-columna' }, campo(t('evCalendarUrl'), campoUrl, clave ? t('evCalendarPrivate') : null)),
+      el('div', { class: 'botones' },
+        el('a', { class: 'btn chico', href: url.replace(/^https?:/, 'webcal:') }, t('evCalendarOpen')),
+        boton(t('copyLink'), 'chico', async () => {
+          try { await navigator.clipboard.writeText(url); avisar(t('copied'), 'ok'); } catch (e) { campoUrl.focus(); }
+        }),
+        boton(t('close'), '', async () => d.close()))));
+  }
+
+  // ----------------------------------------------- formulario de un evento
+  // Las ciudades y empresas salen de los POIs de la web (/data/pois-<variante>.json):
+  // el token de la ciudad es lo que la API compara con el trabajo, y las
+  // coordenadas (la empresa, o el promedio de las de la ciudad) son para el mapa.
+  let manifiestoDeMapas = null;
+  const catalogos = new Map();
+  async function traerJson(url) {
+    try { const r = await fetch(url); return r.ok ? await r.json() : null; } catch (e) { return null; }
+  }
+  async function variantesDe(juego) {
+    if (!manifiestoDeMapas) manifiestoDeMapas = (await traerJson('/data/map-manifest.json')) || {};
+    const v = manifiestoDeMapas.variants || {};
+    const lista = Object.keys(v).filter((k) => v[k].game === juego && !v[k].previousVersionOf).map((k) => [k, v[k].label || k]);
+    return lista.length ? lista : [[juego, juego.toUpperCase()]];
+  }
+  const nombreDeRegion = (r) => String(r || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  function armarCatalogo(d) {
+    const ciudades = new Map();
+    if (!d) return ciudades;
+    Object.keys(d.cities || {}).forEach((tok) => ciudades.set(tok, { token: tok, name: d.cities[tok] || tok, region: (d.countries || {})[tok] || '', companies: [] }));
+    (d.companies || []).forEach((c) => {
+      const ciudad = ciudades.get(c[4]);
+      if (ciudad && typeof c[0] === 'number' && typeof c[1] === 'number' && !ciudad.companies.some((x) => x.token === c[2])) {
+        ciudad.companies.push({ token: c[2], name: c[3] || c[2], x: c[0], z: c[1] });
+      }
+    });
+    // Dos ciudades con el mismo nombre (Springfield): con la region al lado.
+    const cuantas = {};
+    ciudades.forEach((c) => { cuantas[c.name] = (cuantas[c.name] || 0) + 1; });
+    ciudades.forEach((c) => { c.label = cuantas[c.name] > 1 && c.region ? c.name + ' (' + nombreDeRegion(c.region) + ')' : c.name; });
+    return ciudades;
+  }
+  function catalogo(variante) {
+    if (!catalogos.has(variante)) catalogos.set(variante, traerJson('/data/pois-' + variante + '.json').then(armarCatalogo));
+    return catalogos.get(variante);
+  }
+
+  // Ciudad (de la lista del mapa) y, si se quiere, una empresa de ahi.
+  function controlDeLugar(etiqueta, inicial) {
+    const idLista = 'dl' + Math.random().toString(36).slice(2, 9);
+    const idCiudad = 'c' + Math.random().toString(36).slice(2, 9);
+    const opciones = el('datalist', { id: idLista });
+    const ciudad = el('input', { type: 'text', id: idCiudad, list: idLista, autocomplete: 'off', value: inicial ? inicial.city_name : '' });
+    const empresa = el('select', { 'aria-label': etiqueta + ' · ' + t('evCompany') });
+    const pista = el('p', { class: 'pista', 'aria-live': 'polite' });
+    let cat = new Map(), tocado = false;
+    function ciudadElegida() {
+      const texto = ciudad.value.trim().toLowerCase();
+      if (!texto) return null;
+      for (const c of cat.values()) if (c.label.toLowerCase() === texto) return c;
+      for (const c of cat.values()) if (c.name.toLowerCase() === texto) return c;
+      return null;
+    }
+    function llenarEmpresas(c, elegida) {
+      const lista = [['', t('evAnyCompany')]].concat((c ? c.companies : []).slice()
+        .sort((a, b) => a.name.localeCompare(b.name, idioma)).map((x) => [x.token, x.name]));
+      empresa.replaceChildren(...lista.map(([v, texto]) => el('option', { value: v }, texto)));
+      empresa.value = elegida && lista.some(([v]) => v === elegida) ? elegida : '';
+      empresa.disabled = !c || !c.companies.length;
+    }
+    function revisar() {
+      pista.textContent = ciudad.value.trim() && !ciudadElegida() ? t('evPickCity') : '';
+      pista.className = 'pista' + (pista.textContent ? ' mal' : '');
+    }
+    ciudad.addEventListener('input', () => { tocado = true; llenarEmpresas(ciudadElegida(), empresa.value); revisar(); });
+    empresa.addEventListener('change', () => { tocado = true; });
+    return {
+      nodo: el('div', { class: 'campo' }, el('label', { for: idCiudad }, etiqueta), ciudad, opciones,
+        el('div', { style: 'margin-top:0.4rem' }, empresa), pista),
+      async ponerCatalogo(variante) {
+        cat = await catalogo(variante);
+        opciones.replaceChildren(...[...cat.values()].sort((a, b) => a.label.localeCompare(b.label, idioma)).map((c) => el('option', { value: c.label })));
+        const c = ciudadElegida() || (inicial && !tocado ? cat.get(inicial.city) : null);
+        if (c && !tocado) ciudad.value = c.label;
+        llenarEmpresas(c, tocado ? empresa.value : inicial && inicial.company);
+        pista.textContent = cat.size ? '' : t('evNoCatalog');
+        if (cat.size) revisar();
+      },
+      // Lo que va a la API; null si la ciudad no es de la lista. Sin tocar, el de antes.
+      lugar() {
+        if (!tocado && inicial) return inicial;
+        const c = ciudadElegida();
+        if (!c) return null;
+        const comp = c.companies.find((x) => x.token === empresa.value);
+        const puntos = comp ? [comp] : c.companies;
+        const l = { city: c.token, city_name: c.name };
+        if (comp) { l.company = comp.token; l.company_name = comp.name; }
+        if (puntos.length) {
+          l.x = Math.round(puntos.reduce((s, x) => s + x.x, 0) / puntos.length);
+          l.z = Math.round(puntos.reduce((s, x) => s + x.z, 0) / puntos.length);
+        }
+        return l;
+      },
+    };
+  }
+
+  async function dialogoEvento(p, e, alListo) {
+    const v = p.vtc;
+    const juegos = (v.games && v.games.length) ? v.games : ['ets2', 'ats'];
+    // Por defecto, manana a esta hora en punto.
+    const manana = new Date(Date.now() + 86400000);
+    manana.setMinutes(0, 0, 0);
+    const titulo = el('input', { type: 'text', maxlength: 80, value: e ? e.title : '', required: true });
+    // El juego no se cambia al editar: el encuentro y el destino son de su mapa.
+    const juego = selector(juegos.map((j) => [j, j.toUpperCase()]), e ? e.game : juegos[0]);
+    juego.disabled = !!e || juegos.length < 2;
+    const variante = el('select', {});
+    const inicio = el('input', { type: 'datetime-local', value: aLocal(e ? new Date(e.starts_at) : manana), required: true });
+    const duraciones = DURACIONES.indexOf(e ? e.duration_min : 120) >= 0 ? DURACIONES : DURACIONES.concat([e.duration_min]).sort((a, b) => a - b);
+    const duracion = selector(duraciones.map((m) => [String(m), horas(m / 60)]), String(e ? e.duration_min : 120));
+    const donde = selector([['convoy', t('evConvoy')], ['tmp', 'TruckersMP']], e ? e.place : 'convoy');
+    const servidor = el('input', { type: 'text', maxlength: 40, value: (e && e.server) || '' });
+    const enlaceTmp = el('input', { type: 'url', maxlength: 200, placeholder: 'https://truckersmp.com/events/…', value: (e && e.tmp_url) || '' });
+    const camposTmp = [campo(t('evServer'), servidor), campo(t('evTmpLink'), enlaceTmp)];
+    const encuentro = controlDeLugar(t('evMeetup'), e && e.meetup), destino = controlDeLugar(t('evDest'), e && e.dest);
+    const publico = casilla(t('evPublicLabel'), e ? e.public : false);
+    const descripcion = el('textarea', { maxlength: 2000, value: (e && e.description) || '' });
+    const verTmp = () => camposTmp.forEach((c) => { c.hidden = donde.value !== 'tmp'; });
+    donde.addEventListener('change', verTmp);
+    verTmp();
+    async function ponerCatalogos() { await Promise.all([encuentro.ponerCatalogo(variante.value), destino.ponerCatalogo(variante.value)]); }
+    async function ponerVariantes() {
+      const lista = await variantesDe(juego.value);
+      variante.replaceChildren(...lista.map(([k, texto]) => el('option', { value: k }, texto)));
+      variante.value = e && e.map_variant && lista.some(([k]) => k === e.map_variant) ? e.map_variant : lista[0][0];
+      await ponerCatalogos();
+    }
+    juego.addEventListener('change', ponerVariantes);
+    variante.addEventListener('change', ponerCatalogos);
+    const zona = zonaHoraria();
+    const d = dialogo(e ? t('evEdit') : t('evNew'), el('div', {},
+      el('div', { class: 'campos' },
+        campo(t('evTitle'), titulo, null, true),
+        campo(t('evGame'), juego), campo(t('evMapLabel'), variante, t('evMapHint')),
+        campo(t('evStarts'), inicio, zona ? t('evTimeHint', { tz: zona }) : null), campo(t('evDuration'), duracion),
+        encuentro.nodo, destino.nodo,
+        campo(t('evPlace'), donde), camposTmp,
+        campo(t('evDescription'), descripcion, null, true),
+        el('div', { class: 'campo ancho' }, publico.etq)),
+      el('div', { class: 'botones' }, boton(t('cancel'), '', async () => d.close()),
+        boton(e ? t('save') : t('evCreate'), 'vtc', async () => {
+          const desde = encuentro.lugar(), hasta = destino.lugar();
+          if (!desde || !hasta) { avisar(t('evPickCity'), 'bad'); return; }
+          if (!inicio.value || isNaN(new Date(inicio.value).getTime())) { avisar(t('evPickTime'), 'bad'); return; }
+          const cuando = new Date(inicio.value);
+          const tmp = donde.value === 'tmp';
+          const datos = {
+            title: titulo.value, map_variant: variante.value || null, duration_min: Number(duracion.value), place: donde.value,
+            server: tmp ? servidor.value : null, tmp_url: tmp ? enlaceTmp.value : null, meetup: desde, dest: hasta,
+            public: publico.input.checked, description: descripcion.value,
+          };
+          if (!e) datos.game = juego.value;
+          // Sin mover la hora no se manda: un evento que ya empezo se puede seguir editando.
+          if (!e || cuando.getTime() !== new Date(e.starts_at).getTime()) datos.starts_at = cuando.toISOString();
+          await hacerPedido(e ? 'PATCH' : 'POST', '/vtc/' + v.tag + '/events' + (e ? '/' + e.id : ''), datos, async () => {
+            d.close();
+            if (alListo) await alListo();
+          }, e ? t('saved') : t('evCreated'));
+        }))));
+    d.classList.add('ancho');
+    await ponerVariantes();
+  }
+
+  // La tarjeta del resumen: el proximo evento, o el que esta pasando.
+  function tarjetaProximoEvento(x) {
+    return tarjeta(t('evNext'),
+      el('p', {}, el('a', { class: 'titulo-evento', href: '#events' }, x.title)),
+      el('p', { class: 'small' }, fechaEvento(x.starts_at), ' · ', el('span', { class: 'muted' }, hace(x.starts_at))),
+      x.meetup || x.dest ? el('p', { class: 'small' }, (x.meetup || '?') + ' → ' + (x.dest || '?')) : null,
+      el('div', { class: 'chips' }, juegoChip(x.game), x.status === 'live' ? el('span', { class: 'chip ok' }, t('evLive')) : null));
   }
 
   // ------------------------------------------------------------------- mapa

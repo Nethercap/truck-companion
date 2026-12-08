@@ -988,6 +988,30 @@ def test_convoy_create_again_with_own_code_is_a_rejoin(main):
     asyncio.run(scenario())
 
 
+def test_convoy_de_un_evento_lo_crea_el_primero_y_los_demas_entran(main):
+    """El codigo de un evento de empresa lo reserva la API: el primero que pide crear
+    lo crea con ese codigo y otro que tambien pide crear (los dos recibieron not_found)
+    entra al mismo, en vez de abrir otro con otro codigo."""
+    import asyncio
+
+    async def scenario():
+        main.convoys.clear()
+        a, wa = _convoy_session(main, "HHHHHHHH")
+        b, wb = _convoy_session(main, "JJJJJJJJ")
+        c, wc = _convoy_session(main, "KKKKKKKK")
+        main.handle_convoy_message(a, wa, "convoy_create", {"nickname": "Ana", "code": "EVTQWE", "event": True})
+        assert a.convoy_code == "EVTQWE"
+        main.handle_convoy_message(b, wb, "convoy_create", {"nickname": "Juan", "code": "EVTQWE", "event": True})
+        assert b.convoy_code == "EVTQWE" and len(main.convoys) == 1
+        assert set(main.convoys["EVTQWE"].members) == {a.code, b.code}
+        assert main.convoys["EVTQWE"].is_creator(a) and not main.convoys["EVTQWE"].is_creator(b)
+        # Sin la marca de evento, un codigo ocupado sigue dando otro convoy (como siempre)
+        main.handle_convoy_message(c, wc, "convoy_create", {"nickname": "Eva", "code": "EVTQWE"})
+        assert c.convoy_code != "EVTQWE" and len(main.convoys) == 2
+
+    asyncio.run(scenario())
+
+
 def test_convoy_resumen_suma_los_km_de_los_que_se_fueron(main, monkeypatch):
     """convoy_close saca a todos antes de armar el resumen: los km tienen que
     quedar en el convoy al salir cada uno, y una sola vez aunque el que se va
