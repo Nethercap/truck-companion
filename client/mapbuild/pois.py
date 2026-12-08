@@ -116,6 +116,8 @@ CITY_NAMES_EXTRA = {
     "svalsateast": "Svalbard Eastern Satellite station", "svalsatwest": "Svalbard Western Satellite station",
     # ProMods Canada 1.71: lo mismo desde sus iconos (05-12-2026), de def/city/bc/whistler.sui
     "whistler_bc": "Whistler",
+    # ProMods 2.84 (combinaciones con RusMap y Roextended, 08-12-2026), de def/city/ilowa.sui
+    "ilowa": "Iłowa",
 }
 
 
