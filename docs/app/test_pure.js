@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { poiRelative, stopsAlongRoute, pickFuelStop, createRefuelWatch, settingsChangedKeys, spreadEdgeShift, routeDrawShift, dropShortExcursions, taperShortSteps, cleanRouteForDrawing, navZoomSetting, NAV_ZOOM_DEFAULT, NAV_ZOOM_MIN, NAV_ZOOM_MAX, routeHasLine,layoutScaleFor, LAYOUT_SCALE_MIN, LAYOUT_SCALE_MAX, geoBearingDeg, gridHeadingToGeo, smoothLineCoords, roundTurnDistanceMeters, formatTurnDistance, formatTurnDistanceImperial, connectionViewFor, routeMetrics, junctionClusterEnd, junctionManeuver, ringThrough, detectManeuver, continuesTurn, stabilizeManeuver, createFuelTracker , gameClockFromMinutes, createTimeScale,
-  createPaceEta, createSessionStats, createDemoTelemetry, createVoiceGuide, voiceTimingSetting, VOICE_TIMING_DEFAULT, sideExitToward, pickVoice, mapBoundsFromCities, insideMapBounds } = require("./pure.js");
+  createPaceEta, createSessionStats, createDemoTelemetry, createVoiceGuide, voiceTimingSetting, VOICE_TIMING_DEFAULT, sideExitToward, forkDecoyExit, pickVoice, mapBoundsFromCities, insideMapBounds } = require("./pure.js");
 
 test('fuel tracker: consumo medido sobre la ventana, reinicio al cargar y al cambiar de camion', () => {
   const f = createFuelTracker({ windowKm: 100, minKm: 10 });
@@ -580,6 +580,38 @@ test('maneuver: sin grafo solo detecta giros', () => {
   const ctx = scenario({ route: [[0, -300], [0, 0], [40, 250], [120, 500]] });
   ctx.adjacency = null;
   assert.equal(detectManeuver(ctx), null);
+});
+
+test('forkDecoyExit: la rampa que se abre de a poco para ese lado antes de un keep (reporte #69)', () => {
+  const derecho = [[0, -300], [0, 0], [0, 300], [0, 600]];
+  // rampa a la derecha que se separa 5 grados y se va
+  let ctx = scenario({ route: derecho, extraNodes: [[13, 150], [60, 400]], edges: [[1, 4], [4, 5]] });
+  assert.equal(forkDecoyExit(ctx, 'right'), true);
+  assert.equal(forkDecoyExit(ctx, 'left'), false);
+  // sideExitToward no la ve: para doblar pide 25 grados
+  assert.equal(sideExitToward(ctx, 'right'), false);
+  // la autopista dobla a la izquierda y la salida sigue derecho: contra el
+  // rumbo de llegada va derecho, contra la ruta queda a la derecha
+  ctx = scenario({ route: [[0, -300], [0, 0], [-25, 150], [-90, 400]], extraNodes: [[0, 150], [0, 400]], edges: [[1, 4], [4, 5]] });
+  assert.equal(forkDecoyExit(ctx, 'right'), true);
+  assert.equal(forkDecoyExit(ctx, 'left'), false);
+  // una calle de costado (90 grados) no es una salida que se confunda con un keep
+  ctx = scenario({ route: derecho, extraNodes: [[200, 0]], edges: [[1, 4]] });
+  assert.equal(forkDecoyExit(ctx, 'right'), false);
+  // una rampa que vuelve enseguida a la ruta no es otro camino
+  ctx = scenario({ route: [[0, -300], [0, 0], [0, 60], [0, 600]], extraNodes: [[5, 30]], edges: [[1, 4], [4, 2]] });
+  assert.equal(forkDecoyExit(ctx, 'right'), false);
+  // de contramano (una rampa de ingreso que se une por atras)
+  ctx = scenario({ route: derecho, extraNodes: [[13, 150], [60, 400]], edges: [[4, 1], [5, 4]] });
+  assert.equal(forkDecoyExit(ctx, 'right'), false);
+  // Una salida para cada lado (Lubbock, -16910,36191): "keep" a cualquiera de
+  // los dos mandaria por la otra.
+  ctx = scenario({ route: derecho, extraNodes: [[13, 150], [60, 400], [-13, 150], [-60, 400]], edges: [[1, 4], [4, 5], [1, 6], [6, 7]] });
+  assert.equal(forkDecoyExit(ctx, 'right'), false);
+  assert.equal(forkDecoyExit(ctx, 'left'), false);
+  ctx = scenario({ route: derecho, extraNodes: [[13, 150], [60, 400], [-200, 0]], edges: [[1, 4], [4, 5], [1, 6]] });
+  assert.equal(forkDecoyExit(ctx, 'right'), false);
+  assert.equal(forkDecoyExit({ ...ctx, adjacency: null }, 'right'), false);
 });
 
 test('sideExitToward: otra calle hacia ese lado en el cruce, que lleve a algun lado', () => {

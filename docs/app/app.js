@@ -5319,6 +5319,11 @@ const NAV_FORK_LEG_M = 250; // para bifurcaciones se mira mas lejos: una rampa s
 // lado que la voz tenga que dejar pasar (sideExitToward): lo que adelanta el
 // aviso del punto mas temprano (6 s a 90 km/h).
 const NAV_VOICE_DECOY_M = 150;
+// Hasta cuantos metros antes de un "keep" (o una bifurcacion) se busca una
+// salida sin aviso que se abre para el mismo lado (forkDecoyExit): ahi se
+// avisa primero "keep" para el otro. Lo que adelanta el aviso del punto de
+// un keep (6 s, sin tope de metros) a 120 km/h, y algo mas.
+const NAV_FORK_DECOY_M = 250;
 // Un "keep" por carriles (laneKeepAt) hacia el mismo lado que otro de hasta
 // estos metros antes es el mismo carril que se pierde en dos prefabs
 // pegados (60 m en la ruta New Orleans -> Houma de check_avisos): un aviso.
@@ -5641,6 +5646,23 @@ function findUpcomingTurn(heading) {
     }
     if (m) {
       const at = m.at != null ? m.at : i;
+      // Una salida sin aviso que se abre para el mismo lado poco antes de un
+      // "keep" o una bifurcacion: "keep right" dicho antes de ella hacia
+      // tomarla. En el I-40 al oeste de Oklahoma City (reporte #69, ATS) la
+      // salida al I-44 sur se abre a la derecha 120 m (4 s) antes del "keep
+      // right" que sigue por el I-40; el camion salio por la primera y las dos
+      // rutas, la nuestra y la del juego, se alargaron 160 km. Se avisa antes
+      // esa salida, "keep" para el otro lado, sin nombre (se sigue por la
+      // misma calle); pasada, el aviso de siempre. La primera de esas salidas.
+      if (m.kind === 'fork') {
+        const otro = m.direction === 'right' ? 'left' : 'right';
+        for (const [pi, pEnd] of passed) {
+          if (cum[at] - cum[pEnd] > NAV_FORK_DECOY_M) continue;
+          if (!forkDecoyExit({ ...ctx, i: pi, iEnd: pEnd, rejoinM: NAV_LANE_KEEP_ESCAPE_M, escapeM: NAV_LANE_KEEP_ESCAPE_M }, m.direction)) continue;
+          return { distanceMeters: Math.max(0, cum[pi] - cum[here]), direction: otro, kind: 'fork', nearSign: null, node: [pts[pi][0], pts[pi][1]],
+                   lanes: laneGuidanceAt(pts, pi, pEnd, 'fork', otro) };
+        }
+      }
       // Nombre de ruta del tramo AL QUE se gira (no del que se viene): votan
       // varios puntos de la salida (roadSignForTurn en pure.js); sin votos,
       // el cartel mas cercano a un punto un poco despues del giro. No votan
