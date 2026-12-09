@@ -7775,6 +7775,63 @@ test('createVtcModeRequest: hecho, no se pudo o no contesto', () => {
   assert.equal(p.expired(1e9), false);
 });
 
+test('vtcEventOf: el proximo evento que manda el cliente, acotado', () => {
+  const { vtcEventOf, vtcEventPlaceLabel } = require('./pure.js');
+  const raw = {
+    id: 'c9b41d08-9c44-4a23-9af8-851781eff080', title: 'Sunday  convoy to Prague', game: 'ets2', map_variant: 'ets2',
+    place: 'tmp', server: 'Simulation 1', starts_at: '2026-12-09T21:00:00Z', ends_at: '2026-12-09T23:00:00Z',
+    meetup: { city: 'berlin', city_name: 'Berlin', company: 'df_hafen', company_name: 'Deutsche Frachthäfen', x: 10500, z: -9000.5 },
+    dest: { city: 'praha', city_name: 'Prague', company: null, company_name: null, x: null, z: null },
+    convoy_code: 'TKMMER', answer: 'going', attendance_window: { before_min: 60, after_min: 90 },
+  };
+  const ev = vtcEventOf(raw);
+  assert.equal(ev.title, 'Sunday convoy to Prague');
+  assert.equal(ev.startMs, Date.UTC(2026, 11, 9, 21, 0));
+  assert.equal(ev.endMs - ev.startMs, 2 * 3600 * 1000);
+  assert.deepEqual(ev.meetup, { city: 'berlin', cityName: 'Berlin', company: 'df_hafen', companyName: 'Deutsche Frachthäfen', x: 10500, z: -9000.5 });
+  assert.equal(ev.dest.x, null);
+  assert.equal(vtcEventPlaceLabel(ev.meetup), 'Berlin (Deutsche Frachthäfen)');
+  assert.equal(vtcEventPlaceLabel(ev.dest), 'Prague');
+  assert.equal(ev.convoyCode, 'TKMMER');
+  assert.equal(ev.place, 'tmp');
+  assert.equal(ev.server, 'Simulation 1');
+  assert.equal(ev.answer, 'going');
+  assert.equal(ev.afterMin, 90);
+  // Lo raro se cae a lo seguro, y lo que no se entiende no es un evento.
+  const raro = vtcEventOf({ ...raw, convoy_code: 'tkmmer', place: 'lan', answer: 'quizas', server: 7,
+    attendance_window: { before_min: 1.5, after_min: 9999 }, meetup: { ...raw.meetup, x: Infinity, company: 'Mal!' } });
+  assert.equal(raro.convoyCode, null);
+  assert.equal(raro.place, 'convoy');
+  assert.equal(raro.answer, null);
+  assert.equal(raro.server, null);
+  assert.equal(raro.beforeMin, 60);
+  assert.equal(raro.afterMin, 90);
+  assert.equal(raro.meetup.x, null);
+  assert.equal(raro.meetup.company, null);
+  assert.equal(raro.meetup.companyName, null);
+  for (const cambio of [{ id: 'x' }, { game: 'fs22' }, { title: '  ' }, { starts_at: 'manana' }, { ends_at: '2026-12-09T20:00:00Z' },
+    { meetup: null }, { dest: { city: 'Praha!' } }, { answer: 'no' }]) {
+    assert.equal(vtcEventOf({ ...raw, ...cambio }), null, JSON.stringify(cambio));
+  }
+  assert.equal(vtcEventOf(null), null);
+  assert.equal(vtcEventOf('x'), null);
+});
+
+test('vtcEventView: cuenta regresiva, en curso, hasta cuando sirve ir y el aviso de media hora', () => {
+  const { vtcEventView, VTC_EVENT_TOAST_MS } = require('./pure.js');
+  const min = 60000;
+  const ev = { startMs: 1000 * min, endMs: 1120 * min, afterMin: 90 };
+  assert.deepEqual(vtcEventView(ev, 900 * min), { phase: 'soon', minutes: 100, canGo: true, toast: false });
+  assert.equal(vtcEventView(ev, 1000 * min - VTC_EVENT_TOAST_MS - 1).toast, false);
+  assert.equal(vtcEventView(ev, 1000 * min - VTC_EVENT_TOAST_MS).toast, true);
+  assert.equal(vtcEventView(ev, 1000 * min - 1000).minutes, 1); // en 1 min hasta que empieza
+  assert.deepEqual(vtcEventView(ev, 1010.5 * min), { phase: 'live', minutes: 10, canGo: true, toast: false });
+  assert.equal(vtcEventView(ev, 1090 * min).canGo, false); // el trabajo ya no contaria
+  assert.equal(vtcEventView(ev, 1119 * min).phase, 'live');
+  assert.equal(vtcEventView(ev, 1120 * min), null);
+  assert.equal(vtcEventView(null, 0), null);
+});
+
 test('createVtcJobNotice: "este trabajo es personal", una vez por trabajo tomado', () => {
   const { createVtcJobNotice } = require('./pure.js');
   const personal = { tag: 'KL', name: '', color: null, mode: 'personal' };

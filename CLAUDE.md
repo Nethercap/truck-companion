@@ -107,8 +107,13 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   pasa a `convoy_create` con `event: true`), y el relay convierte un create con `event` de
   un codigo que ya existe en un join (dos que llegan juntos). Calendario en
   `/vtc/{tag}/events.ics`; con `?k=` (clave HMAC por persona) trae tambien los de solo
-  miembros. Falta, en otra vuelta: cuenta regresiva e "ir al punto de encuentro" en el
-  tablero y aviso de Windows del cliente (piden release).
+  miembros. El proximo evento (24 h antes o en curso, salvo los contestados con "no") va en
+  `next_event` de `/vtc/me`: el cliente lo pasa en `client_status.vtc.event` (solo si hay;
+  `vtc.evento_de_la_api`) y avisa en Windows 30 min antes (`para_avisar`, hilo
+  `vigilar_avisos`); el tablero lo lee con `vtcEventOf`/`vtcEventView` de `pure.js` y pinta
+  la tarjeta `#vtcEventCard` (cuenta regresiva, "ir al punto de encuentro" con
+  `addPoiWaypoint` a la empresa del encuentro, el convoy del evento) y un aviso con boton
+  una vez en la media hora de antes. Pide cliente 1.5.51: los de antes no lo mandan.
 - Entrar desde `/vtc/` deja en sessionStorage a donde volver (`truckdash_volver`,
   30 minutos) y `account.js` vuelve solo a rutas `/vtc/`.
 

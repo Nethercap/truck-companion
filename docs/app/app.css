@@ -837,6 +837,18 @@
   .vtcChip.personal { border-color: #555; color: var(--muted); font-weight: 600; }
   .vtcChip.personal::before { background: none; box-shadow: inset 0 0 0 1px var(--muted); }
   .vtcChip:disabled { opacity: 0.5; cursor: default; }
+  /* El proximo evento de la empresa (renderVtcEvent). */
+  .vtcEventCard { border-left: 3px solid var(--vtc, var(--accent)); }
+  .vtcEventWhen { font-weight: 700; color: var(--accent); text-transform: none; letter-spacing: 0; }
+  .vtcEventCard.live .vtcEventWhen { color: var(--ok, #5ad17a); }
+  .vtcEventTitle { font-weight: 700; font-size: 0.95rem; margin: 0.15rem 0 0.1rem; overflow-wrap: anywhere; }
+  .vtcEventPlaces { font-size: 0.85rem; margin: 0.15rem 0; overflow-wrap: anywhere; }
+  .vtcEventHint { display: flex; align-items: center; gap: 0.5rem; font-size: 0.78rem; color: var(--warn, #f0b429); margin: 0.3rem 0 0; }
+  .vtcEventHint[hidden] { display: none; }
+  .vtcEventHint span { flex: 1 1 auto; }
+  .vtcEventHint button { flex: 0 0 auto; white-space: nowrap; }
+  .vtcEventCard .convoyActions .settingsLinkBtn { width: auto; flex: 1 1 auto; }
+  .vtcEventCard .convoyActions .settingsLinkBtn[hidden] { display: none; }
   .panelTabs { display: flex; gap: 0.3rem; margin-bottom: 0.2rem; }
   .panelTab { flex: 1; font-size: 0.72rem; padding: 0.25rem; border-radius: 6px; border: 1px solid #333; background: transparent; color: var(--muted); cursor: pointer; }
   .panelTab.active { background: #23262c; color: var(--text); border-color: #444; }

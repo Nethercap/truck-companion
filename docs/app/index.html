@@ -28,10 +28,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.0.css" />
-<link rel="stylesheet" href="../dash/dash.css?v=20261208e" />
-<link rel="stylesheet" href="../dash/classic.css?v=20261208e" />
-<link rel="stylesheet" href="../dash/trucks.css?v=20261208e" />
-<link rel="stylesheet" href="app.css?v=20261208e" />
+<link rel="stylesheet" href="../dash/dash.css?v=20261208f" />
+<link rel="stylesheet" href="../dash/classic.css?v=20261208f" />
+<link rel="stylesheet" href="../dash/trucks.css?v=20261208f" />
+<link rel="stylesheet" href="app.css?v=20261208f" />
 <script>
 // Dentro de la app de Android (TWA, android/) no van los links de donar:
 // Play no deja mandar a pagar fuera de su sistema. La primera pagina llega
@@ -677,6 +677,19 @@ if (/[?&]cab=1(&|$)/.test(location.search)) document.documentElement.classList.a
         </div>
       </div>
 
+      <div class="card vtcEventCard" id="vtcEventCard" hidden>
+        <div class="cardTitle cardTitleRow"><span data-i18n="vtcEventCard">Company event</span><span id="vtcEventWhen" class="vtcEventWhen"></span></div>
+        <div class="vtcEventTitle" id="vtcEventTitle"></div>
+        <div class="convoyMeta" id="vtcEventStart"></div>
+        <div class="vtcEventPlaces" id="vtcEventPlaces"></div>
+        <div class="convoyMeta" id="vtcEventInfo" hidden></div>
+        <div class="vtcEventHint" id="vtcEventHint" hidden><span id="vtcEventHintText"></span><button type="button" class="waypointClearBtn" id="vtcEventCountBtn" data-i18n="vtcJobCount">Count it</button></div>
+        <div class="convoyActions">
+          <button type="button" class="settingsLinkBtn" id="vtcEventGoBtn" data-i18n="vtcEventGo">Go to the meeting point</button>
+          <button type="button" class="settingsLinkBtn" id="vtcEventConvoyBtn" data-i18n="vtcEventConvoy">Open the convoy</button>
+        </div>
+      </div>
+
       <div class="card liveMapCard" id="liveMapCard" hidden>
         <div class="cardTitle cardTitleRow"><span data-i18n="liveMapTitle">Live map</span><span id="liveMapCount" class="convoyStatus"></span></div>
         <div class="convoyMeta liveMapHead"><span id="liveMapVariant"></span><button id="liveMapFitBtn" class="waypointClearBtn" data-i18n="liveMapFitAll">Show all</button></div>
@@ -850,16 +863,16 @@ if (/[?&]cab=1(&|$)/.test(location.search)) document.documentElement.classList.a
 <script src="vendor/maplibre-gl-5.24.0.js"></script>
 <script src="vendor/pmtiles-4.5.0.js"></script>
 <script src="vendor/proj4-2.15.0.js"></script>
-<script src="variants.js?v=20261208e"></script>
-<script src="pure.js?v=20261208e"></script>
-<script src="i18n.js?v=20261208e"></script>
-<script src="i18n_en_es.js?v=20261208e"></script>
-<script src="../dash/dash.js?v=20261208e"></script>
-<script src="../dash/classic.js?v=20261208e"></script>
-<script src="../dash/trucks.js?v=20261208e"></script>
-<script src="app.js?v=20261208e"></script>
-<script src="convoy.js?v=20261208e"></script>
-<script src="livemap.js?v=20261208e"></script>
+<script src="variants.js?v=20261208f"></script>
+<script src="pure.js?v=20261208f"></script>
+<script src="i18n.js?v=20261208f"></script>
+<script src="i18n_en_es.js?v=20261208f"></script>
+<script src="../dash/dash.js?v=20261208f"></script>
+<script src="../dash/classic.js?v=20261208f"></script>
+<script src="../dash/trucks.js?v=20261208f"></script>
+<script src="app.js?v=20261208f"></script>
+<script src="convoy.js?v=20261208f"></script>
+<script src="livemap.js?v=20261208f"></script>
 <script>
 // Navegador viejo. MapLibre 5 usa Object.hasOwn y Array.prototype.at sin
 // respaldo (Safari/iOS 15.4, Chrome 93, Firefox 92): sin eso el mapa no carga.

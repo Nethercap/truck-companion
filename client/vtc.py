@@ -13,9 +13,15 @@ Con la misma lectura llega el pase del mapa en vivo de la empresa (vtc_pase.py d
 la API, 12 minutos): el cliente se lo pasa al relay, que asi sabe de que empresa
 es esta sesion. Solo manejando para la empresa (`pase_para_relay`): en personal no
 sale en ningun mapa.
+
+Y el proximo evento de la empresa (`next_event`, vtc_eventos.para_el_miembro de la
+API): viaja al tablero adentro de la empresa (cuenta regresiva, "ir al punto de
+encuentro") y el cliente avisa en Windows un rato antes (`para_avisar`).
 """
 
+import datetime as dt
 import logging
+import math
 import re
 import threading
 import time
@@ -37,6 +43,20 @@ NOMBRE_MAX = 40
 SIN_DATO = object()  # la API no contesto, o contesto algo que no se entiende
 PASE_MAX = 4096
 
+# El evento: los mismos topes que la API (vtc_eventos.py).
+_ID = re.compile(r"[0-9a-fA-F-]{8,40}")
+_TOKEN = re.compile(r"[a-z0-9_]{1,40}")
+_CODIGO = re.compile(r"[A-Z]{6}")
+JUEGOS = ("ets2", "ats")
+TITULO_MAX = 80
+LUGAR_MAX = 60
+SERVIDOR_MAX = 40
+COORD_MAX = 10_000_000
+# El aviso de Windows: cuanto antes del evento, y cada cuanto se mira la hora.
+AVISO_ANTES_S = 30 * 60
+AVISOS_CADA_S = 30
+AVISO_MAX = 250  # el globo de Windows corta en 256
+
 
 def de_la_api(datos) -> dict | None:
     """{"tag", "name", "color", "mode"} de la respuesta de /vtc/me, o None si
@@ -50,10 +70,98 @@ def de_la_api(datos) -> dict | None:
     if not isinstance(tag, str) or not _TAG.fullmatch(tag) or modo not in MODOS:
         return None
     nombre, color = empresa.get("name"), empresa.get("color")
-    return {"tag": tag,
-            "name": " ".join(nombre.split())[:NOMBRE_MAX] if isinstance(nombre, str) else "",
-            "color": color if isinstance(color, str) and _COLOR.fullmatch(color) else None,
-            "mode": modo}
+    d = {"tag": tag,
+         "name": " ".join(nombre.split())[:NOMBRE_MAX] if isinstance(nombre, str) else "",
+         "color": color if isinstance(color, str) and _COLOR.fullmatch(color) else None,
+         "mode": modo}
+    # Solo si hay: un tablero viejo no lo mira, y sin evento queda igual que antes.
+    evento = evento_de_la_api(datos.get("next_event"))
+    if evento:
+        d["event"] = evento
+    return d
+
+
+def _texto(valor, largo: int) -> str:
+    return " ".join(valor.split())[:largo] if isinstance(valor, str) else ""
+
+
+def _fecha(valor) -> dt.datetime | None:
+    """Una fecha ISO con zona, como las manda la API (iso_utc)."""
+    if not isinstance(valor, str) or len(valor) > 40:
+        return None
+    try:
+        fecha = dt.datetime.fromisoformat(valor.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return fecha if fecha.tzinfo else None
+
+
+def _iso(fecha: dt.datetime) -> str:
+    return fecha.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _lugar(raw) -> dict | None:
+    """El encuentro o el destino: el token de la ciudad, los nombres y, si
+    vinieron, las coordenadas del mundo del juego (para la ruta del tablero)."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("city"), str) or not _TOKEN.fullmatch(raw["city"]):
+        return None
+    empresa = raw.get("company")
+    empresa = empresa if isinstance(empresa, str) and _TOKEN.fullmatch(empresa) else None
+    x, z = raw.get("x"), raw.get("z")
+    hay = all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v) <= COORD_MAX
+              for v in (x, z))
+    return {"city": raw["city"], "city_name": _texto(raw.get("city_name"), LUGAR_MAX) or raw["city"],
+            "company": empresa,
+            "company_name": (_texto(raw.get("company_name"), LUGAR_MAX) or None) if empresa else None,
+            "x": float(x) if hay else None, "z": float(z) if hay else None}
+
+
+def evento_de_la_api(raw) -> dict | None:
+    """El proximo evento de la empresa (`next_event` de /vtc/me), o None si no
+    hay o no se entiende. Uno contestado con "no" no llega; si llegara, tampoco."""
+    if not isinstance(raw, dict) or raw.get("answer") == "no":
+        return None
+    ident, juego, titulo = raw.get("id"), raw.get("game"), _texto(raw.get("title"), TITULO_MAX)
+    inicio, fin = _fecha(raw.get("starts_at")), _fecha(raw.get("ends_at"))
+    desde, hasta = _lugar(raw.get("meetup")), _lugar(raw.get("dest"))
+    if (not isinstance(ident, str) or not _ID.fullmatch(ident) or juego not in JUEGOS or not titulo
+            or not inicio or not fin or fin <= inicio or not desde or not hasta):
+        return None
+    variante, codigo = raw.get("map_variant"), raw.get("convoy_code")
+    ventana = raw.get("attendance_window") if isinstance(raw.get("attendance_window"), dict) else {}
+
+    def minutos(valor, si_no):
+        return valor if isinstance(valor, int) and not isinstance(valor, bool) and 0 <= valor <= 600 else si_no
+    return {
+        "id": ident, "title": titulo, "game": juego,
+        "map_variant": variante if isinstance(variante, str) and _TOKEN.fullmatch(variante) else None,
+        "place": "tmp" if raw.get("place") == "tmp" else "convoy",
+        "server": _texto(raw.get("server"), SERVIDOR_MAX) or None,
+        "starts_at": _iso(inicio), "ends_at": _iso(fin),
+        "meetup": desde, "dest": hasta,
+        "convoy_code": codigo if isinstance(codigo, str) and _CODIGO.fullmatch(codigo) else None,
+        "answer": raw.get("answer") if raw.get("answer") in ("going", "maybe") else None,
+        "attendance_window": {"before_min": minutos(ventana.get("before_min"), 60),
+                              "after_min": minutos(ventana.get("after_min"), 90)},
+    }
+
+
+def para_avisar(empresa, ahora: dt.datetime, avisados) -> dict | None:
+    """El evento a avisar en Windows: uno por evento, cuando faltan
+    AVISO_ANTES_S o menos (abierto el cliente a 10 minutos, avisa igual)."""
+    evento = (empresa or {}).get("event")
+    if not evento or evento["id"] in avisados:
+        return None
+    falta = (_fecha(evento["starts_at"]) - ahora).total_seconds()
+    return evento if 0 < falta <= AVISO_ANTES_S else None
+
+
+def texto_del_aviso(empresa: dict, evento: dict, ahora: dt.datetime, T) -> str:
+    minutos = max(1, round((_fecha(evento["starts_at"]) - ahora).total_seconds() / 60))
+    m = evento["meetup"]
+    lugar = f'{m["city_name"]} ({m["company_name"]})' if m.get("company_name") else m["city_name"]
+    texto = T("notify_vtc_event", vtc=f'[{empresa["tag"]}]', title=evento["title"], minutes=minutos, place=lugar)
+    return texto if len(texto) <= AVISO_MAX else texto[:AVISO_MAX - 1] + "\u2026"
 
 
 def pase_de_la_api(datos) -> str | None:
@@ -103,6 +211,7 @@ class Vtc:
         self._cambiando = threading.Lock()  # un cambio de modo por vez
         self._ya = threading.Event()
         self._pedida_at = None
+        self._avisados: set[str] = set()  # eventos ya avisados en Windows
 
     def refrescar(self) -> None:
         settings = self._settings()
@@ -164,6 +273,27 @@ class Vtc:
                 logging.exception("Fallo mirando la VTC")
             self._ya.wait(CADA_S_EN_VIVO if en_vivo() else CADA_S)
             self._ya.clear()
+
+    def revisar_avisos(self, avisar, ahora: dt.datetime) -> bool:
+        """Avisa el evento que toca (para_avisar), una vez. True si aviso."""
+        with self._candado:
+            empresa = self.actual
+        evento = para_avisar(empresa, ahora, self._avisados)
+        if not evento:
+            return False
+        self._avisados.add(evento["id"])
+        avisar(empresa, evento, ahora)
+        return True
+
+    def vigilar_avisos(self, avisar, ahora=lambda: dt.datetime.now(dt.timezone.utc)) -> None:
+        """El hilo del aviso de Windows de los eventos: mira la hora cada
+        AVISOS_CADA_S (la empresa se lee cada 5 o 15 minutos). No vuelve."""
+        while True:
+            try:
+                self.revisar_avisos(avisar, ahora())
+            except Exception:
+                logging.exception("Fallo avisando un evento de la VTC")
+            time.sleep(AVISOS_CADA_S)
 
     def _avisar(self, antes, nueva) -> None:
         if antes == nueva:

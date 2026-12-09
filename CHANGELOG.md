@@ -12,6 +12,10 @@ updates on its own and is not versioned here.
 - Build my map: the map you build keeps the length the game gives each ferry and train crossing,
   so on bus line jobs the dashboard can follow the in-game GPS when it takes a different ferry.
   Build the map again to get it.
+- Virtual companies: when your company has an event in the next 24 hours, the dashboard shows it
+  on a card with a countdown, a button that sets the route to the meeting point and one that opens
+  the event convoy. Windows reminds you 30 minutes before it starts. Events you answered "Can't go"
+  to are left out.
 
 ## 1.5.50 (2026-11-27)
 
