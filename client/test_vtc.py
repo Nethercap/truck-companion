@@ -479,3 +479,106 @@ def test_el_bucle_manda_el_pase_al_relay_y_no_al_lan(monkeypatch):
     nube, lan = bucle_de_telemetria(monkeypatch, mientras)
     assert [m for m in nube.llego if m.get("type") == "vtc_pass"] == [{"type": "vtc_pass", "pass": PASE}]
     assert not [m for m in lan.llego if m.get("type") == "vtc_pass"]
+
+
+# ------------------------------------------------------ el proximo evento
+
+import datetime as dt  # noqa: E402
+
+AHORA = dt.datetime(2026, 12, 9, 20, 30, tzinfo=dt.timezone.utc)
+EVENTO = {
+    "id": "c9b41d08-9c44-4a23-9af8-851781eff080", "title": "Sunday  convoy to Prague", "game": "ets2",
+    "map_variant": "ets2", "place": "tmp", "server": "Simulation 1",
+    "starts_at": "2026-12-09T21:00:00+00:00", "ends_at": "2026-12-09T23:00:00+00:00",
+    "meetup": {"city": "berlin", "city_name": "Berlin", "company": "df_hafen", "company_name": "Deutsche Frachthäfen",
+               "x": 10500.0, "z": -9000.5},
+    "dest": {"city": "praha", "city_name": "Prague", "company": None, "company_name": None, "x": None, "z": None},
+    "convoy_code": "TKMMER", "answer": "going", "attendance_window": {"before_min": 60, "after_min": 90},
+}
+
+
+def con_evento(**cambios):
+    d = con()
+    d["next_event"] = {**json.loads(json.dumps(EVENTO)), **cambios}
+    return d
+
+
+def test_el_evento_viene_con_la_empresa():
+    ev = vtc.de_la_api(con_evento())["event"]
+    assert ev["title"] == "Sunday convoy to Prague" and ev["starts_at"] == "2026-12-09T21:00:00Z"
+    assert ev["meetup"] == EVENTO["meetup"] and ev["dest"]["x"] is None and ev["convoy_code"] == "TKMMER"
+    assert ev["place"] == "tmp" and ev["server"] == "Simulation 1" and ev["answer"] == "going"
+    assert ev["attendance_window"] == {"before_min": 60, "after_min": 90}
+    # Sin evento, la empresa queda como siempre (un tablero viejo no ve nada nuevo).
+    assert vtc.de_la_api(con()) == EMPRESA and "event" not in vtc.de_la_api({**con(), "next_event": None})
+    assert vtc.de_la_api(con_evento(starts_at="2026-12-09T21:00:00Z"))["event"]["starts_at"] == "2026-12-09T21:00:00Z"
+    raro = vtc.de_la_api(con_evento(title="x" * 300, server=7, convoy_code="abc", map_variant="Mal!", place="lan",
+                                    answer="quizas", attendance_window={"before_min": True, "after_min": 9999}))["event"]
+    assert len(raro["title"]) == vtc.TITULO_MAX and raro["server"] is None and raro["convoy_code"] is None
+    assert raro["map_variant"] is None and raro["place"] == "convoy" and raro["answer"] is None
+    assert raro["attendance_window"] == {"before_min": 60, "after_min": 90}
+    lejos = vtc.de_la_api(con_evento(meetup={**EVENTO["meetup"], "x": float("nan")}))["event"]["meetup"]
+    assert lejos["x"] is None and lejos["z"] is None and lejos["company_name"] == "Deutsche Frachthäfen"
+
+
+@pytest.mark.parametrize("cambio", [
+    {"id": "x"}, {"id": None}, {"game": "fs22"}, {"title": "  "}, {"starts_at": "manana"},
+    {"starts_at": "2026-12-09T21:00:00"}, {"ends_at": "2026-12-09T20:00:00Z"}, {"meetup": None},
+    {"meetup": {"city": "Berlin!"}}, {"dest": "praha"}, {"answer": "no"},
+])
+def test_un_evento_que_no_se_entiende_no_llega(cambio):
+    d = vtc.de_la_api(con_evento(**cambio))
+    assert d == EMPRESA
+
+
+def test_el_aviso_de_windows_una_vez_y_media_hora_antes():
+    empresa = vtc.de_la_api(con_evento())
+    assert vtc.para_avisar(empresa, AHORA - dt.timedelta(minutes=1), set()) is None   # faltan 31 min
+    assert vtc.para_avisar(empresa, AHORA, set())["id"] == EVENTO["id"]               # 30 min
+    assert vtc.para_avisar(empresa, AHORA + dt.timedelta(minutes=20), set())          # abierto a 10 min
+    assert vtc.para_avisar(empresa, AHORA + dt.timedelta(minutes=30), set()) is None  # ya empezo
+    assert vtc.para_avisar(empresa, AHORA, {EVENTO["id"]}) is None
+    assert vtc.para_avisar(EMPRESA, AHORA, set()) is None and vtc.para_avisar(None, AHORA, set()) is None
+
+
+def test_el_texto_del_aviso(monkeypatch):
+    monkeypatch.setattr(i18n, "LANG", "en")
+    empresa = vtc.de_la_api(con_evento())
+    texto = vtc.texto_del_aviso(empresa, empresa["event"], AHORA + dt.timedelta(minutes=18, seconds=10), i18n.T)
+    assert texto == "[KL] Sunday convoy to Prague starts in 12 min. Meeting point: Berlin (Deutsche Frachthäfen)."
+    sin_empresa = vtc.de_la_api(con_evento(meetup={"city": "berlin", "city_name": "Berlin"}))
+    assert vtc.texto_del_aviso(sin_empresa, sin_empresa["event"], AHORA, i18n.T).endswith("Meeting point: Berlin.")
+    largo = vtc.de_la_api(con_evento(title="T" * 80, meetup={**EVENTO["meetup"], "city_name": "C" * 60,
+                                                             "company_name": "E" * 60}))
+    assert len(vtc.texto_del_aviso(largo, largo["event"], AHORA, i18n.T)) <= vtc.AVISO_MAX
+    for lang, textos in i18n._STRINGS.items():
+        monkeypatch.setattr(i18n, "LANG", lang)
+        texto = vtc.texto_del_aviso(empresa, empresa["event"], AHORA, i18n.T)
+        assert "[KL]" in texto and "30" in texto and "Berlin" in texto, lang
+
+
+def test_revisar_avisos_avisa_una_sola_vez(api):
+    api.get = lambda: (200, con_evento())
+    v = api.vtc()
+    v.refrescar()
+    avisados = []
+    assert not v.revisar_avisos(lambda *a: avisados.append(a), AHORA - dt.timedelta(minutes=5))
+    assert v.revisar_avisos(lambda *a: avisados.append(a), AHORA)
+    assert not v.revisar_avisos(lambda *a: avisados.append(a), AHORA + dt.timedelta(minutes=1))
+    assert [(e["tag"], ev["id"]) for e, ev, _ in avisados] == [("KL", EVENTO["id"])]
+
+
+def test_el_aviso_sale_por_la_bandeja(monkeypatch):
+    dichos = []
+    monkeypatch.setattr(tray_client.state, "icon", types.SimpleNamespace(notify=lambda texto, titulo: dichos.append(texto)))
+    empresa = vtc.de_la_api(con_evento())
+    tray_client.avisar_evento_vtc(empresa, empresa["event"], AHORA)
+    assert len(dichos) == 1 and "TKMMER" not in dichos[0] and "Prague" in dichos[0]
+    monkeypatch.setattr(tray_client.state, "icon", None)
+    tray_client.avisar_evento_vtc(empresa, empresa["event"], AHORA)  # sin bandeja no pasa nada
+
+
+def test_el_estado_lleva_el_evento(monkeypatch):
+    empresa = vtc.de_la_api(con_evento())
+    monkeypatch.setattr(tray_client.state.vtc, "actual", empresa)
+    assert json.loads(tray_client.status_message())["vtc"]["event"]["convoy_code"] == "TKMMER"

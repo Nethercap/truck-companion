@@ -206,6 +206,7 @@ _STRINGS = {
         "vtc_personal": "Personal",
         "vtc_hint": "Personal jobs don't count for the company, and it doesn't see them.",
         "vtc_failed": "Couldn't change it: the account service didn't answer. Try again in a moment.",
+        "notify_vtc_event": "{vtc} {title} starts in {minutes} min. Meeting point: {place}.",
         "notify_accounts": 'New: save your trips with a free account. Open "Setup & status" and click "Link account".',
     },
     "es": {
@@ -404,6 +405,7 @@ _STRINGS = {
         "vtc_personal": "Personal",
         "vtc_hint": "Los trabajos personales no cuentan para la empresa, y no los ve.",
         "vtc_failed": "No se pudo cambiar: el servicio de cuentas no respondió. Probá de nuevo en un momento.",
+        "notify_vtc_event": "{vtc} {title} empieza en {minutes} min. Punto de encuentro: {place}.",
         "notify_accounts": 'Nuevo: guardá tus viajes con una cuenta gratis. Abrí "Configuración y estado" y tocá "Vincular cuenta".',
     },
     "de": {
@@ -602,6 +604,7 @@ _STRINGS = {
         "vtc_personal": "Privat",
         "vtc_hint": "Private Aufträge zählen nicht für die Firma, und sie sieht sie nicht.",
         "vtc_failed": "Ändern nicht möglich: Der Kontodienst hat nicht geantwortet. Versuche es gleich noch einmal.",
+        "notify_vtc_event": "{vtc} {title} beginnt in {minutes} Min. Treffpunkt: {place}.",
         "notify_accounts": 'Neu: Speichere deine Fahrten mit einem kostenlosen Konto. Öffne "Einrichtung & Status" und klicke auf "Konto verknüpfen".',
     },
     "fr": {
@@ -800,6 +803,7 @@ _STRINGS = {
         "vtc_personal": "Personnel",
         "vtc_hint": "Les missions personnelles ne comptent pas pour l'entreprise, et elle ne les voit pas.",
         "vtc_failed": "Impossible de changer : le service de comptes n'a pas répondu. Réessaie dans un instant.",
+        "notify_vtc_event": "{vtc} {title} commence dans {minutes} min. Point de rendez-vous : {place}.",
         "notify_accounts": 'Nouveau : enregistre tes trajets avec un compte gratuit. Ouvre "Configuration et état" et clique sur "Lier un compte".',
     },
     "pt": {
@@ -998,6 +1002,7 @@ _STRINGS = {
         "vtc_personal": "Pessoal",
         "vtc_hint": "Os trabalhos pessoais não contam para a empresa, e ela não os vê.",
         "vtc_failed": "Não foi possível mudar: o serviço de contas não respondeu. Tente de novo em instantes.",
+        "notify_vtc_event": "{vtc} {title} começa em {minutes} min. Ponto de encontro: {place}.",
         "notify_accounts": 'Novo: salve suas viagens com uma conta grátis. Abra "Configuração e status" e clique em "Vincular conta".',
     },
     "pl": {
@@ -1196,6 +1201,7 @@ _STRINGS = {
         "vtc_personal": "Osobiste",
         "vtc_hint": "Osobiste zlecenia nie liczą się dla firmy i firma ich nie widzi.",
         "vtc_failed": "Nie udało się zmienić: usługa kont nie odpowiedziała. Spróbuj ponownie za chwilę.",
+        "notify_vtc_event": "{vtc} {title} zaczyna się za {minutes} min. Miejsce zbiórki: {place}.",
         "notify_accounts": 'Nowość: zapisuj swoje trasy z darmowym kontem. Otwórz "Konfiguracja i stan" i kliknij "Powiąż konto".',
     },
     "tr": {
@@ -1394,6 +1400,7 @@ _STRINGS = {
         "vtc_personal": "Kişisel",
         "vtc_hint": "Kişisel işler şirkete sayılmaz ve şirket onları görmez.",
         "vtc_failed": "Değiştirilemedi: hesap hizmeti yanıt vermedi. Biraz sonra tekrar dene.",
+        "notify_vtc_event": "{vtc} {title} {minutes} dk içinde başlıyor. Buluşma noktası: {place}.",
         "notify_accounts": 'Yeni: ücretsiz bir hesapla seferlerini kaydet. "Kurulum ve durum"u aç ve "Hesap bağla"ya tıkla.',
     },
     "ru": {
@@ -1592,6 +1599,7 @@ _STRINGS = {
         "vtc_personal": "Личные",
         "vtc_hint": "Личные рейсы не идут в зачёт компании, и она их не видит.",
         "vtc_failed": "Не удалось изменить: сервис аккаунтов не ответил. Попробуй ещё раз чуть позже.",
+        "notify_vtc_event": "{vtc} {title} начинается через {minutes} мин. Место сбора: {place}.",
         "notify_accounts": 'Новое: сохраняйте рейсы с бесплатным аккаунтом. Откройте «Настройка и состояние» и нажмите «Привязать аккаунт».',
     },
 }

@@ -2286,6 +2286,17 @@ def on_offmap_place(game: str, place: str):
             logging.info("No se pudo mostrar el aviso del mapa: %s", exc)
 
 
+def avisar_evento_vtc(empresa: dict, evento: dict, momento) -> None:
+    """El aviso de Windows de un evento de la empresa (vtc.para_avisar)."""
+    logging.info("VTC: aviso del evento %s de [%s]", evento["id"], empresa["tag"])
+    if not state.icon:
+        return
+    try:
+        state.icon.notify(vtc.texto_del_aviso(empresa, evento, momento, T), "Truck Dash")
+    except Exception as exc:  # bajo Wine o sin soporte de avisos: no pasa nada
+        logging.info("No se pudo mostrar el aviso del evento: %s", exc)
+
+
 def on_offmap(game: str):
     """La web avisa que el camion quedo fuera del mapa que conoce."""
     if game in state.offmap_games:
@@ -2821,6 +2832,7 @@ def main():
     start_asyncio_thread(args.backend, args.code)
     threading.Thread(target=vigilar_partidas, daemon=True).start()
     threading.Thread(target=state.vtc.vigilar, args=(lambda: state.status == "live",), daemon=True).start()
+    threading.Thread(target=state.vtc.vigilar_avisos, args=(avisar_evento_vtc,), daemon=True).start()
     # Unos segundos despues, para no salir encima del arranque. Daemon: puede
     # quedarse esperando el juego, y no tiene que trabar la salida.
     aviso = threading.Timer(10, preguntar_leer_partidas)

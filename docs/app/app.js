@@ -53,6 +53,7 @@ function setLanguage(lang) {
   renderWaypointList();
   fillVoiceSelect();
   renderVoiceDeviceHint();
+  if (clientVtcEvent) renderVtcEvent();
   if (lastData) updateHud(lastData);
 }
 for (const id of ['langSelect', 'setLangSelect']) {
@@ -7998,12 +7999,91 @@ let vtcModeTimer = null;
 
 function applyClientVtc(raw) {
   clientVtc = vtcOf(raw);
+  clientVtcEvent = clientVtc ? vtcEventOf(raw.event) : null;
   if (vtcModeRequest.onVtc(clientVtc)) {
     clearTimeout(vtcModeTimer);
     showToast(t(clientVtc.mode === 'vtc' ? 'vtcModeNow' : 'vtcModeNowPersonal').replace('{vtc}', `[${clientVtc.tag}]`), 'success wrap');
   }
   renderVtcChip();
+  renderVtcEvent();
 }
+
+// --- El proximo evento de la empresa (vtcEventOf en pure.js) ---
+// Lo manda el cliente adentro de la empresa (1.5.51 en adelante): la tarjeta con
+// la cuenta regresiva, "ir al punto de encuentro" (un waypoint a la empresa del
+// encuentro, o a su punto si no esta en este mapa) y el convoy del evento. Un
+// aviso con boton una vez por evento, en la media hora de antes.
+let clientVtcEvent = null;
+const vtcEventToasted = new Set();
+
+function vtcEventTimeText(minutes) {
+  return formatGameMinutes(minutes, t('hourShort'), t('minShort'));
+}
+
+function vtcEventSameGame(ev) {
+  return !!currentGame && dlcGameOf(currentGame) === ev.game;
+}
+
+function renderVtcEvent() {
+  const card = document.getElementById('vtcEventCard');
+  const ev = clientVtcEvent;
+  const vista = vtcEventView(ev, Date.now());
+  card.hidden = !vista;
+  if (!vista) return;
+  card.classList.toggle('live', vista.phase === 'live');
+  card.style.setProperty('--vtc', (clientVtc && clientVtc.color) || '');
+  const tiempo = vtcEventTimeText(vista.minutes);
+  document.getElementById('vtcEventWhen').textContent = vista.phase === 'soon'
+    ? t('vtcEventIn').replace('{time}', tiempo) : t('vtcEventStarted').replace('{time}', tiempo);
+  document.getElementById('vtcEventTitle').textContent = `[${clientVtc.tag}] ${ev.title}`;
+  const inicio = new Date(ev.startMs);
+  let dia = '';
+  try { dia = new Intl.DateTimeFormat(currentLang, { weekday: 'short' }).format(inicio); } catch (e) {}
+  document.getElementById('vtcEventStart').textContent = `${dia} ${formatClockHM(inicio.getHours(), inicio.getMinutes(), hour12())}`.trim();
+  document.getElementById('vtcEventPlaces').textContent = `${vtcEventPlaceLabel(ev.meetup)} \u2192 ${vtcEventPlaceLabel(ev.dest)}`;
+  const mismoJuego = vtcEventSameGame(ev);
+  const info = [];
+  if (ev.place === 'tmp') info.push(ev.server ? `TruckersMP \u00b7 ${ev.server}` : 'TruckersMP');
+  if (currentGame && !mismoJuego) info.push(t('vtcEventOtherGame').replace('{game}', ev.game === 'ats' ? 'ATS' : 'ETS2'));
+  const infoEl = document.getElementById('vtcEventInfo');
+  infoEl.textContent = info.join(' \u00b7 ');
+  infoEl.hidden = !info.length;
+  // El trabajo del evento cuenta solo para la empresa.
+  const personal = clientVtc.mode === 'personal' && vista.canGo;
+  document.getElementById('vtcEventHint').hidden = !personal;
+  if (personal) {
+    document.getElementById('vtcEventHintText').textContent = t('vtcEventPersonal').replace('{vtc}', `[${clientVtc.tag}]`);
+    document.getElementById('vtcEventCountBtn').disabled = vtcModeRequest.pending() !== null || conn.clientConnected !== true;
+  }
+  document.getElementById('vtcEventGoBtn').hidden = !(vista.canGo && mismoJuego && toLngLat);
+  const enEseConvoy = typeof convoyInRoom === 'function' && convoyInRoom() && convoy.code === ev.convoyCode;
+  document.getElementById('vtcEventConvoyBtn').hidden = !ev.convoyCode || enEseConvoy || typeof convoyOpenModal !== 'function';
+  if (vista.toast && !vtcEventToasted.has(ev.id)) {
+    vtcEventToasted.add(ev.id);
+    const texto = t('vtcEventSoonToast').replace('{title}', ev.title).replace('{time}', tiempo);
+    if (vista.canGo && mismoJuego && toLngLat) showActionToast(texto, t('vtcEventGo'), goToVtcEventMeetup, 20000);
+    else showToast(texto, 'success wrap', 8000);
+  }
+}
+
+function goToVtcEventMeetup() {
+  const ev = clientVtcEvent;
+  if (!ev || !toLngLat || !vtcEventSameGame(ev)) return;
+  const m = ev.meetup;
+  const empresa = m.company ? findCompanyPoi(m.company, m.city) : null;
+  const pos = empresa ? [empresa.x, empresa.z] : (m.x != null ? [m.x, m.z] : null);
+  if (!pos) { showToast(t('vtcEventNoPlace'), 'danger wrap'); return; }
+  if (waypoints.some(w => Math.hypot(w.pos[0] - pos[0], w.pos[1] - pos[1]) < 1)) { showToast(t('vtcEventGoSet'), 'success', 3000); return; }
+  addPoiWaypoint(pos, vtcEventPlaceLabel(m));
+}
+
+document.getElementById('vtcEventGoBtn').addEventListener('click', goToVtcEventMeetup);
+document.getElementById('vtcEventConvoyBtn').addEventListener('click', () => {
+  if (clientVtcEvent && clientVtcEvent.convoyCode) convoyOpenModal(clientVtcEvent.convoyCode, true);
+});
+document.getElementById('vtcEventCountBtn').addEventListener('click', () => requestVtcMode('vtc'));
+// La cuenta regresiva corre sola; el cliente manda la empresa solo cuando cambia.
+setInterval(() => { if (clientVtcEvent) renderVtcEvent(); }, 20000);
 
 function renderVtcChip() {
   const chip = document.getElementById('vtcChip');
