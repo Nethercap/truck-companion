@@ -233,6 +233,13 @@ GUIDE_TEXT.de = {
 <li><b>Karte</b>: alles, was die Firma geliefert hat, eine Farbe pro Fahrer.</li>
 <li><b>Live</b>: wer gerade für die Firma fährt, mit seiner Fahrt. Die Firma wählt, ob diese Karte öffentlich ist, ohne oder mit Namen, und jeder Fahrer kann die öffentliche in den <b>Einstellungen</b> verlassen. Fahrer erscheinen mit Client 1.5.50.</li>
 </ul>
+<h3>Events</h3>
+<p>Im Tab <b>Events</b> der Firmenseite stehen die Konvois und Treffen, die die Firma plant: wann, wo ihr euch trefft und wohin es geht, auf TruckersMP oder im Einzelspieler. Antworte mit <b>Dabei</b>, <b>Vielleicht</b> oder <b>Kann nicht</b>, und mit <b>Zum Kalender hinzufügen</b> erscheinen sie in deiner Kalender-App.</p>
+<ul>
+<li>Die Teilnahme zählt über den Auftrag: ein Auftrag für die Firma von der Stadt des Treffpunkts zur Zielstadt, angenommen zwischen 60 Minuten vor und 90 Minuten nach dem Start. Lieferst du ihn ab, zählt er als abgeliefert. Sonst ist nichts zu tun.</li>
+<li>Jedes Event hat einen Truck-Dash-Konvoi: <b>Konvoi öffnen</b> öffnet die Karte mit seinem Code, und wer zuerst beitritt, startet ihn.</li>
+<li>Ab Client 1.5.51 zeigt das Dashboard das nächste Event auf der Karte <b>Firmen-Event</b>, von 24 Stunden vorher bis zum Ende: einen Countdown, <b>Zum Treffpunkt</b> (legt die Route zur Firma am Treffpunkt) und <b>Konvoi öffnen</b>. Zählen deine Aufträge als privat, sagt es dir die Karte, denn der Event-Auftrag zählt nur für die Firma. Windows erinnert dich 30 Minuten vorher. Events, auf die du mit <b>Kann nicht</b> geantwortet hast, erscheinen nicht.</li>
+</ul>
 <h3>Gut zu wissen</h3>
 <ul>
 <li>Wenn du einer Firma beitrittst, ist dein Profil öffentlich, solange du Mitglied bist. Wenn du austrittst, ist es wieder so wie vorher.</li>
@@ -508,6 +515,13 @@ GUIDE_TEXT.fr = {
 <li><b>Trajets</b> : chaque livraison faite pour l’entreprise, avec son itinéraire et si elle a été conduite en réel ou en course. Les inhabituelles (bien plus de km que prévu, une vitesse qu’aucun camion n’atteint) vont dans une file de vérification et l’entreprise décide.</li>
 <li><b>Carte</b> : tout ce que l’entreprise a livré, une couleur par chauffeur.</li>
 <li><b>En direct</b> : qui roule pour l’entreprise en ce moment, avec son trajet. L’entreprise choisit si cette carte est publique, sans noms ou avec noms, et chaque chauffeur peut quitter la carte publique dans les <b>Réglages</b>. Les chauffeurs apparaissent avec le client 1.5.50.</li>
+</ul>
+<h3>Événements</h3>
+<p>L’onglet <b>Événements</b> de la page de l’entreprise regroupe les convois et les rendez-vous qu’elle organise : quand, où se retrouver et où aller, sur TruckersMP ou en solo. Répondez <b>J'y vais</b>, <b>Peut-être</b> ou <b>Je ne peux pas</b>, et avec <b>Ajouter au calendrier</b> ils apparaissent dans votre application de calendrier.</p>
+<ul>
+<li>La participation se compte par la mission : une mission pour l’entreprise de la ville du rendez-vous à celle de destination, prise entre 60 minutes avant et 90 minutes après le début. La livrer compte comme livrée. Rien d’autre à faire.</li>
+<li>Chaque événement a un convoi Truck Dash : <b>Ouvrir le convoi</b> ouvre la carte avec son code, et le premier qui le rejoint le lance.</li>
+<li>À partir du client 1.5.51, le tableau de bord affiche le prochain événement sur une carte <b>Événement de l’entreprise</b>, de 24 heures avant jusqu’à la fin : un compte à rebours, <b>Aller au point de rendez-vous</b> (met l’itinéraire vers l’entreprise du rendez-vous) et <b>Ouvrir le convoi</b>. Si vos missions comptent comme personnelles, la carte vous le dit, car la mission de l’événement ne compte que pour l’entreprise. Windows vous le rappelle 30 minutes avant. Les événements auxquels vous avez répondu <b>Je ne peux pas</b> n’apparaissent pas.</li>
 </ul>
 <h3>Bon à savoir</h3>
 <ul>
@@ -785,6 +799,13 @@ GUIDE_TEXT.pt = {
 <li><b>Mapa</b>: tudo o que a empresa entregou, uma cor por motorista.</li>
 <li><b>Ao vivo</b>: quem está dirigindo para a empresa agora, com a viagem. A empresa escolhe se este mapa é público, sem nomes ou com nomes, e cada motorista pode sair do público em <b>Configurações</b>. Os motoristas aparecem com o cliente 1.5.50.</li>
 </ul>
+<h3>Eventos</h3>
+<p>A aba <b>Eventos</b> da página da empresa tem os comboios e encontros que a empresa organiza: quando, onde vocês se encontram e para onde vão, no TruckersMP ou no modo solo. Responda <b>Vou</b>, <b>Talvez</b> ou <b>Não posso</b>, e com <b>Adicionar ao calendário</b> eles aparecem no seu app de calendário.</p>
+<ul>
+<li>A participação é contada pelo frete: um frete para a empresa da cidade do encontro até a do destino, pego entre 60 minutos antes e 90 minutos depois do início. Entregá-lo conta como entregue. Não precisa fazer mais nada.</li>
+<li>Cada evento tem um comboio do Truck Dash: <b>Abrir o comboio</b> abre o mapa com o código dele, e o primeiro que entra o inicia.</li>
+<li>A partir do cliente 1.5.51, o painel mostra o próximo evento no cartão <b>Evento da empresa</b>, desde 24 horas antes até o fim: a contagem regressiva, <b>Ir ao ponto de encontro</b> (põe a rota até a empresa do encontro) e <b>Abrir o comboio</b>. Se os seus fretes contam como pessoais, o cartão avisa, porque o frete do evento só conta para a empresa. O Windows avisa 30 minutos antes. Os eventos para os quais você respondeu <b>Não posso</b> não aparecem.</li>
+</ul>
 <h3>Bom saber</h3>
 <ul>
 <li>Entrar em uma empresa deixa seu perfil público enquanto você for membro. Quando você sai, ele volta a ser como era.</li>
@@ -1060,6 +1081,13 @@ GUIDE_TEXT.pl = {
 <li><b>Trasy</b>: każda dostawa dla firmy, z trasą i tym, czy była jechana jako real czy race. Nietypowe (dużo więcej km niż w planie, prędkość, jakiej nie osiąga żadna ciężarówka) trafiają do kolejki do sprawdzenia i firma decyduje.</li>
 <li><b>Mapa</b>: wszystko, co firma dostarczyła, jeden kolor na kierowcę.</li>
 <li><b>Na żywo</b>: kto teraz jedzie dla firmy, z trasą. Firma wybiera, czy ta mapa jest publiczna, bez nazw czy z nazwami, a każdy kierowca może zniknąć z publicznej w <b>Ustawieniach</b>. Kierowcy pojawiają się z klientem 1.5.50.</li>
+</ul>
+<h3>Wydarzenia</h3>
+<p>Karta <b>Wydarzenia</b> na stronie firmy ma konwoje i zbiórki, które firma planuje: kiedy, gdzie się spotykacie i dokąd jedziecie, na TruckersMP albo w trybie dla jednego gracza. Odpowiedz <b>Idę</b>, <b>Może</b> albo <b>Nie mogę</b>, a przez <b>Dodaj do kalendarza</b> pojawią się w twojej aplikacji kalendarza.</p>
+<ul>
+<li>Udział liczy się po zleceniu: zlecenie dla firmy z miasta zbiórki do miasta docelowego, wzięte od 60 minut przed do 90 minut po starcie. Dostarczenie go liczy się jako dostawa. Nic więcej nie trzeba robić.</li>
+<li>Każde wydarzenie ma konwój Truck Dash: <b>Otwórz konwój</b> otwiera mapę z jego kodem, a pierwszy, kto dołączy, go zaczyna.</li>
+<li>Od klienta 1.5.51 pulpit pokazuje najbliższe wydarzenie na karcie <b>Wydarzenie firmy</b>, od 24 godzin przed do końca: odliczanie, <b>Jedź do miejsca zbiórki</b> (ustawia trasę do firmy, przy której jest zbiórka) i <b>Otwórz konwój</b>. Jeśli twoje zlecenia liczą się jako prywatne, karta o tym mówi, bo zlecenie z wydarzenia liczy się tylko dla firmy. Windows przypomina 30 minut wcześniej. Wydarzeń, na które odpowiedziałeś <b>Nie mogę</b>, tam nie ma.</li>
 </ul>
 <h3>Warto wiedzieć</h3>
 <ul>
@@ -1337,6 +1365,13 @@ GUIDE_TEXT.tr = {
 <li><b>Harita</b>: şirketin teslim ettiği her şey, her sürücüye bir renk.</li>
 <li><b>Canlı</b>: şu anda şirket için kimin sürdüğü, seferiyle birlikte. Şirket bu haritanın herkese açık olup olmayacağını, isimsiz ya da isimli, seçer; her sürücü <b>Ayarlar</b> bölümünden herkese açık haritadan çıkabilir. Sürücüler istemci 1.5.50 ile görünür.</li>
 </ul>
+<h3>Etkinlikler</h3>
+<p>Şirket sayfasındaki <b>Etkinlikler</b> sekmesinde şirketin planladığı konvoylar ve buluşmalar var: ne zaman, nerede buluşulacağı ve nereye gidileceği, TruckersMP'de ya da tek oyunculu. <b>Geliyorum</b>, <b>Belki</b> ya da <b>Gelemem</b> diye cevap ver; <b>Takvime ekle</b> ile takvim uygulamanda görünürler.</p>
+<ul>
+<li>Katılım iş üzerinden sayılır: buluşma şehrinden varış şehrine şirket için bir iş, başlangıçtan 60 dakika önce ile 90 dakika sonra arasında alınmış. Teslim edersen teslim edildi sayılır. Başka bir şey yapmana gerek yok.</li>
+<li>Her etkinliğin bir Truck Dash konvoyu var: <b>Konvoyu aç</b> haritayı onun koduyla açar, ilk katılan konvoyu başlatır.</li>
+<li>İstemci 1.5.51'den itibaren pano bir sonraki etkinliği <b>Şirket etkinliği</b> kartında gösterir, 24 saat öncesinden bitene kadar: geri sayım, <b>Buluşma noktasına git</b> (rotayı buluşmanın olduğu şirkete koyar) ve <b>Konvoyu aç</b>. İşlerin kişisel sayılıyorsa kart bunu söyler, çünkü etkinlik işi sadece şirket için sayılır. Windows 30 dakika önce hatırlatır. <b>Gelemem</b> dediğin etkinlikler görünmez.</li>
+</ul>
 <h3>Bilmekte fayda var</h3>
 <ul>
 <li>Bir şirkete katılmak, üye olduğun sürece profilini herkese açık yapar. Ayrıldığında önceki haline döner.</li>
@@ -1612,6 +1647,13 @@ GUIDE_TEXT.ru = {
 <li><b>Рейсы</b>: каждая доставка для компании, с маршрутом и тем, как она проехана: реально или гоночно. Необычные (намного больше км, чем по плану, скорость, недоступная грузовику) попадают в очередь на проверку, и решает компания.</li>
 <li><b>Карта</b>: всё, что доставила компания, один цвет на водителя.</li>
 <li><b>В эфире</b>: кто сейчас едет для компании, с его рейсом. Компания выбирает, будет ли эта карта публичной, без имён или с именами, а каждый водитель может уйти с публичной в <b>Настройках</b>. Водители появляются с клиентом 1.5.50.</li>
+</ul>
+<h3>События</h3>
+<p>На вкладке <b>События</b> страницы компании собраны конвои и встречи, которые она планирует: когда, где собираетесь и куда едете, в TruckersMP или в одиночной игре. Ответьте <b>Иду</b>, <b>Может быть</b> или <b>Не смогу</b>, а с <b>Добавить в календарь</b> они появятся в вашем календаре.</p>
+<ul>
+<li>Участие засчитывается по заказу: заказ для компании из города сбора в город назначения, взятый в промежутке от 60 минут до начала до 90 минут после. Если вы его доставите, он засчитается как доставленный. Больше ничего делать не нужно.</li>
+<li>У каждого события есть конвой Truck Dash: <b>Открыть конвой</b> открывает карту с его кодом, а первый, кто присоединится, его запускает.</li>
+<li>С клиента 1.5.51 приборная панель показывает ближайшее событие на карточке <b>Событие компании</b>, от 24 часов до начала и до конца: обратный отсчёт, <b>К месту сбора</b> (прокладывает маршрут к компании, где сбор) и <b>Открыть конвой</b>. Если ваши заказы считаются личными, карточка об этом скажет: заказ события засчитывается только компании. Windows напомнит за 30 минут. События, на которые вы ответили <b>Не смогу</b>, не показываются.</li>
 </ul>
 <h3>Полезно знать</h3>
 <ul>
