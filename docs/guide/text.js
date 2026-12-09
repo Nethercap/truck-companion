@@ -237,6 +237,13 @@ GUIDE_TEXT.en = {
 <li><b>Map</b>: everything the company delivered, one color per driver.</li>
 <li><b>Live</b>: who is driving for the company right now, with their trip. The company chooses whether this map is public, without names or with names, and each driver can leave the public one in <b>Settings</b>. Drivers show up with client 1.5.50.</li>
 </ul>
+<h3>Events</h3>
+<p>The <b>Events</b> tab of the company page has the convoys and meetups the company plans: when, where you meet and where you go, on TruckersMP or in single player. Answer <b>Going</b>, <b>Maybe</b> or <b>Can't go</b>, and with <b>Add to calendar</b> they show up in your calendar app.</p>
+<ul>
+<li>Taking part is counted by the job: a job for the company from the meeting city to the destination, taken between 60 minutes before and 90 minutes after the start. Delivering it counts as delivered. Nothing else to do.</li>
+<li>Each event has a Truck Dash convoy: <b>Open the convoy</b> opens the map with its code, and the first driver to join starts it.</li>
+<li>From client 1.5.51, the dashboard shows the next event on a <b>Company event</b> card, from 24 hours before until it ends: a countdown, <b>Go to the meeting point</b> (sets the route to the company where you meet) and <b>Open the convoy</b>. If your jobs count as personal, the card says so, because the event job only counts for the company. Windows reminds you 30 minutes before. Events you answered <b>Can't go</b> to are left out.</li>
+</ul>
 <h3>Good to know</h3>
 <ul>
 <li>Joining makes your profile public while you are a member. When you leave, it goes back to how you had it.</li>
@@ -513,6 +520,13 @@ GUIDE_TEXT.es = {
 <li><b>Viajes</b>: cada entrega hecha para la empresa, con su recorrido y si se manejó real o race. Las raras (muchos más km que los planeados, una velocidad que ningún camión alcanza) van a una cola de revisión y la empresa decide.</li>
 <li><b>Mapa</b>: todo lo que entregó la empresa, un color por chofer.</li>
 <li><b>En vivo</b>: quién está manejando para la empresa ahora, con su viaje. La empresa elige si este mapa es público, sin nombres o con nombres, y cada chofer puede salir del público en <b>Ajustes</b>. Los choferes aparecen con el cliente 1.5.50.</li>
+</ul>
+<h3>Eventos</h3>
+<p>La pestaña <b>Eventos</b> de la página de la empresa tiene los convoyes y encuentros que arma la empresa: cuándo, dónde se juntan y a dónde van, en TruckersMP o en un jugador. Contestá <b>Voy</b>, <b>Tal vez</b> o <b>No puedo</b>, y con <b>Agregar al calendario</b> aparecen en tu calendario.</p>
+<ul>
+<li>La asistencia se cuenta por el trabajo: uno para la empresa de la ciudad del encuentro a la del destino, tomado entre 60 minutos antes y 90 minutos después del comienzo. Entregarlo cuenta como entregado. No hay que hacer nada más.</li>
+<li>Cada evento tiene un convoy de Truck Dash: <b>Abrir el convoy</b> abre el mapa con su código, y el primero que entra lo arranca.</li>
+<li>Desde el cliente 1.5.51, el tablero muestra el próximo evento en la tarjeta <b>Evento de la empresa</b>, desde 24 horas antes hasta que termina: la cuenta regresiva, <b>Ir al punto de encuentro</b> (pone la ruta a la empresa donde se juntan) y <b>Abrir el convoy</b>. Si tus trabajos cuentan como personales, la tarjeta te lo dice, porque el del evento cuenta solo para la empresa. Windows te avisa 30 minutos antes. Los eventos a los que contestaste <b>No puedo</b> no aparecen.</li>
 </ul>
 <h3>Para tener en cuenta</h3>
 <ul>
