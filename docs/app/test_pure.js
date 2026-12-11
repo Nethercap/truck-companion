@@ -8082,6 +8082,52 @@ test('gameGpsSaveJobCandidates: con trabajo, los waypoints de la partida como pa
   // gana lo que coincide con el GPS: con la parada si el GPS la cuenta, sin ella si no
   assert.deepEqual(gameGpsSavePick([{ ...c[0], km: 212 }, { ...c[1], km: 200 }], 211.5).via, [[100, 100]]);
   assert.deepEqual(gameGpsSavePick([{ ...c[0], km: 212 }, { ...c[1], km: 200 }], 200.2).via, []);
+  // una de recien tambien: lejos de la ruta la parada no coincide sin estar en el GPS
+  assert.deepEqual(gameGpsSavePick([{ ...c[0], km: 212 }, { ...c[1], km: 200 }], 200.2, { fresh: true }).via, []);
+});
+
+test('gameGpsSavePick: una estacion en el camino, con la partida de recien, queda aunque nuestra escala erre (Discord 11-12)', () => {
+  const { gameGpsSaveJobCandidates, gameGpsSavePick } = require('./pure.js');
+  const c = gameGpsSaveJobCandidates({ savedAt: 9, waypoints: [[100, 100]] }, { x: 1000, z: 1000 });
+  // El GPS del juego: 300 km con la estacion. La nuestra sale 1 % mas larga (303,0) y
+  // la estacion suma 1,5 km: sin ella, 301,5 queda mas cerca de los 300.
+  const halladas = [{ ...c[0], km: 303.0 }, { ...c[1], km: 301.5 }];
+  assert.deepEqual(gameGpsSavePick(halladas, 300).via, [], 'por el mas parecido se perdia');
+  assert.deepEqual(gameGpsSavePick(halladas, 300, { fresh: true }).via, [[100, 100]]);
+  // con la nuestra mas corta ya ganaba
+  assert.deepEqual(gameGpsSavePick([{ ...c[0], km: 297.5 }, { ...c[1], km: 296 }], 300).via, [[100, 100]]);
+  // de recien y sin coincidir, nada; y sin waypoints que tomar, la que coincide
+  assert.equal(gameGpsSavePick([{ ...c[0], km: 330 }], 300, { fresh: true }), null);
+  assert.deepEqual(gameGpsSavePick([{ ...c[0], km: 330 }, { ...c[1], km: 301 }], 300, { fresh: true }).via, []);
+  // sin trabajo: los mismos waypoints antes del destino, y el remolque del trabajo elegido
+  // compite por lo parecido (los dos se saltean 0)
+  const sinTrabajo = [{ kind: 'dest', skipped: 0, km: 120.9 }, { kind: 'dest', skipped: 1, km: 120.2 }, { kind: 'pickup', skipped: 0, km: 120.4 }];
+  assert.equal(gameGpsSavePick(sinTrabajo, 120, { fresh: true }).kind, 'pickup');
+  assert.equal(gameGpsSavePick(sinTrabajo.slice(0, 2), 120, { fresh: true }).skipped, 0);
+});
+
+test('createGameGpsSaveArrival: de recien solo la partida que cambio con la pestana abierta y el camion cerca', () => {
+  const { createGameGpsSaveArrival, GAME_GPS_SAVE_FRESH_M } = require('./pure.js');
+  const a = createGameGpsSaveArrival();
+  // la primera que ve la pestana puede ser de ayer (el cliente lee la ultima al arrancar)
+  a.push(100, [0, 0]);
+  assert.equal(a.fresh(100, [0, 0]), false);
+  // F5: cambia la fecha con la pestana abierta
+  a.push(160, [10, 0]);
+  a.push(160, [40, 0]); // los datos siguientes no la mueven
+  assert.equal(a.fresh(160, [40, 0]), true);
+  assert.equal(a.fresh(160, [10 + GAME_GPS_SAVE_FRESH_M + 1, 0]), false, 'el camion ya anduvo (el remolque enganchado)');
+  assert.equal(a.fresh(100, [10, 0]), false, 'otra partida');
+  // sin partida en el medio (el ajuste apagado, el juego en el menu): la que vuelve no es de recien
+  a.push(null, [10, 0]);
+  a.push(200, [10, 0]);
+  assert.equal(a.fresh(200, [10, 0]), false);
+  // sin posicion al llegar, tampoco
+  a.push(260, null);
+  assert.equal(a.fresh(260, [10, 0]), false);
+  a.push(300, [5, 5]);
+  assert.equal(a.fresh(300, [5, 5]), true);
+  assert.equal(a.fresh(300, null), false);
 });
 
 test('gameGpsSavePick: gana el que coincide con los km del GPS, y la partida vieja no', () => {
