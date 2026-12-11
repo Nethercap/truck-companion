@@ -2638,6 +2638,7 @@ const MARKER_SVG = {
   dest: '<svg class="svgMarker dest" viewBox="0 0 24 24"><path d="M5 22V3" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4h12l-2.5 4L18 12H6z" fill="#ff4d4d" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>',
   pickup: '<svg class="svgMarker dest" viewBox="0 0 24 24"><path d="M5 22V3" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4h12l-2.5 4L18 12H6z" fill="#3b9eff" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>',
   waypoint: '<svg class="svgMarker waypoint" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.5A7 7 0 0 0 5 9.5C5 14.8 12 22 12 22z" fill="#ffb020" stroke="#fff" stroke-width="1.4"/><circle cx="12" cy="9.5" r="2.6" fill="#1a1002"/></svg>',
+  gameWaypoint: '<svg class="svgMarker waypoint" viewBox="0 0 24 24"><path d="M12 22s7-7.2 7-12.5A7 7 0 0 0 5 9.5C5 14.8 12 22 12 22z" fill="#3b9eff" stroke="#fff" stroke-width="1.4"/><circle cx="12" cy="9.5" r="2.6" fill="#071a2e"/></svg>',
   otherPlayer: '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 7h11v9H2z" fill="#9aa4b2" stroke="#fff" stroke-width="1.2"/><path d="M13 10h4l3 3v3h-7z" fill="#cbd0d6" stroke="#fff" stroke-width="1.2"/><circle cx="6" cy="17.5" r="2" fill="#111" stroke="#fff" stroke-width="1"/><circle cx="17" cy="17.5" r="2" fill="#111" stroke="#fff" stroke-width="1"/></svg>',
 };
 
@@ -2655,6 +2656,29 @@ function makeWaypointMarker(lngLat, index) {
     if (i >= 0) removeWaypoint(i);
   });
   return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(lngLat).addTo(map);
+}
+
+// Los waypoints del GPS del juego por los que pasa la ruta (target.via, leidos de
+// la partida: gameGpsSave). Van en azul y sin quitarse al tocarlos: se sacan en el
+// juego (y F5). Sin marcador no se veia que la ruta los tomaba: una estacion en el
+// camino casi no cambia la linea (Discord 11-12). La clave lleva el juego: con otro
+// mapa la misma posicion cae en otro lado.
+let gameViaMarkers = [];
+let gameViaMarkersKey = '';
+function syncGameViaMarkers(via) {
+  const lista = map && toLngLat && Array.isArray(via)
+    ? via.filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])) : [];
+  const key = lista.length ? `${currentGame}|${lista.map(p => `${p[0]},${p[1]}`).join(';')}` : '';
+  if (key === gameViaMarkersKey) return;
+  gameViaMarkersKey = key;
+  for (const m of gameViaMarkers) m.remove();
+  gameViaMarkers = lista.map((p) => {
+    const el = document.createElement('div');
+    el.innerHTML = MARKER_SVG.gameWaypoint;
+    el.className = 'gameViaMarkerWrap';
+    el.title = t('gameGpsViaMarker');
+    return new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(toLngLat(p[0], p[1])).addTo(map);
+  });
 }
 
 function renumberWaypointMarkers() {
@@ -4687,6 +4711,7 @@ function resetDisplayedRoute() {
     if (map && map.getSource(id)) map.getSource(id).setData(emptyLineString());
   }
   if (destMarker) { destMarker.remove(); destMarker = null; }
+  syncGameViaMarkers(null);
   document.getElementById('navPanel').style.display = 'none';
   // Ya con el "Ruta oculta" y su boton, sin esperar al proximo dato.
   if (lastData) updateRouteSummary(lastData); else renderRouteSummary(null);
@@ -4923,6 +4948,7 @@ function splitRouteForDrawing(routePoints) {
 function updateDestinationMarker(data) {
   if (!map || !toLngLat) return;
   const target = resolveRouteTarget(data);
+  syncGameViaMarkers(target ? target.via : null);
   if (!target) {
     if (destMarker) { destMarker.remove(); destMarker = null; }
     setRouteData(emptyLineString());
@@ -5172,6 +5198,7 @@ async function loadGameMap(game) {
   setRouteData(emptyLineString());
   if (map.getSource('route-ferry')) map.getSource('route-ferry').setData(emptyLineString());
   if (destMarker) { destMarker.remove(); destMarker = null; }
+  syncGameViaMarkers(null);
   clearWaypoint(true);
   restoreWaypoints();
 
@@ -6246,10 +6273,14 @@ let gameGpsSave = { evalKey: null, target: null, jobVia: null, run: 0, km: null,
 // entrega (gameGpsSaveJobCandidates). evalKey: la partida y el destino del trabajo
 // ya buscados: se busca otra vez con una partida nueva o al cambiar el destino (el
 // remolque enganchado pasa de la empresa de origen a la entrega).
+// Si la partida cambio con la pestana abierta y el camion sigue cerca: sus
+// waypoints son los que el GPS del juego tiene por delante (gameGpsSavePick con fresh).
+const gameGpsArrival = createGameGpsSaveArrival();
 function updateGameGpsSave(data) {
   const gg = data.gameGps && typeof data.gameGps === 'object' ? data.gameGps : null;
   const km = Number(data.routeDistanceKm) || 0;
   const pos = data.position && data.position.x != null ? [data.position.x, data.position.z] : null;
+  gameGpsArrival.push(gg ? gg.savedAt : null, pos);
   const prev = gameGpsSave;
   gameGpsSave = { ...prev, km, pos };
   const job = jobRouteTargetOf(data);
@@ -6271,9 +6302,9 @@ function updateGameGpsSave(data) {
   }
   if (!nuevo || !routeGraph || !pois || poisVariant !== currentGame || !pos) return;
   gameGpsSave.evalKey = evalKey;
-  searchGameGpsSave(gg, pos, routeStartHeading(data), km, job);
+  searchGameGpsSave(gg, pos, routeStartHeading(data), km, job, gameGpsArrival.fresh(gg.savedAt, pos));
 }
-function searchGameGpsSave(gg, from, rumbo, km, job) {
+function searchGameGpsSave(gg, from, rumbo, km, job, fresh) {
   const run = gameGpsSave.run + 1;
   gameGpsSave.run = run;
   // patio: al ultimo punto se entra como al patio de una empresa (el remolque, o
@@ -6284,7 +6315,7 @@ function searchGameGpsSave(gg, from, rumbo, km, job) {
   const halladas = [];
   let i = 0;
   const terminar = () => {
-    const elegida = gameGpsSavePick(halladas, km);
+    const elegida = gameGpsSavePick(halladas, km, { fresh });
     if (job) {
       const antes = gameGpsSave.jobVia;
       gameGpsSave.jobVia = elegida && elegida.via.length ? { jobKey: job.key, via: elegida.via } : null;

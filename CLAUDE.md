@@ -1778,7 +1778,17 @@ Revisar cada cambio contra esta lista:
    entrega o del remolque (`gameGpsSaveJobCandidates`, `gameGpsSave.jobVia`) si con
    ellos la ruta coincide con los km del GPS; uno a menos de 300 m del destino es
    el destino mismo. Con paradas, `gameRouteComparable` no busca alternativas: irian
-   derecho al destino. Se busca de nuevo con cada partida nueva y al cambiar el
+   derecho al destino. Si la pestana vio cambiar la partida (un F5 con la pestana
+   abierta) y el camion sigue a menos de 200 m de donde estaba
+   (`createGameGpsSaveArrival`), entre las que coinciden gana la que se saltea menos
+   waypoints, no la mas parecida (`gameGpsSavePick` con `fresh`): una estacion al lado
+   de la ruta suma pocos km del GPS (12,7 de 648 la de la prueba `waypointDelJuegoConTrabajo`
+   de `probar_motor`) y lo que erra nuestra escala es del mismo orden, asi que se tomaba
+   o no segun ese error (Discord 11-12: un waypoint en una estacion con trabajo, F5, y
+   nada). La primera partida que ve la pestana y la misma buscada otra vez con el
+   remolque enganchado siguen por la mas parecida. Los waypoints del juego por los que
+   pasa la ruta van en el mapa como pin azul (`syncGameViaMarkers`); la app nativa
+   todavia no los dibuja. Se busca de nuevo con cada partida nueva y al cambiar el
    destino del trabajo (`evalKey`). En Playwright (ATS, Jefferson City): un pin, el
    GPS cambiado, un waypoint en el medio, uno ya pasado (317 km con el contra 83 del
    GPS), el trabajo elegido (al remolque), con trabajo y sin waypoints (manda el
@@ -1788,8 +1798,8 @@ Revisar cada cambio contra esta lista:
    los controles y la configuracion (las copias `.bak` de un update si traen
    partidas, y confundian): no se leia ninguna y no quedaba rastro (24-11). Con las
    partidas de verdad de la PC del maintainer (ETS2 y ATS) ahora se leen; sin probar
-   con el juego andando. La app nativa no lo usa: `conduccion.js` no llama a
-   `updateGameGpsSave`.
+   con el juego andando. La app nativa lo usa desde el 27-11 (`motor.telemetria` llama
+   a `updateGameGpsSave`).
 4. **Datos de mapa incompletos.** Mods y DLC traen ciudades que el parser no
    lista; la web no debe depender de que un token tenga nombre ni de que el
    usuario escriba las tildes (`foldText`).

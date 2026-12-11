@@ -444,6 +444,58 @@ const ESCENARIOS = {
     chequear(!m.errores.length, m.errores.join('; '));
   },
 
+  // Con un trabajo, un waypoint del GPS del juego en una estacion de servicio en el camino
+  // (Discord 11-12). La estacion suma poco y nuestra ruta sale un poco mas larga que la del
+  // juego: por el mas parecido se perdia. Con la partida que la pestana vio cambiar (F5) y el
+  // camion en el mismo lugar, queda, y se dibuja.
+  async waypointDelJuegoConTrabajo() {
+    const m = await conRuta();
+    const puntos = puntosDeRuta(m);
+    const desde = puntos[6];
+    const rumbo = rumboEntre(puntos[6], puntos[7]);
+    const fac = m.j('pois.facilities.filter(function (f) { return f[2] === "g"; }).map(function (f) { return [f[0], f[1]]; })');
+    let estacion = null;
+    for (const f of fac) {
+      if (Math.hypot(f[0] - desde[0], f[1] - desde[1]) < 3000) continue;
+      for (let i = 20; i + 1 < puntos.length; i++) {
+        const [a, b] = [puntos[i], puntos[i + 1]];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const k = Math.max(0, Math.min(1, ((f[0] - a[0]) * dx + (f[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(f[0] - a[0] - k * dx, f[1] - a[1] - k * dz) < 300) { estacion = f; break; }
+      }
+      if (estacion) break;
+    }
+    chequear(estacion, `ninguna estacion al lado de la ruta demo (${fac.length} estaciones, ${puntos.length} puntos)`);
+    if (!estacion) return;
+    const quieto = (extra) => dato(m, TRABAJO_DEMO, desde[0], desde[1], rumbo, 0, extra);
+    const destino = JSON.stringify(m.j(`(function () { var t = jobRouteTargetOf(${quieto({})}); return { x: t.x, z: t.z, entry: t.entry || null, approx: !!t.approx }; })()`));
+    const kmDe = (via) => m.j(`(function () { var t = ${destino}; return gameGpsCandidateKm({ via: ${JSON.stringify(via)}, x: t.x, z: t.z, patio: !t.approx, entry: t.entry }, [${desde[0]}, ${desde[1]}], ${rumbo}); })()`);
+    const con = kmDe([estacion]), sin = kmDe([]);
+    const suma = con - sin;
+    chequear(suma > 0.05 && suma < 20, `la estacion suma ${suma} km`);
+    // El GPS del juego cuenta la estacion; la nuestra con ella sale 1,2 veces lo que suma mas larga.
+    const juego = sin - suma * 0.2;
+    console.log(`  estacion a ${estacion.map(Math.round).join(',')}: ${con.toFixed(1)} km con ella, ${sin.toFixed(1)} sin, el juego ${juego.toFixed(1)}`);
+    const tick = async (gg) => {
+      for (let i = 0; i < 4; i++) {
+        await m.paso('telemetria', [quieto({ routeDistanceKm: juego, ...(gg ? { gameGps: gg } : {}) })], 250);
+        for (let k = 0; k < 20; k++) await m.paso('pulso', [], 10);
+      }
+    };
+    const viaElegida = () => m.j('gameGpsSave.jobVia ? JSON.stringify(gameGpsSave.jobVia.via) : null');
+    const guardada = (s) => ({ savedAt: (1790000000000 + m.reloj) / 1000 - s, waypoints: [estacion], job: null, jobActive: true });
+    await tick(null);
+    // La primera partida que ve la pestana puede ser vieja: lo de siempre, el mas parecido.
+    await tick(guardada(600));
+    chequear(viaElegida() === null, `una partida vieja tomo la estacion: ${viaElegida()}`);
+    // F5 con la pestana abierta: queda la estacion, y con su marcador.
+    await tick(guardada(1));
+    chequear(viaElegida() === JSON.stringify([estacion]), `F5 no tomo la estacion: ${viaElegida()}`);
+    chequear(m.j('gameViaMarkers.length') === 1, `marcadores del GPS del juego: ${m.j('gameViaMarkers.length')}`);
+    chequear(m.nav().hayRuta, 'sin ruta con la estacion');
+    chequear(!m.errores.length, m.errores.join('; '));
+  },
+
   // Las terminales de bus de ETS2 (DLC Coaches): en el mapa y como categoria del buscador, que
   // en ATS no aparece; el Atlas, al reves.
   async terminalesDeBus() {
