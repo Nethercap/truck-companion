@@ -496,6 +496,67 @@ const ESCENARIOS = {
     chequear(!m.errores.length, m.errores.join('; '));
   },
 
+  // Con un trabajo, el waypoint del GPS del juego pasado el destino (reporte del 13-12: "it
+  // hates it if the first pin you place makes the re-routing go past your destination"). Los
+  // km del candidato (gameGpsCandidateKm) no miraban el tramo que sigue y salian mas largos que
+  // la ruta que despues se dibuja: con el GPS del juego en lo que mide esa ruta, no coincidia y
+  // el waypoint se perdia. El pin es un nodo de autopista 17 km al oeste de Las Vegas, el que
+  // mas diferia de 400 probados alla (con el calculo de antes, 19 % mas). Ahora F5 lo toma, la
+  // ruta dibujada mide lo del candidato y el turn report dice que se probo.
+  async waypointDelJuegoPasadoElDestino() {
+    const m = await conRuta();
+    const puntos = puntosDeRuta(m);
+    const desde = puntos[6];
+    const rumbo = rumboEntre(puntos[6], puntos[7]);
+    const quieto = (extra) => dato(m, TRABAJO_DEMO, desde[0], desde[1], rumbo, 0, extra);
+    const destino = JSON.stringify(m.j(`(function () { var t = jobRouteTargetOf(${quieto({})}); return { x: t.x, z: t.z, entry: t.entry || null, approx: !!t.approx }; })()`));
+    const PIN = [-99349, 16473];
+    const p = m.j(`(function () {
+      var t = ${destino}, desde = [${desde[0]}, ${desde[1]}];
+      // El calculo de antes del 13-12: cada tramo sin el siguiente.
+      var antes = function (c) {
+        var pts = c.via.concat([[c.x, c.z]]), de = desde, total = [], llegada = null;
+        for (var k = 0; k < pts.length; k++) {
+          var fin = k === pts.length - 1;
+          var leg = findRoute(de, pts[k], null, null, null,
+            { desde: llegada, pasar: !fin, entrar: fin && c.patio, empresa: fin && c.patio, puerta: fin && c.patio ? c.entry || null : null });
+          if (!leg || !leg.length) return null;
+          llegada = leg.llegada || null;
+          total = total.length ? total.concat(leg.slice(1)) : leg;
+          de = pts[k];
+        }
+        return gameKmOf(total, total);
+      };
+      var c = { via: [${JSON.stringify(PIN)}], x: t.x, z: t.z, patio: !t.approx, entry: t.entry };
+      return { viejo: antes(c), nuevo: gameGpsCandidateKm(c, desde, null) };
+    })()`);
+    chequear(p.viejo != null && p.nuevo != null, `sin ruta por el pin: ${JSON.stringify(p)}`);
+    if (p.viejo == null || p.nuevo == null) return;
+    console.log(`  pin en ${PIN.join(',')}: ${p.nuevo.toFixed(1)} km, con el calculo de antes ${p.viejo.toFixed(1)} (+${((p.viejo / p.nuevo - 1) * 100).toFixed(1)} %)`);
+    // Si el grafo cambia y aca ya no difiere, la prueba no prueba nada: buscar otro nodo.
+    chequear(p.viejo > p.nuevo * 1.05, 'con este grafo el calculo de antes ya no difiere en el pin: elegir otro');
+    // El GPS del juego mide lo de la ruta con el pin; la partida trae el pin y el destino.
+    const t = JSON.parse(destino);
+    const juego = p.nuevo;
+    const tick = async (gg) => {
+      for (let i = 0; i < 4; i++) {
+        await m.paso('telemetria', [quieto({ routeDistanceKm: juego, ...(gg ? { gameGps: gg } : {}) })], 250);
+        for (let k = 0; k < 20; k++) await m.paso('pulso', [], 10);
+      }
+    };
+    const guardada = (s, wps) => ({ savedAt: (1790000000000 + m.reloj) / 1000 - s, waypoints: wps, job: null, jobActive: true });
+    await tick(null);
+    await tick(guardada(600, [[t.x, t.z]]));
+    await tick(guardada(1, [PIN, [t.x, t.z]]));
+    const via = m.j('gameGpsSave.jobVia ? JSON.stringify(gameGpsSave.jobVia.via) : null');
+    chequear(via === JSON.stringify([PIN]), `F5 no tomo el pin pasado el destino: ${via}`);
+    const dibujada = m.j('currentRouteWorldPoints ? gameKmOf(currentRouteWorldPoints) : null');
+    chequear(dibujada != null && Math.abs(dibujada - p.nuevo) <= Math.max(1, p.nuevo * 0.01), `la ruta dibujada mide ${dibujada}, el candidato ${p.nuevo}`);
+    const linea = String(m.j('buildTurnReport()')).split('\n').find((l) => l.startsWith('Game GPS save:')) || '';
+    chequear(/, fresh, with the job,/.test(linea) && /picked skip 0$/.test(linea), `turn report: ${linea}`);
+    chequear(!m.errores.length, m.errores.join('; '));
+  },
+
   // Las terminales de bus de ETS2 (DLC Coaches): en el mapa y como categoria del buscador, que
   // en ATS no aparece; el Atlas, al reves.
   async terminalesDeBus() {

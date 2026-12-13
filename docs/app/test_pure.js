@@ -3867,6 +3867,40 @@ test('turnReportGraphLine: el grafo que no esta listo va al turn report con su e
   assert.ok(!listo.includes('Road network'));
 });
 
+test('turnReportGameGpsLine: los waypoints de la partida y los km de cada candidato (13-12)', () => {
+  const { turnReportGameGpsLine, turnReportText } = require('./pure.js');
+  const hora = (ms) => `h${ms}`;
+  const save = { savedAt: 100, waypoints: [[-78337.4, 63452.6], [-56413, 64667]] };
+  // Sin buscar todavia (o la busqueda es de otra partida): solo lo que trajo.
+  assert.equal(turnReportGameGpsLine(save, null, hora), 'Game GPS save: saved h100000, 2 waypoints -78337, 63453 / -56413, 64667; not checked');
+  assert.equal(turnReportGameGpsLine(save, { savedAt: 99, tried: [] }, hora).endsWith('; not checked'), true);
+  // De recien, con el trabajo, y ninguno coincide: los km de cada uno, sin camino tambien.
+  const busqueda = { savedAt: 100, t: 5000, truck: [-80001.6, 63000.2], fresh: true, job: true, gameKm: 538.24,
+    tried: [{ skipped: 0, kind: null, km: 581.31 }, { skipped: 1, kind: null, km: 600 }, { skipped: 2, kind: null, km: null }], picked: null };
+  assert.equal(turnReportGameGpsLine(save, busqueda, hora),
+    'Game GPS save: saved h100000, 2 waypoints -78337, 63453 / -56413, 64667; checked h5000, fresh, with the job, truck at -80002, 63000, '
+    + 'game GPS 538.2 km: skip 0 581.3 km, skip 1 600.0 km, skip 2 no route; none matched');
+  // Sin trabajo, la empresa del remolque y la elegida.
+  const libre = { ...busqueda, fresh: false, job: false, tried: [{ skipped: 0, kind: 'dest', km: 540 }, { skipped: 0, kind: 'pickup', km: 12 }], picked: 0 };
+  assert.ok(turnReportGameGpsLine(save, libre, hora).endsWith('not fresh, truck at -80002, 63000, game GPS 538.2 km: skip 0 540.0 km, pickup 12.0 km; picked skip 0'));
+  assert.ok(turnReportGameGpsLine(save, { ...libre, picked: 'pickup' }, hora).endsWith('; picked pickup'));
+  // Muchos waypoints o candidatos no se comen el mensaje.
+  const muchos = { savedAt: 100, waypoints: Array.from({ length: 30 }, (_, k) => [k * 1000, -k * 1000]) };
+  const largo = turnReportGameGpsLine(muchos, { ...busqueda, tried: Array.from({ length: 31 }, (_, k) => ({ skipped: k, km: 100 + k })) }, hora);
+  assert.ok(largo.includes('(+22 more)') && largo.includes('(+25 more)') && largo.length < 500, largo);
+  // Sin partida, nada; una partida sin waypoints (el GPS sin ruta) tambien se dice.
+  assert.equal(turnReportGameGpsLine(null, busqueda, hora), null);
+  assert.equal(turnReportGameGpsLine({ waypoints: [] }, null, hora), null);
+  assert.equal(turnReportGameGpsLine({ savedAt: 100, waypoints: [] }, null, hora), 'Game GPS save: saved h100000, 0 waypoints; not checked');
+  // En el reporte, despues de "Route:".
+  const txt = turnReportText({ game: 'ets2', map: 'ets2', web: 'x', client: '1.5.50', truck: [1, 2], now: 1, items: [], formatTime: hora,
+    route: { profile: 'fastest', to: { kind: 'dest', x: 1, z: 2 }, via: [] }, gameGps: { save, search: busqueda } });
+  const lineas = txt.split('\n');
+  const i = lineas.findIndex(l => l.startsWith('Route: '));
+  assert.ok(i > 0 && lineas[i + 1].startsWith('Game GPS save: saved h100000'), txt);
+  assert.ok(!turnReportText({ game: 'ets2', map: 'ets2', web: 'x', client: null, truck: null, now: 1, items: [], formatTime: hora }).includes('Game GPS'));
+});
+
 test('turnReportMapLines y turnReportDlcLine: por que ese mapa y que DLC se evitan (#41, #43)', () => {
   const { turnReportMapLines, turnReportDlcLine, turnReportText, TURN_REPORT_MODS_CHARS } = require('./pure.js');
   // Automatico con la lista del cliente: los mods de mapa que encendieron la variante.

@@ -1788,7 +1788,13 @@ Revisar cada cambio contra esta lista:
    nada). La primera partida que ve la pestana y la misma buscada otra vez con el
    remolque enganchado siguen por la mas parecida. Los waypoints del juego por los que
    pasa la ruta van en el mapa como pin azul (`syncGameViaMarkers`); la app nativa
-   todavia no los dibuja. Se busca de nuevo con cada partida nueva y al cambiar el
+   todavia no los dibuja. Los km de cada candidato (`gameGpsCandidateKm`) salen tramo
+   por tramo con las mismas opciones que la ruta, `siguiente` incluido: sin el, con un
+   waypoint pasado el destino el candidato media mas que la ruta que despues se dibuja
+   (19 % al oeste de Las Vegas, `waypointDelJuegoPasadoElDestino` de `probar_motor`) y
+   no coincidia con el GPS (reporte del 13-12). Un cambio en los tramos de la ruta va
+   tambien ahi. Lo que trajo la partida y los km de cada candidato van en el turn report
+   ("Game GPS save:", `turnReportGameGpsLine`). Se busca de nuevo con cada partida nueva y al cambiar el
    destino del trabajo (`evalKey`). En Playwright (ATS, Jefferson City): un pin, el
    GPS cambiado, un waypoint en el medio, uno ya pasado (317 km con el contra 83 del
    GPS), el trabajo elegido (al remolque), con trabajo y sin waypoints (manda el

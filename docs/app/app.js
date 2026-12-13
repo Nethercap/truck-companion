@@ -6267,12 +6267,13 @@ let gameGpsGuess = { km: null, list: [], run: 0 };
 // (gameGpsSavePick): target, el destino que devuelve resolveRawRouteTarget sin
 // trabajo. savedAt: la ultima partida buscada (no se vuelve a buscar en la misma);
 // km y pos: el dato anterior, para ver si el GPS cambio despues (gameGpsSaveStale).
-let gameGpsSave = { evalKey: null, target: null, jobVia: null, run: 0, km: null, pos: null };
+let gameGpsSave = { evalKey: null, target: null, jobVia: null, run: 0, km: null, pos: null, lastSearch: null };
 // target: sin trabajo, el destino (resolveRawRouteTarget). jobVia: con trabajo,
 // { jobKey, via }, los waypoints puestos a mano en el GPS del juego antes de la
 // entrega (gameGpsSaveJobCandidates). evalKey: la partida y el destino del trabajo
 // ya buscados: se busca otra vez con una partida nueva o al cambiar el destino (el
 // remolque enganchado pasa de la empresa de origen a la entrega).
+// lastSearch: la ultima busqueda, con los km de cada candidato, para el turn report.
 // Si la partida cambio con la pestana abierta y el camion sigue cerca: sus
 // waypoints son los que el GPS del juego tiene por delante (gameGpsSavePick con fresh).
 const gameGpsArrival = createGameGpsSaveArrival();
@@ -6313,9 +6314,13 @@ function searchGameGpsSave(gg, from, rumbo, km, job, fresh) {
     ? gameGpsSaveJobCandidates(gg, job).map(c => ({ ...c, x: job.x, z: job.z, entry: job.entry || null, patio: !job.approx }))
     : gameGpsSaveCandidates(gg, (j) => findCompanyPoi(j.srcCompany, j.srcCity)).map(c => ({ ...c, patio: c.kind === 'pickup' }));
   const halladas = [];
+  const probadas = []; // todas, con o sin camino: para el turn report
   let i = 0;
   const terminar = () => {
     const elegida = gameGpsSavePick(halladas, km, { fresh });
+    // Lo que se probo con esta partida, para el turn report (turnReportGameGpsLine).
+    gameGpsSave.lastSearch = { savedAt: gg.savedAt, t: Date.now(), truck: from, fresh, job: !!job, gameKm: km, tried: probadas,
+      picked: elegida ? (elegida.kind === 'pickup' ? 'pickup' : elegida.skipped) : null };
     if (job) {
       const antes = gameGpsSave.jobVia;
       gameGpsSave.jobVia = elegida && elegida.via.length ? { jobKey: job.key, via: elegida.via } : null;
@@ -6336,6 +6341,7 @@ function searchGameGpsSave(gg, from, rumbo, km, job, fresh) {
     while (i < candidatas.length) {
       const c = candidatas[i++];
       const km = gameGpsCandidateKm(c, from, rumbo);
+      probadas.push({ skipped: c.skipped, kind: c.kind || null, km });
       if (km != null) halladas.push({ ...c, km });
       if (performance.now() - inicio >= 8) break;
     }
@@ -6345,14 +6351,25 @@ function searchGameGpsSave(gg, from, rumbo, km, job, fresh) {
   setTimeout(seguir, 0);
 }
 // Los km del juego de un candidato ({ via, x, z, patio, entry }) desde el camion, o
-// null sin camino. Cada tramo como lo calcula la ruta: por los waypoints se pasa.
+// null sin camino. Cada tramo como lo calcula la ruta: por los waypoints se pasa, y
+// la llegada a uno se elige mirando el tramo que sigue (siguiente, como en la ruta).
+// Sin eso, con un waypoint pasado el destino el tramo llegaba por la calzada que
+// obliga a dar la vuelta mas lejos, y el candidato salia mas largo que la ruta que
+// despues se dibuja: Sevilla -> Almeria (ETS2) con el waypoint 25 km pasado Almeria,
+// 7,8 % mas, y no coincidia con el GPS del juego (gameGpsSavePick, 5 %) aunque la
+// ruta si. Reporte del 13-12: "it hates it if the first pin you place makes the
+// re-routing go past your destination". En 80 rutas por juego (semilla 7) con un
+// waypoint pasado el destino, salia mas largo en 12 de 63 en ETS2 y 6 de 74 en ATS,
+// mas de 5 % en 3 y 3. Con el waypoint en un taller casi nunca (0 de 80 en ETS2, 1
+// de 80 en ATS).
 function gameGpsCandidateKm(c, from, rumbo) {
   const puntos = c.via.concat([[c.x, c.z]]);
   let desde = from, total = [], llegada = null;
   for (let k = 0; k < puntos.length; k++) {
     const fin = k === puntos.length - 1;
+    const siguiente = fin ? null : { xy: puntos[k + 1], pasar: k + 1 < puntos.length - 1 };
     const leg = findRoute(desde, puntos[k], k === 0 ? rumbo : null, null, null,
-      { desde: llegada, pasar: !fin, entrar: fin && c.patio, empresa: fin && c.patio, puerta: fin && c.patio ? c.entry || null : null });
+      { desde: llegada, pasar: !fin, entrar: fin && c.patio, empresa: fin && c.patio, puerta: fin && c.patio ? c.entry || null : null, siguiente });
     if (!leg || !leg.length) return null;
     llegada = leg.llegada || null;
     total = total.length ? total.concat(leg.slice(1)) : leg;
@@ -8404,6 +8421,7 @@ function buildTurnReport() {
       // Los del GPS del juego (gameGpsSave) despues de los de la app, como en la ruta.
       via: waypoints.map(wp => wp.pos).concat(target && Array.isArray(target.via) ? target.via : []),
     },
+    gameGps: lastData && lastData.gameGps ? { save: lastData.gameGps, search: gameGpsSave.lastSearch || null } : null,
     formatTime: (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
   });
 }
