@@ -415,6 +415,23 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   rutas perdidas ni recalculos peores; con 300 s bajan a 6 pero sale un
   recalculo mas largo. Las que quedan son puntas de calle donde la vuelta
   por otro lado es mucho mas larga (Knoxville, Sevilla) o la unica entrada.
+  En un muelle (reporte #72, 13-12, ETS2, Bari -> Catania) dos excepciones.
+  Un toco unido por su prefab a un muelle (un nodo de ferry y los pegados a
+  el a menos de 1 m) al que no se entra, o del que no se sale, sin pasar por
+  un toco, se puede pasar (`ferryPortStubs`, 5 de 24.861 en ETS2): en Villa
+  San Giovanni la entrada del puerto llega al muelle del ferry a Messina por
+  un nodo cuya calle es oculta (el control), y sin eso ese ferry no se
+  tomaba desde tierra en ninguna variante de Europa (tampoco el chico de
+  Travemunde): la ruta a Sicilia iba por el ferry de Napoles a Palermo,
+  679,5 km contra 554,6 del GPS del juego (ahora 546,1). Con todos los tocos
+  pegados a un muelle (58) la ruta hacia una V por el toco donde hay arista
+  directa (Gedser, 0,2 s menos). Ese toco no cuenta como salida y de el no
+  se vuelve por donde se llego. Y un ferry ya no es
+  "otra salida" para decidir si se puede dar la vuelta: en un muelle al que
+  se llega por tierra se sube (sin recargo) o se da la vuelta (con el
+  recargo). Al bajar en Bari el camion quedaba sobre el carril que entra al
+  muelle, y como el que sale es del mismo prefab la ruta iba a Durres y
+  volvia (1.090 km contra 558).
   El costo es `routeEdgeCost` (segundos + 1 ms por metro: los segundos del
   grafo son enteros y sin desempate la ruta hacia una V por un brazo del
   cruce; "shortest", metros + 4 m por segundo, `ROUTE_SHORT_M_PER_S`: con
@@ -627,6 +644,10 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   ruta del ferry da entre 0,9 y 1,4 % menos que el GPS en las diez posiciones
   del reporte, y con el cruce en linea recta, 1.609. Medido en un solo ferry
   largo: con otros reportes, mirar la linea "Route left", que trae los dos.
+  El reporte #72 (13-12, ETS2, camion) dice otra cosa: a 200 m del ferry de
+  Igoumenitsa a Bari el GPS daba 1.004,2 km y al bajar en Bari 557,9: 446 km
+  por el cruce, su `distance` de los datos del juego (445). Ahi el GPS si lo
+  conto. No se cambio nada: hacen falta mas reportes con un ferry largo.
   Si lo nuestro por tierra (`gameLandKmOf`, `routeFerryGameMeters`) supera al
   GPS en mas de 5 % y 5 km (`routeGameFerryLonger`), se busca con los ferrys
   x0,5, x0,25 y x0,125 (`cheaperFactors`) y gana la primera que por tierra
