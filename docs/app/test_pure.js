@@ -5241,6 +5241,83 @@ test('ruteo: al bajar del ferry el rumbo del barco no cuenta como vuelta en U', 
   assert.deepEqual(findArcRoute(g, 0, 2, opts(2)), [0, 1, 2]);
 });
 
+// El grafo de prueba con lo que miran prefabStubs y ferryPortStubs
+function grafoConPrefabs(nodos, aristas) {
+  const out = grafoDePrueba(nodos, aristas);
+  out.g.edgePrefab = Uint8Array.from(aristas.map(x => x.pf || 0));
+  out.g.edgeF = Uint8Array.from(aristas.map(x => x.ferry ? 1 : 0));
+  out.g.edgeM = Float32Array.from(aristas.map(x => x.m != null ? x.m : Math.hypot(nodos[x.a][0] - nodos[x.b][0], nodos[x.a][1] - nodos[x.b][1])));
+  return out;
+}
+
+test('ruteo: en un muelle al que se llega por tierra se puede dar la vuelta, con el recargo (reporte #72, Bari)', () => {
+  const { prefabStubs, ferryPortStubs } = require('./pure.js');
+  // Al bajar del ferry en Bari el camion queda sobre el carril que entra al
+  // muelle (i -> d); el que sale (d -> o) es del mismo prefab, asi que ir de
+  // uno al otro es darse vuelta. s es el toco del muelle (la rampa oculta).
+  const nodos = [[100, 0], [20, 5], [0, 0], [20, -5], [100, -100], [-5000, 0], [0, -110]];
+  const [r, i, d, o, z, x, s] = nodos.keys();
+  const aristas = [
+    { a: r, b: i, uno: true, m: 80 }, { a: i, b: d, uno: true, m: 20, pf: 1 }, { a: d, b: o, uno: true, m: 20, pf: 1 },
+    { a: o, b: z, uno: true, m: 140 }, { a: d, b: x, m: 5000, ferry: true }, { a: d, b: s, m: 110, pf: 2 },
+  ];
+  const { g, opts } = grafoConPrefabs(nodos, aristas);
+  assert.equal(prefabStubs(g)[s], 1);
+  // Al muelle se entra (i -> d) y de el se sale (d -> o) sin s: s no es de muelle
+  assert.equal(ferryPortStubs(g)[s], 0);
+  // Antes el ferry contaba como otra salida y darse vuelta en d no se podia:
+  // la ruta iba a x y volvia (a Durres, 1.090 km contra 558 del GPS del juego).
+  // Tampoco entra al toco para dar la vuelta ahi.
+  const base = { ...opts(z), uTurnCost: 100 };
+  assert.deepEqual(findArcRoute(g, i, z, base), [i, d, o, z]);
+  assert.deepEqual(findArcRoute(g, i, z, { ...base, startArc: g.csr[r] }), [i, d, o, z]);
+  // Subir al ferry no lleva el recargo
+  const alFerry = findArcRoute(g, r, x, { ...opts(x), uTurnCost: 100 });
+  assert.deepEqual(alFerry, [r, i, d, x]);
+  assert.equal(alFerry.cost, 5100);
+  // Al toco de un muelle se va, pero de el no se vuelve por donde se llego.
+  // Al muelle (c, pegado al nodo de ferry f) solo se llega por t: t es de
+  // muelle. Con otra salida de verdad en u (a e), ir y volver por t seria
+  // darse vuelta gratis: se sigue por e y la vuelta a la manzana.
+  const nodos2 = [[-100, 0], [0, 0], [100, 0], [100, 100], [0, -30], [0, -60], [0, -60.5], [0, -5000]];
+  const [w, u, e, v, t, c, f, y] = nodos2.keys();
+  const g2 = grafoConPrefabs(nodos2, [
+    { a: w, b: u, m: 100 }, { a: u, b: e, uno: true, m: 100 }, { a: e, b: v, uno: true, m: 100 },
+    { a: v, b: w, uno: true, m: 230 }, { a: u, b: t, m: 30, pf: 1 }, { a: t, b: c, uno: true, m: 30, pf: 1 },
+    { a: c, b: f, m: 0.5 }, { a: f, b: y, m: 5000, ferry: true },
+  ]);
+  assert.equal(ferryPortStubs(g2.g)[t], 1);
+  assert.deepEqual(findArcRoute(g2.g, u, w, { ...g2.opts(w), startArc: g2.g.csr[w], uTurnCost: 100 }), [u, e, v, w]);
+  assert.deepEqual(findArcRoute(g2.g, w, y, { ...g2.opts(y), uTurnCost: 100 }), [w, u, t, c, f, y]);
+});
+
+test('ruteo: al ferry de Villa San Giovanni se sube pasando por el toco del puerto (reporte #72)', () => {
+  const { prefabStubs, ferryPortStubs } = require('./pure.js');
+  // r -> a es la entrada al puerto. Del prefab (color 1): a -> c, c -> b y
+  // b -> a; c sigue por una calle oculta (el control del puerto), asi que es
+  // un toco, y b esta a 0,5 m de f, de donde sale el ferry a Messina (m). q
+  // es otro toco del prefab, pegado solo a la entrada. La otra forma de
+  // llegar a z es el ferry de Napoles (n) a Palermo (p).
+  const nodos = [[0, -200], [0, 0], [60, 60], [-60, 60], [-60, 60.5], [-1000, 400], [-1000, 2000], [2000, -200], [1500, 2500], [30, -20]];
+  const [r, a, c, b, f, m, z, n, p, q] = nodos.keys();
+  const aristas = [
+    { a: r, b: a, m: 200 }, { a, b: c, uno: true, m: 85, pf: 1 }, { a: c, b, uno: true, m: 120, pf: 1 },
+    { a: b, b: a, uno: true, m: 85, pf: 1 }, { a: b, b: f, m: 0.5 }, { a: f, b: m, m: 1000, ferry: true },
+    { a: m, b: z, m: 1600 }, { a: r, b: n, m: 2000 }, { a: n, b: p, m: 3000, ferry: true }, { a: p, b: z, m: 2600 },
+    { a, b: q, m: 30, pf: 1 },
+  ];
+  const { g, opts } = grafoConPrefabs(nodos, aristas);
+  const tocos = prefabStubs(g);
+  assert.deepEqual([tocos[c], tocos[q]], [1, 1]);
+  // c lleva al ferry; q no
+  assert.deepEqual([...ferryPortStubs(g)].map((v, i) => v ? i : -1).filter(i => i >= 0), [c]);
+  // Antes a c no se iba y la ruta a Sicilia iba por Palermo (679,5 km contra
+  // 554,6 del GPS del juego)
+  assert.deepEqual(findArcRoute(g, r, z, { ...opts(z), uTurnCost: 100 }), [r, a, c, b, f, m, z]);
+  // Bajando en f, a la entrada derecho (b -> a), sin pasar por c
+  assert.deepEqual(findArcRoute(g, m, r, { ...opts(r), uTurnCost: 100 }), [m, f, b, a, r]);
+});
+
 test('ruteo: el rumbo en la punta sale de la curva de la arista, no de la recta', () => {
   // De a a s la recta va al este, pero la curva llega a s desde el sur
   // (subiendo): salir de s hacia el norte no es darse vuelta.
