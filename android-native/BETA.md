@@ -1,8 +1,8 @@
 # Truck Dash Beta for Android
 
-A test version of the native Android app: its own interface instead of the website in a
-window. It installs next to the Truck Dash app from Google Play and doesn't replace it, so you
-can keep using that one. Expect rough edges, and please tell us about them.
+A test version of the Truck Dash app for Android, a step ahead of the one coming to Google
+Play. It has its own icon, "Truck Dash Beta", and installs next to the Google Play app without
+replacing it, so you can keep both. Expect rough edges, and please tell us about them.
 
 You need Android 7 or newer, and Truck Dash on the PC where you play, the same as for the website.
 
@@ -40,4 +40,6 @@ You need Android 7 or newer, and Truck Dash on the PC where you play, the same a
   dashboard around the map: the Dashboard tab has the Modern one. A second device can still open
   them: Settings copies the link.
 - Maps made with "Build my map" reach the phone only over your local network.
+- Virtual companies (VTC): whether a job counts for the company, and its next event, show only on
+  the website's map dashboard for now.
 - Translations other than English and Spanish haven't been reviewed by native speakers.
