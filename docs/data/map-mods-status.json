@@ -1,11 +1,11 @@
 {
-  "checkedAt": "2026-12-07T22:58:09Z",
+  "checkedAt": "2026-12-15T06:46:33Z",
   "mods": {
     "c2c": {
       "ours": "2.24.62.1",
-      "upstream": null,
-      "status": "unknown",
-      "error": "TimeoutError: The read operation timed out",
+      "upstream": "2.24.62.0",
+      "status": "ok",
+      "error": null,
       "source": "https://forum.scssoft.com/viewtopic.php?t=202317"
     },
     "promods_canada": {
@@ -45,16 +45,16 @@
     },
     "rusmap": {
       "ours": "2.61",
-      "upstream": null,
-      "status": "unknown",
-      "error": "TimeoutError: The read operation timed out",
+      "upstream": "2.62",
+      "status": "outdated",
+      "error": null,
       "source": "https://forum.scssoft.com/viewtopic.php?t=332124"
     },
     "reforma": {
       "ours": "3.0.4.162",
-      "upstream": null,
-      "status": "unknown",
-      "error": "HTTPError: HTTP Error 429: Too Many Requests",
+      "upstream": "3.0.4.162",
+      "status": "ok",
+      "error": null,
       "source": "https://forum.scssoft.com/viewtopic.php?t=316081"
     },
     "roextended": {
@@ -247,8 +247,8 @@
       "files": {
         "vector/ats_promods.pmtiles": {
           "ok": true,
-          "bytes": 42308250,
-          "lastModified": "Thu, 12 Nov 2026 23:12:25 GMT"
+          "bytes": 42365483,
+          "lastModified": "Tue, 08 Dec 2026 19:11:16 GMT"
         },
         "ats_promods/route-graph-ats_promods-v3.bin": {
           "ok": true,
@@ -271,15 +271,15 @@
           "lastModified": "Thu, 12 Nov 2026 23:12:16 GMT"
         }
       },
-      "totalBytes": 43537262,
+      "totalBytes": 43594495,
       "allOk": true
     },
     "ats_c2c_promods": {
       "files": {
         "vector/ats_c2c_promods.pmtiles": {
           "ok": true,
-          "bytes": 52723479,
-          "lastModified": "Thu, 12 Nov 2026 23:13:00 GMT"
+          "bytes": 52780711,
+          "lastModified": "Tue, 08 Dec 2026 19:11:21 GMT"
         },
         "ats_c2c_promods/route-graph-ats_c2c_promods-v3.bin": {
           "ok": true,
@@ -302,7 +302,7 @@
           "lastModified": "Thu, 12 Nov 2026 23:12:14 GMT"
         }
       },
-      "totalBytes": 54020878,
+      "totalBytes": 54078110,
       "allOk": true
     },
     "ats_canada": {
@@ -464,8 +464,8 @@
       "files": {
         "vector/ats_reforma_c2c_promods.pmtiles": {
           "ok": true,
-          "bytes": 65071948,
-          "lastModified": "Thu, 12 Nov 2026 23:13:01 GMT"
+          "bytes": 65129156,
+          "lastModified": "Tue, 08 Dec 2026 19:11:08 GMT"
         },
         "ats_reforma_c2c_promods/route-graph-ats_reforma_c2c_promods-v3.bin": {
           "ok": true,
@@ -488,7 +488,7 @@
           "lastModified": "Thu, 12 Nov 2026 23:12:16 GMT"
         }
       },
-      "totalBytes": 66388268,
+      "totalBytes": 66445476,
       "allOk": true
     },
     "ets2": {
@@ -588,18 +588,18 @@
       "files": {
         "vector/ets2_promods_rusmap.pmtiles": {
           "ok": true,
-          "bytes": 82260929,
-          "lastModified": "Thu, 22 Oct 2026 19:03:44 GMT"
+          "bytes": 82917966,
+          "lastModified": "Tue, 08 Dec 2026 23:38:20 GMT"
         },
         "ets2_promods_rusmap/route-graph-ets2_promods_rusmap-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:38:55 GMT"
+          "lastModified": "Tue, 08 Dec 2026 23:38:12 GMT"
         },
         "ets2_promods_rusmap/route-graph-ets2_promods_rusmap.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:39:02 GMT"
+          "lastModified": "Tue, 08 Dec 2026 23:37:51 GMT"
         },
         "ets2_promods_rusmap/Cities.json": {
           "ok": true,
@@ -612,25 +612,25 @@
           "lastModified": "Thu, 24 Sep 2026 12:06:58 GMT"
         }
       },
-      "totalBytes": 87456551,
+      "totalBytes": 88113588,
       "allOk": true
     },
     "ets2_promods_roex": {
       "files": {
         "vector/ets2_promods_roex.pmtiles": {
           "ok": true,
-          "bytes": 82481696,
-          "lastModified": "Tue, 03 Nov 2026 19:08:18 GMT"
+          "bytes": 82970238,
+          "lastModified": "Tue, 08 Dec 2026 21:02:39 GMT"
         },
         "ets2_promods_roex/route-graph-ets2_promods_roex-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:38:58 GMT"
+          "lastModified": "Tue, 08 Dec 2026 21:02:37 GMT"
         },
         "ets2_promods_roex/route-graph-ets2_promods_roex.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:39:01 GMT"
+          "lastModified": "Tue, 08 Dec 2026 21:01:56 GMT"
         },
         "ets2_promods_roex/Cities.json": {
           "ok": true,
@@ -643,25 +643,25 @@
           "lastModified": "Tue, 03 Nov 2026 19:07:37 GMT"
         }
       },
-      "totalBytes": 88078868,
+      "totalBytes": 88567410,
       "allOk": true
     },
     "ets2_promods_rusmap_roex": {
       "files": {
         "vector/ets2_promods_rusmap_roex.pmtiles": {
           "ok": true,
-          "bytes": 88605691,
-          "lastModified": "Tue, 03 Nov 2026 19:08:44 GMT"
+          "bytes": 89194764,
+          "lastModified": "Tue, 08 Dec 2026 23:39:17 GMT"
         },
         "ets2_promods_rusmap_roex/route-graph-ets2_promods_rusmap_roex-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:38:56 GMT"
+          "lastModified": "Tue, 08 Dec 2026 23:37:54 GMT"
         },
         "ets2_promods_rusmap_roex/route-graph-ets2_promods_rusmap_roex.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Tue, 24 Nov 2026 00:38:57 GMT"
+          "lastModified": "Tue, 08 Dec 2026 23:37:54 GMT"
         },
         "ets2_promods_rusmap_roex/Cities.json": {
           "ok": true,
@@ -674,7 +674,7 @@
           "lastModified": "Tue, 03 Nov 2026 19:08:45 GMT"
         }
       },
-      "totalBytes": 94248792,
+      "totalBytes": 94837865,
       "allOk": true
     },
     "ets2_gu": {
@@ -743,18 +743,18 @@
       "files": {
         "vector/ets2_promods_eugu.pmtiles": {
           "ok": true,
-          "bytes": 84118597,
-          "lastModified": "Thu, 03 Dec 2026 17:08:46 GMT"
+          "bytes": 84636665,
+          "lastModified": "Tue, 08 Dec 2026 19:11:25 GMT"
         },
         "ets2_promods_eugu/route-graph-ets2_promods_eugu-v3.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Thu, 03 Dec 2026 17:08:13 GMT"
+          "lastModified": "Tue, 08 Dec 2026 19:10:39 GMT"
         },
         "ets2_promods_eugu/route-graph-ets2_promods_eugu.bin": {
           "ok": true,
           "bytes": 0,
-          "lastModified": "Thu, 03 Dec 2026 17:08:07 GMT"
+          "lastModified": "Tue, 08 Dec 2026 19:10:45 GMT"
         },
         "ets2_promods_eugu/Cities.json": {
           "ok": true,
@@ -767,7 +767,7 @@
           "lastModified": "Thu, 03 Dec 2026 17:08:21 GMT"
         }
       },
-      "totalBytes": 89720378,
+      "totalBytes": 90238446,
       "allOk": true
     },
     "ets2_tmp": {
