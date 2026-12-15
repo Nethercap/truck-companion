@@ -97,7 +97,7 @@ GUIDE_TEXT.en = {
 <h3>Gauges tab</h3>
 <p>Speedometer, tachometer with the gear, fuel bar, odometer and range.</p>
 <h3>Mini-HUD</h3>
-<p>Hide the panel with the three lines button and the map takes the whole screen; your speed and the limit stay in a corner. In Settings you choose what else the mini-HUD shows: fuel, range, ETA, distance left, next rest stop with fatigue, cruise control and GPS directions.</p>`,
+<p>Hide the panel with the three lines button and the map takes the whole screen; your speed and the limit stay in a corner. In Settings you choose what else the mini-HUD shows: fuel, range, ETA, distance left, next rest stop with fatigue, cruise control, GPS directions and the day and time in the game.</p>`,
     dash: `
 <p>The gauge button in the top bar opens a full screen instrument panel:</p>
 <ul>
@@ -381,7 +381,7 @@ GUIDE_TEXT.es = {
 <h3>Pestaña Relojes</h3>
 <p>Velocímetro, cuentavueltas con la marcha, barra de combustible, odómetro y autonomía.</p>
 <h3>Mini-HUD</h3>
-<p>Ocultá el panel con el botón de las tres rayas y el mapa ocupa toda la pantalla; la velocidad y el límite quedan en un rincón. En Configuración elegís qué más muestra el mini-HUD: combustible, autonomía, ETA, distancia restante, próximo descanso con la fatiga, control de crucero e indicaciones del GPS.</p>`,
+<p>Ocultá el panel con el botón de las tres rayas y el mapa ocupa toda la pantalla; la velocidad y el límite quedan en un rincón. En Configuración elegís qué más muestra el mini-HUD: combustible, autonomía, ETA, distancia restante, próximo descanso con la fatiga, control de crucero, indicaciones del GPS y el día y la hora del juego.</p>`,
     dash: `
 <p>El botón del velocímetro en la barra de arriba abre un tablero a pantalla completa:</p>
 <ul>

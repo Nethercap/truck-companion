@@ -177,7 +177,7 @@ let customButtons = (Array.isArray(_savedSettings.customButtons) ? _savedSetting
   .slice(0, CUSTOM_BUTTONS_MAX)
   .map(b => ({ title: b.title.slice(0, 14), key: b.key.slice(0, 24) }));
 const miniHudSettings = Object.assign(
-  { fuelPct: false, fuelRange: false, eta: false, distance: false, cruise: true, gps: false, rest: false },
+  { fuelPct: false, fuelRange: false, eta: false, distance: false, cruise: true, gps: false, rest: false, gameClock: false },
   _savedSettings.miniHud
 );
 let routeColor = _savedSettings.routeColor || '#a30000';
@@ -484,6 +484,7 @@ function initSettingsUi() {
   document.getElementById('setMiniCruise').checked = miniHudSettings.cruise;
   document.getElementById('setMiniGps').checked = miniHudSettings.gps;
   document.getElementById('setMiniRest').checked = miniHudSettings.rest;
+  document.getElementById('setMiniGameClock').checked = miniHudSettings.gameClock;
   document.getElementById('setRouteFastest').checked = routeProfile !== 'shortest';
   document.getElementById('setRouteShortest').checked = routeProfile === 'shortest';
   document.getElementById('setEveryExit').checked = navEveryExit;
@@ -974,6 +975,7 @@ const MINI_HUD_CHECKBOXES = {
   setMiniCruise: 'cruise',
   setMiniGps: 'gps',
   setMiniRest: 'rest',
+  setMiniGameClock: 'gameClock',
 };
 for (const [id, key] of Object.entries(MINI_HUD_CHECKBOXES)) {
   document.getElementById(id).addEventListener('change', (e) => {
@@ -7635,6 +7637,10 @@ function updateMiniHudExtra(data) {
   }
   const rest = miniHudSettings.rest ? restInfo(data) : null;
   if (rest) lines.push(`${t('nextRest')}: ${rest.text}`);
+  // El dia y la hora del juego (Discord 15-12, "In-game Time"): con este solo, el
+  // mini-HUD de los extras es un reloj que se acomoda donde se quiera.
+  const reloj = miniHudSettings.gameClock ? gameClockText(data.gameTimeMinutes, currentLang, hour12()) : null;
+  if (reloj) lines.push(`${t('gameClock')}: ${escapeHtml(reloj)}`);
   // La indicacion y la proxima ciudad en dos renglones: copiando el texto
   // del panel salian pegadas ("Continue straightNext city: Sidney", Discord,
   // Gargamosch, 11-10).
@@ -7665,16 +7671,12 @@ function restInfo(data) {
   return { min, pct, text: `${formatSeconds(min * 60)} (${pct}% ${t('fatigue')})` };
 }
 
-// Reloj del juego ("Jue 15:17"): el dia de la semana sale del idioma elegido
-// usando una semana de referencia que empieza en lunes (2024-01-01 lo fue).
+// Reloj del juego ("jue 15:17", gameClockText en pure.js, el mismo del mini-HUD).
 function updateGameClock(gameTimeMinutes) {
   const row = document.getElementById('gameClockRow');
-  const clock = gameClockFromMinutes(gameTimeMinutes);
-  row.hidden = !clock;
-  if (!clock) return;
-  const ref = new Date(Date.UTC(2024, 0, 1 + clock.dayIndex));
-  const day = ref.toLocaleDateString(currentLang, { weekday: 'short', timeZone: 'UTC' });
-  document.getElementById('gameClock').textContent = `${day} ${formatClockHM(clock.hours, clock.minutes, hour12())}`;
+  const texto = gameClockText(gameTimeMinutes, currentLang, hour12());
+  row.hidden = !texto;
+  if (texto) document.getElementById('gameClock').textContent = texto;
 }
 
 // Escala de tiempo del juego (minutos de juego por minuto real). Se mide en

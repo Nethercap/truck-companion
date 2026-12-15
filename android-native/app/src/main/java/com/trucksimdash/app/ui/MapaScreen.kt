@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +81,7 @@ import com.trucksimdash.app.core.Ajustes
 import com.trucksimdash.app.core.Preferencias
 import com.trucksimdash.app.core.distancia
 import com.trucksimdash.app.core.marcha
+import com.trucksimdash.app.core.relojDelJuego
 import com.trucksimdash.app.core.unidadVelocidad
 import com.trucksimdash.app.core.usaMillas
 import com.trucksimdash.app.core.velocidadEnUnidad
@@ -472,7 +474,7 @@ fun MapaScreen(
                 movido = Modifier.widthIn(max = 420.dp),
                 alCambiar = { prefs.ponerBloque(BLOQUE_MINIHUD, it) },
             ) {
-                MiniHud(t, usaMillas(ajustes.unidades, t.juego), nav.resumen, nav.miniHud)
+                MiniHud(t, usaMillas(ajustes.unidades, t.juego), nav.resumen, nav.miniHud, nav.relojMiniHud, nav.hora12)
             }
         } else if (!mirando) {
             Surface(
@@ -804,7 +806,15 @@ private fun BotonMapa(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MiniHud(t: Telemetria, millas: Boolean, resumen: ResumenNav?, extra: List<String>, modifier: Modifier = Modifier) {
+private fun MiniHud(
+    t: Telemetria,
+    millas: Boolean,
+    resumen: ResumenNav?,
+    extra: List<String>,
+    tituloReloj: String?,
+    hora12: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
@@ -848,6 +858,13 @@ private fun MiniHud(t: Telemetria, millas: Boolean, resumen: ResumenNav?, extra:
                 val falta = resumen?.falta ?: t.rutaKm.takeIf { it > 0 }?.let { distancia(it, millas) }
                 if (falta != null) DatoHud(stringResource(R.string.ruta_gps), falta)
                 resumen?.llegada?.let { DatoHud(stringResource(R.string.nav_llegada), it) }
+                // El dia y la hora del juego, si se eligio en Ajustes (Discord 15-12, "In-game Time").
+                if (tituloReloj != null) {
+                    t.relojMinutos?.let { minutos ->
+                        val (dia, hora) = relojDelJuego(minutos, hora12)
+                        DatoHud(tituloReloj, stringArrayResource(R.array.dias_semana)[dia] + " " + hora)
+                    }
+                }
             }
             // Lo que se eligio en Ajustes.
             extra.forEach { Text(it, style = MaterialTheme.typography.labelMedium, color = Paleta.TextoSuave) }
