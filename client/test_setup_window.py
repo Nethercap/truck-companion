@@ -1199,6 +1199,89 @@ def test_un_mapa_armado_se_puede_armar_de_nuevo(ventana, monkeypatch, tmp_path):
     assert tray_client.T("local_map_rebuild") not in _textos(v.local_map_body)
 
 
+def test_seguir_con_el_mapa_armado_aunque_cambien_los_mods(ventana, monkeypatch, tmp_path):
+    """Discord 15-12 ("Build my map fails"): actualizar un mod que no toca el mapa
+    cambiaba la huella y el mapa armado dejaba de usarse hasta armarlo de nuevo.
+    Con la casilla de Setup se sigue con el ultimo, y Setup dice que es de otros
+    mods; si la web ve el camion fuera de ese mapa, se ofrece armarlo de nuevo."""
+    import json
+    import local_server
+    import map_builder
+    v, guardados = ventana
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    _logs(monkeypatch, tmp_path, ats=True)
+    bin_dir = _install(tmp_path, "ATS", "ats")
+    tray_client.state.installs = [plugin_installer.describe_install("ats", bin_dir)]
+    mod = tmp_path / "mod.scs"
+    mod.write_bytes(b"uno")
+    antes = os.stat(mod).st_mtime
+    monkeypatch.setattr(tray_client.state, "mounted_mods", {"ats": [str(mod)], "ets2": None})
+    monkeypatch.setattr(tray_client.state, "local_maps", {})
+    monkeypatch.setattr(tray_client.state, "offmap_games", set())
+    monkeypatch.setattr(tray_client.state, "map_build", None)
+    monkeypatch.setattr(local_server, "local_map_dirs", {})
+    fp = map_builder.fingerprint("ats", tray_client.game_dir_for("ats"), [str(mod)])
+    mapa = tmp_path / "TruckDash" / "maps" / f"ats-{fp}"
+    mapa.mkdir(parents=True)
+    (mapa / "manifest.json").write_text(json.dumps({
+        "format": map_builder.map_format("ats"), "fingerprint": fp, "cities": 12,
+        "built": "2026-12-10T10:00:00"}))
+    assert tray_client.refresh_local_maps()
+    assert not tray_client.map_for_other_mods("ats")
+
+    # El mod cambio: sin la casilla no hay mapa y se ofrece armarlo
+    mod.write_bytes(b"dos, otra version")
+    assert tray_client.refresh_local_maps()
+    assert "ats" not in tray_client.state.local_maps
+    v.render_local_map()
+    v.root.update()
+    assert tray_client.T("local_map_build") in _textos(v.local_map_body)
+    casilla = next(w for w in _todos_los_hijos(v.local_map_body) if w.winfo_class() == "Checkbutton")
+    assert casilla.cget("text") == tray_client.T("local_map_keep")
+    casilla.invoke()
+    v.root.update()
+    assert guardados[map_builder.KEEP_SETTING] is True
+    assert tray_client.map_for_other_mods("ats")
+    assert local_server.local_map_dirs == {"ats": str(mapa)}
+    textos = _textos(v.local_map_body)
+    assert tray_client.T("local_map_other_mods") in textos
+    assert tray_client.T("local_map_rebuild") in textos
+    assert tray_client.T("local_map_build") not in textos
+
+    # La web ve el camion fuera de ese mapa: armarlo de nuevo, con el aviso
+    assert not tray_client.needs_map_build("ats")
+    tray_client.state.offmap_games.add("ats")
+    assert tray_client.needs_map_build("ats")
+    tray_client.state.offmap_games.clear()
+
+    # Con los mods de antes vuelve a ser el suyo
+    mod.write_bytes(b"uno")
+    os.utime(mod, (antes, antes))
+    assert tray_client.refresh_local_maps()
+    assert not tray_client.map_for_other_mods("ats")
+    mod.write_bytes(b"dos, otra version")
+
+    # Sin la casilla, como antes
+    tray_client.refresh_local_maps()
+    v.render_local_map()
+    v.root.update()
+    casilla = next(w for w in _todos_los_hijos(v.local_map_body) if w.winfo_class() == "Checkbutton")
+    casilla.invoke()
+    v.root.update()
+    assert guardados[map_builder.KEEP_SETTING] is False
+    assert "ats" not in tray_client.state.local_maps
+    assert tray_client.T("local_map_build") in _textos(v.local_map_body)
+
+
+def test_seguir_con_el_mapa_esta_en_las_ocho_lenguas():
+    import i18n
+    ingles = i18n._STRINGS["en"]
+    for lang, textos in i18n._STRINGS.items():
+        for clave in ("local_map_keep", "local_map_other_mods"):
+            assert textos.get(clave), (lang, clave)
+            assert lang == "en" or textos[clave] != ingles[clave], (lang, clave)
+
+
 def test_armar_de_nuevo_esta_en_las_ocho_lenguas():
     import i18n
     ingles = i18n._STRINGS["en"]

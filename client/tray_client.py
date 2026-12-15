@@ -1311,7 +1311,8 @@ class SetupWindow:
 
     def _local_map_signature(self):
         build = state.map_build or {}
-        return (tuple(sorted((g, m.get("fingerprint"), str(m.get("built"))) for g, m in state.local_maps.items())),
+        return (tuple(sorted((g, m.get("fingerprint"), str(m.get("built")), bool(m.get("otherMods")))
+                             for g, m in state.local_maps.items())),
                 tuple(sorted(state.offmap_places.items())), tuple(sorted(state.offmap_games)),
                 tuple(g for g in ("ats", "ets2") if needs_map_build(g)),
                 tuple(g for g in ("ats", "ets2") if can_build_map(g)),
@@ -1339,6 +1340,12 @@ class SetupWindow:
                 self.label(self.local_map_body, T("local_map_ready", game=nombre, cities=man.get("cities", "?"),
                                                   date=str(man.get("built", ""))[:10]),
                            fg=GREEN, wraplength=520).pack(anchor="w", pady=2)
+                if man.get("otherMods"):
+                    # El ultimo armado, que se sigue usando con otros mods
+                    # (keep_local_map). Si la web vio el camion fuera, en naranja.
+                    self.label(self.local_map_body, T("local_map_other_mods"),
+                               fg=ORANGE if needs_map_build(game) else MUTED,
+                               wraplength=520).pack(anchor="w", pady=(2, 4))
                 # Con los mismos mods el mapa queda para siempre: sin el boton,
                 # quien lo armo con una version que no leia uno de sus mods no
                 # tenia como volver a armarlo (Discord, 24-11).
@@ -1348,7 +1355,8 @@ class SetupWindow:
                                wraplength=520).pack(anchor="w", pady=(2, 4))
                 if can_rebuild_map(game):
                     self.button(self.local_map_body, T("local_map_rebuild"),
-                                lambda g=game: self.build_my_map(g)).pack(anchor="w")
+                                lambda g=game: self.build_my_map(g),
+                                primary=needs_map_build(game)).pack(anchor="w")
             elif needs_map_build(game):
                 self.label(self.local_map_body, local_map_needed_text(game, nombre), wraplength=520).pack(anchor="w", pady=(2, 0))
                 self.label(self.local_map_body, T("local_map_requirements"), fg=MUTED, wraplength=520).pack(anchor="w", pady=(2, 4))
@@ -1387,10 +1395,26 @@ class SetupWindow:
             # para ver que se leyo (sin cambios, la seccion queda igual).
             self.button(self.local_map_body, T("local_map_reread"), self.reread_mods).pack(anchor="w", pady=(8, 0))
         if filas:
+            # Sin esto, cambiar un mod (aunque no toque el mapa) deja el mapa
+            # armado sin usar hasta armarlo de nuevo (Discord 15-12).
+            self.keep_map_var = tk.BooleanVar(master=self.root, value=keep_local_map_enabled())
+            tk.Checkbutton(self.local_map_body, text=T("local_map_keep"), variable=self.keep_map_var,
+                           command=self.toggle_keep_map, bg=BG, fg=FG, selectcolor="#262b33",
+                           activebackground=BG, activeforeground=FG, wraplength=520,
+                           justify="left").pack(anchor="w", pady=(6, 0))
             if not self.local_map_frame.winfo_ismapped():
                 self.local_map_frame.pack(fill="x", after=self.games_frame)
         else:
             self.local_map_frame.pack_forget()
+
+    def toggle_keep_map(self):
+        save_keep_local_map(bool(self.keep_map_var.get()))
+        try:
+            refresh_local_maps()
+        except Exception:
+            logging.exception("Refreshing the local maps failed")
+        # Despues de la casilla: rehacer la seccion la destruye
+        self.root.after_idle(self.render_local_map)
 
     def reread_mods(self):
         try:
@@ -2198,28 +2222,42 @@ def game_dir_for(game: str) -> str | None:
     return None
 
 
+def keep_local_map_enabled() -> bool:
+    """Seguir con el ultimo mapa armado aunque cambien los mods (Setup)."""
+    return bool(win_integration.load_settings().get(map_builder.KEEP_SETTING))
+
+
+def save_keep_local_map(valor: bool):
+    settings = win_integration.load_settings()
+    settings[map_builder.KEEP_SETTING] = bool(valor)
+    win_integration.save_settings(settings)
+
+
 def refresh_local_maps() -> bool:
-    """Que mapa armado sirve para los mods activos ahora (huella igual). Le
-    dice al servidor local que carpeta servir. Devuelve True si cambio."""
+    """Que mapa armado sirve para los mods activos ahora (huella igual, o el
+    ultimo armado con keep_local_map). Le dice al servidor local que carpeta
+    servir. Devuelve True si cambio."""
     nuevos = {}
+    keep = keep_local_map_enabled()
     for game, rutas in (state.mounted_mods or {}).items():
         carpeta = game_dir_for(game)
         if not rutas or not carpeta:
             continue
         try:
-            man = map_builder.built_map(game, map_builder.fingerprint(game, carpeta, rutas))
+            man = map_builder.map_in_use(game, map_builder.fingerprint(game, carpeta, rutas), keep)
         except Exception:
             logging.exception("built_map failed")
             man = None
         if man:
             nuevos[game] = man
-    cambio = {g: (m.get("fingerprint"), m.get("built")) for g, m in nuevos.items()} != \
-        {g: (m.get("fingerprint"), m.get("built")) for g, m in state.local_maps.items()}
+    cambio = {g: (m.get("fingerprint"), m.get("built"), m.get("otherMods")) for g, m in nuevos.items()} != \
+        {g: (m.get("fingerprint"), m.get("built"), m.get("otherMods")) for g, m in state.local_maps.items()}
     state.local_maps = nuevos
     local_server.local_map_dirs.clear()
     local_server.local_map_dirs.update({g: m["dir"] for g, m in nuevos.items()})
     if cambio:
-        logging.info("Local maps in use: %s", {g: m.get("fingerprint") for g, m in nuevos.items()} or "none")
+        logging.info("Local maps in use: %s", {g: m.get("fingerprint") + (" (built for other mods)" if m.get("otherMods") else "")
+                                               for g, m in nuevos.items()} or "none")
     return cambio
 
 
@@ -2256,10 +2294,17 @@ def local_map_row(game: str) -> str | None:
     return "no_mods" if os.path.isfile(game_log_path(game)) else "no_log"
 
 
+def map_for_other_mods(game: str) -> bool:
+    """El mapa en uso es el ultimo armado y no el de estos mods (keep_local_map)."""
+    return bool((state.local_maps.get(game) or {}).get("otherMods"))
+
+
 def needs_map_build(game: str) -> bool:
     """Ademas la web vio el camion, o el destino del trabajo, fuera del mapa:
-    Setup lo ofrece primero, con el aviso de la bandeja."""
-    return (game in state.offmap_games or game in state.offmap_places) and can_build_map(game)
+    Setup lo ofrece primero, con el aviso de la bandeja. Tambien con el mapa de
+    otros mods que se sigue usando: la web dice fuera de ese."""
+    return (game in state.offmap_games or game in state.offmap_places) and (
+        can_build_map(game) or (map_for_other_mods(game) and can_rebuild_map(game)))
 
 
 def local_map_needed_text(game: str, nombre: str) -> str:

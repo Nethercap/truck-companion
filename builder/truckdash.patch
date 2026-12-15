@@ -681,19 +681,20 @@ index ece847d..200bcc7 100644
 +  return value;
 +}
 diff --git a/packages/clis/parser/game-files/def-parser.ts b/packages/clis/parser/game-files/def-parser.ts
-index 4094551..4b2853a 100644
+index 4094551..21ede15 100644
 --- a/packages/clis/parser/game-files/def-parser.ts
 +++ b/packages/clis/parser/game-files/def-parser.ts
-@@ -26,7 +26,7 @@ import type {
+@@ -26,7 +26,8 @@ import type {
  } from '@truckermudgeon/map/types';
  import type { JSONSchemaType } from 'ajv';
  import { logger } from '../logger';
 -import { convertSiiToJson } from './convert-sii-to-json';
++import { leerAlbumFlexible } from './album-flexible';
 +import { convertSiiToJson, siiText } from './convert-sii-to-json';
  import { parseModelPmg } from './model-pmg-parser';
  import { parsePrefabPpd } from './prefab-ppd-parser';
  import type { Entries } from './scs-archive';
-@@ -101,7 +101,18 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+@@ -101,7 +102,18 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
      p: (t: T, e: Entries) => U | undefined,
      m: Map<string, U & { dlcGuard: number }>,
    ) => {
@@ -713,7 +714,7 @@ index 4094551..4b2853a 100644
      const u = p(t, entries);
      if (u) {
        m.set(u.token, { ...u, dlcGuard });
-@@ -130,22 +141,54 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+@@ -130,22 +142,54 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
        dlcGuard = 0;
      }
  
@@ -779,7 +780,7 @@ index 4094551..4b2853a 100644
            countries.set(partialCountry.token, {
              ...partialCountry,
              truckSpeedLimits,
-@@ -234,29 +277,44 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+@@ -234,29 +278,44 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
        continue;
      }
  
@@ -847,7 +848,107 @@ index 4094551..4b2853a 100644
      }
    }
    logger.info('parsed', prefabs.size, 'prefab defs');
-@@ -309,12 +367,24 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+@@ -265,31 +324,62 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+   logger.info('parsed', models.size, 'building models');
+   logger.info('parsed', vegetation.size, 'vegetation models');
+ 
+-  const mileageTargets: Map<string, MileageTarget> = processMileageTargetJson(
+-    convertSiiToJson(
+-      'def/sign/mileage_targets.sii',
+-      entries,
+-      MileageTargetsSiiSchema,
+-    ),
+-  );
++  // Lo que sigue (carteles de distancia, album de fotos, logros y rutas de
++  // transporte especial) completa el mapa pero no lo arma: un archivo de un
++  // mod que no se puede leer se saltea con un aviso, como los de arriba, en
++  // vez de cortar el armado entero (build.log del 15-12, PL Rebuilding).
++  let mileageTargets = new Map<string, MileageTarget>();
++  try {
++    mileageTargets = processMileageTargetJson(
++      convertSiiToJson(
++        'def/sign/mileage_targets.sii',
++        entries,
++        MileageTargetsSiiSchema,
++      ),
++    );
++  } catch (err) {
++    logger.warn(
++      'skipping def/sign/mileage_targets.sii',
++      `(${deQuien(entries, 'def/sign/mileage_targets.sii')})`,
++      '- failed to parse/validate:',
++      err,
++    );
++  }
+   logger.info('parsed', mileageTargets.size, 'mileage targets');
+ 
+-  const defPhotoAlbum = Preconditions.checkExists(
+-    entries.directories.get('def/photo_album'),
+-  );
++  // El album solo da el nombre de cada mirador. Si el de un mod no se puede
++  // leer, se leen sus miradores como texto (leerAlbumFlexible); sin eso,
++  // quedan sin nombre.
+   const viewpoints = new Map<bigint, string>(); // item.uid to l10n token
+   let itemCount = 0;
+-  for (const f of defPhotoAlbum.files) {
++  const defPhotoAlbum = entries.directories.get('def/photo_album');
++  for (const f of defPhotoAlbum?.files ?? []) {
+     if (!/^(viewpoints|landmarks)\.sui$/.test(f)) {
+       continue;
+     }
+-    const json = convertSiiToJson(
+-      `def/photo_album/${f}`,
+-      entries,
+-      ViewpointsSiiSchema,
+-    );
+-    const items = json.photoAlbumItem;
+-    for (const val of Object.values(items)) {
++    const path = `def/photo_album/${f}`;
++    let items: { name: string; objectsUid: bigint[] }[];
++    try {
++      items = Object.values(
++        convertSiiToJson(path, entries, ViewpointsSiiSchema).photoAlbumItem,
++      );
++    } catch (err) {
++      try {
++        items = leerAlbumFlexible(
++          siiText(Preconditions.checkExists(entries.files.get(path)).read(), path),
++        ).map(i => ({ ...i, name: `@@${i.name}@@` }));
++      } catch {
++        items = [];
++      }
++      logger.warn(
++        'skipping',
++        path,
++        `(${deQuien(entries, path)})`,
++        `- failed to parse/validate; read ${items.length} viewpoints from its text instead:`,
++        err,
++      );
++    }
++    for (const val of items) {
+       itemCount++;
+       for (const uid of val.objectsUid) {
+         const token = val.name.replace(/(^@@)|(@@$)/g, '');
+@@ -302,25 +392,56 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+   const achievements = new Map<string, Achievement>();
+   for (const f of def.files) {
+     if (/^achievements\.(\w+\.)?sii$/.test(f)) {
+-      const json = convertSiiToJson(`def/${f}`, entries, AchievementsSiiSchema);
+-      processAchievementsJson(json).forEach((v, k) => achievements.set(k, v));
++      try {
++        const json = convertSiiToJson(`def/${f}`, entries, AchievementsSiiSchema);
++        processAchievementsJson(json).forEach((v, k) => achievements.set(k, v));
++      } catch (err) {
++        logger.warn(
++          'skipping',
++          `def/${f}`,
++          `(${deQuien(entries, `def/${f}`)})`,
++          '- failed to parse/validate:',
++          err,
++        );
++      }
+     }
+   }
    logger.info('parsed', achievements.size, 'achievements');
  
    const routes = new Map<string, Route>();
@@ -876,8 +977,35 @@ index 4094551..4b2853a 100644
 +  if (oversizeOfferData) {
      for (const f of def.files) {
        if (/^route\.(\w+\.)?sii$/.test(f)) {
-         processRouteJson(
-@@ -349,10 +419,10 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+-        processRouteJson(
+-          convertSiiToJson('def/route.sii', entries, RouteSiiSchema),
+-          oversizeOfferData,
+-        ).forEach((v, k) => routes.set(k, v));
++        try {
++          processRouteJson(
++            convertSiiToJson('def/route.sii', entries, RouteSiiSchema),
++            oversizeOfferData,
++          ).forEach((v, k) => routes.set(k, v));
++        } catch (err) {
++          logger.warn(
++            'skipping def/route.sii',
++            `(${deQuien(entries, 'def/route.sii')})`,
++            '- failed to parse/validate:',
++            err,
++          );
++        }
+       }
+     }
+     logger.info('parsed', routes.size, 'special transport routes');
+@@ -346,13 +467,18 @@ export function parseDefFiles(entries: Entries, application: 'ats' | 'eut2') {
+   };
+ }
+ 
++// De que .scs sale un archivo, para el aviso: el que gana entre los mods.
++function deQuien(entries: Entries, path: string): string {
++  return entries.files.get(path)?.scsSource ?? 'missing';
++}
++
  function parseIncludeOnlySii(siiPath: string, entries: Entries): string[] {
    logger.debug('parsing', siiPath, 'for @include directives');
    const f = Preconditions.checkExists(entries.files.get(siiPath));
@@ -891,7 +1019,7 @@ index 4094551..4b2853a 100644
    }
  
    return includeDirectiveCollector.collect(res.cst, 'def');
-@@ -370,7 +440,9 @@ function processCityJson(obj: CitySii) {
+@@ -370,7 +496,9 @@ function processCityJson(obj: CitySii) {
    return {
      token: token.split('.')[1],
      name: rawCity.cityName,
@@ -902,7 +1030,7 @@ index 4094551..4b2853a 100644
      countryToken: rawCity.country,
      population: rawCity.population ?? 0,
    };
-@@ -388,14 +460,14 @@ function processCountryJson(obj: CountrySii) {
+@@ -388,14 +516,14 @@ function processCountryJson(obj: CountrySii) {
    return {
      token: token.split('.')[2],
      name: rawCountry.name,
@@ -919,7 +1047,7 @@ index 4094551..4b2853a 100644
      secondaryTimeZones:
        rawCountry.secondaryTimeZoneArea?.map((area, i) => {
          const [minX, maxX, minY, maxY] = area;
-@@ -449,11 +521,15 @@ function processCompanyJson(
+@@ -449,11 +577,15 @@ function processCompanyJson(
    );
    if (editorFolder) {
      for (const f of editorFolder.files) {
@@ -940,7 +1068,7 @@ index 4094551..4b2853a 100644
        for (const [, entry] of Object.entries(city.companyDef)) {
          cityTokens.push(entry.city);
        }
-@@ -466,11 +542,19 @@ function processCompanyJson(
+@@ -466,11 +598,19 @@ function processCompanyJson(
      if (directionFolder) {
        const arr = direction === 'in' ? cargoInTokens : cargoOutTokens;
        for (const f of directionFolder.files) {
@@ -965,7 +1093,7 @@ index 4094551..4b2853a 100644
          for (const [, entry] of Object.entries(cargo.cargoDef)) {
            arr.push(entry.cargo);
          }
-@@ -530,11 +614,24 @@ function processFerryJson(obj: FerrySii, entries: Entries) {
+@@ -530,11 +670,24 @@ function processFerryJson(obj: FerrySii, entries: Entries) {
        logger.warn(`unknown dlc guard for ${dlc} (${f}); falling back to 0`);
        dlcGuard = 0;
      }
@@ -995,7 +1123,7 @@ index 4094551..4b2853a 100644
      const ferryConnection = json.ferryConnection;
      const key = Object.keys(ferryConnection)[0];
      // key is expected to be in form: "conn.source_token.dest_token"
-@@ -575,7 +672,7 @@ function processFerryJson(obj: FerrySii, entries: Entries) {
+@@ -575,7 +728,7 @@ function processFerryJson(obj: FerrySii, entries: Entries) {
    return {
      token,
      name: rawFerry.ferryName,
@@ -1004,7 +1132,7 @@ index 4094551..4b2853a 100644
      connections,
    };
  }
-@@ -589,9 +686,15 @@ function processPrefabJson(
+@@ -589,9 +742,15 @@ function processPrefabJson(
      return new Map();
    }
  
@@ -1021,7 +1149,7 @@ index 4094551..4b2853a 100644
    );
    const prefabs = new Map<string, PrefabDescription & { path: string }>();
    for (const [token, path] of prefabTuples) {
-@@ -600,7 +703,25 @@ function processPrefabJson(
+@@ -600,7 +759,25 @@ function processPrefabJson(
        logger.warn(`could not find prefab file for ${token}`);
        continue;
      }
@@ -1048,7 +1176,7 @@ index 4094551..4b2853a 100644
      if (ppd.mapPoints.some(p => p.type === 'polygon')) {
        // TODO figure out a way to get building footprint information for
        //  polygons in prefabs that look like buildings.
-@@ -1094,3 +1215,13 @@ function processMileageTargetJson(
+@@ -1094,3 +1271,13 @@ function processMileageTargetJson(
    }
    return mileageTargets;
  }
@@ -7131,3 +7259,155 @@ index 0000000..b3e11d1
 +export function texturaDelMaterial(texture: string | string[]): string {
 +  return Array.isArray(texture) ? texture[0] : texture;
 +}
+diff --git a/packages/clis/parser/game-files/album-flexible.ts b/packages/clis/parser/game-files/album-flexible.ts
+new file mode 100644
+index 0000000..e1931dd
+--- /dev/null
++++ b/packages/clis/parser/game-files/album-flexible.ts
+@@ -0,0 +1,40 @@
++// Los miradores de un def/photo_album/*.sui leidos como texto, sin el parser
++// de .sii: cada photo_album_item con la clave de su nombre y sus objects_uid[].
++//
++// El album solo le da al armador el nombre de cada mirador del mapa, y un mod
++// que trae su propio viewpoints.sui (con los del juego y los suyos) lo pisa
++// entero. El de PL Rebuilding 3.0.1 tiene algo que el parser no entiende
++// antes de un objects_uid[] (build.log del 15-12, Discord: "Build my map
++// fails"), y cortaba el armado. El juego lo lee linea por linea; el parser
++// junta las lineas, y un valor que falta se come la clave de la que sigue.
++// Asi se rescata lo que tenga la forma de siempre (la misma que lee
++// tools/build_viewpoints_ets2.py del repo de Truck Dash).
++
++export interface ItemDelAlbum {
++  // Sin las @@, como la deja el lector de siempre.
++  name: string;
++  objectsUid: bigint[];
++}
++
++// Strings primero, para que un // o un # adentro de uno no corte la linea.
++const COMENTARIO_O_STRING = /"(?:[^"\\\n]|\\.)*"|\/\*[\s\S]*?\*\/|(?:\/\/|#)[^\n]*/g;
++const ITEM =
++  /photo_album_item\s*:\s*album\.(?:viewpoints|landmarks)\.[0-9a-zA-Z_.]+\s*\{([^{}]*)\}/g;
++const NOMBRE = /(?:^|\s)name\s*:\s*"?@@([^"@\s]+)@@"?/;
++const UID = /objects_uid\s*\[\s*\d*\s*\]\s*:\s*0x([0-9a-fA-F]{1,16})\b/g;
++
++export function sinComentarios(texto: string): string {
++  return texto.replace(COMENTARIO_O_STRING, m => (m.startsWith('"') ? m : ''));
++}
++
++export function leerAlbumFlexible(texto: string): ItemDelAlbum[] {
++  const items: ItemDelAlbum[] = [];
++  for (const [, cuerpo] of sinComentarios(texto).matchAll(ITEM)) {
++    const nombre = NOMBRE.exec(cuerpo);
++    const uids = [...cuerpo.matchAll(UID)].map(u => BigInt('0x' + u[1]));
++    if (nombre && uids.length) {
++      items.push({ name: nombre[1], objectsUid: uids });
++    }
++  }
++  return items;
++}
+diff --git a/packages/clis/parser/game-files/tests/album-flexible.test.ts b/packages/clis/parser/game-files/tests/album-flexible.test.ts
+new file mode 100644
+index 0000000..61a4968
+--- /dev/null
++++ b/packages/clis/parser/game-files/tests/album-flexible.test.ts
+@@ -0,0 +1,100 @@
++import { leerAlbumFlexible, sinComentarios } from '../album-flexible';
++import { convertSiiToJson } from '../convert-sii-to-json';
++import type { Entries, FileEntry } from '../scs-archive';
++import { ViewpointsSiiSchema } from '../sii-schemas';
++
++function entradas(archivos: Record<string, string>): Entries {
++  return {
++    directories: { get: () => undefined },
++    files: {
++      get: (ruta: string): FileEntry | undefined =>
++        ruta in archivos
++          ? {
++              type: 'file',
++              hash: 0n,
++              scsSource: 'mod.scs',
++              read: () => Buffer.from(archivos[ruta], 'utf8'),
++            }
++          : undefined,
++    },
++  };
++}
++
++const delJuego = `photo_album_item : album.viewpoints.pocviitasaar
++{
++	name: "@@poc_cut_viitasaari@@"
++	dlc_id: dlc_north
++	objects_uid[]: 0x590B87B484000001
++	objects_uid[]: 0x590B87B484000002
++}
++photo_album_group : album.viewpoints.fi
++{
++	name: "@@pa_group_fi@@"
++	items[]: album.viewpoints.pocviitasaar
++}
++`;
++
++// Un valor que falta: el parser junta las lineas y la clave que sigue pasa a
++// ser el valor, como en el viewpoints.sui de PL Rebuilding 3.0.1 (build.log
++// del 15-12: "Expecting token of type --> RCurly <-- but found --> '[' <--"
++// despues de objects_uid).
++const delMod = `photo_album_item : album.viewpoints.pl_zamek
++{
++	name: "@@pl_vp_zamek@@"
++	dlc_id:
++	objects_uid[]: 0x590B87B484000000
++}
++`;
++
++describe('leerAlbumFlexible', () => {
++  it('lee lo mismo que el parser en un album que el parser entiende', () => {
++    const json = convertSiiToJson(
++      'def/photo_album/viewpoints.sui',
++      entradas({ 'def/photo_album/viewpoints.sui': delJuego }),
++      ViewpointsSiiSchema,
++    );
++    const item = json.photoAlbumItem['album.viewpoints.pocviitasaar'];
++    expect(leerAlbumFlexible(delJuego)).toEqual([
++      {
++        name: item.name.replace(/(^@@)|(@@$)/g, ''),
++        objectsUid: item.objectsUid,
++      },
++    ]);
++  });
++
++  it('rescata los miradores de un album que el parser no lee', () => {
++    const texto = delJuego + delMod;
++    expect(() =>
++      convertSiiToJson(
++        'def/photo_album/viewpoints.sui',
++        entradas({ 'def/photo_album/viewpoints.sui': texto }),
++        ViewpointsSiiSchema,
++      ),
++    ).toThrow();
++    expect(leerAlbumFlexible(texto)).toEqual([
++      {
++        name: 'poc_cut_viitasaari',
++        objectsUid: [0x590b87b484000001n, 0x590b87b484000002n],
++      },
++      { name: 'pl_vp_zamek', objectsUid: [0x590b87b484000000n] },
++    ]);
++  });
++
++  it('no toma lo comentado y deja los strings con // adentro', () => {
++    const texto = `# photo_album_item : album.viewpoints.viejo { name: "@@viejo@@" objects_uid[]: 0x1 }
++photo_album_item : album.landmarks.puente {
++	name: "@@lm_puente@@" // el puente
++	photo: "//material/ui/x.mat"
++	/* objects_uid[]: 0x2 */
++	objects_uid[0]: 0x3
++}
++photo_album_item : album.viewpoints.sin_objeto {
++	name: "@@sin_objeto@@"
++}
++`;
++    expect(sinComentarios('a: "x // y" // z')).toBe('a: "x // y" ');
++    expect(leerAlbumFlexible(texto)).toEqual([
++      { name: 'lm_puente', objectsUid: [3n] },
++    ]);
++  });
++});

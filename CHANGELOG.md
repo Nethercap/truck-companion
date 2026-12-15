@@ -4,6 +4,21 @@ Changes to the Truck Dash client, newest first. Each release on GitHub
 shows its own section from this file. The web app at trucksim-dash.com
 updates on its own and is not versioned here.
 
+## 1.5.52 (2026-12-15)
+
+- Build my map: a mod with a photo album file (viewpoints) that the map builder couldn't read
+  stopped the whole build, right after "parsed ... mileage targets". Poland Rebuilding 3.0.1 does
+  this, most likely because of a line with no value, which the game accepts. Now its viewpoints
+  are read from the text and the build goes on. The same goes for the mileage signs,
+  achievements and special transport routes of a mod: if one can't be read, the build log
+  names the file and the mod, and the map is built without it.
+- Build my map: a new option in Setup, "Keep using my built map when my mods change, until I
+  build it again". Changing any mod (even one that doesn't touch the map, like a traffic pack
+  update) made Truck Dash stop using the map you built until you built it again. With the
+  option on, it keeps the last map you built, Setup says it was built with other mods, and
+  "Build it again" makes a new one when you want. If the dashboard sees your truck off that map,
+  Truck Dash offers to build it again, as before.
+
 ## 1.5.51 (2026-12-08)
 
 - Build my map: roundabout prefabs are marked in the map you build (by the name of the prefab),

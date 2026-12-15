@@ -200,6 +200,14 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   y `EstiloMapa.kt`), y el armador lista esos road looks con sus carriles ("roads of N road
   looks have lanes of unknown type"): si alguno es de autopista, se clasifica en
   `getRoadType` del parche. El ruteo no cambia (`lane_speed` del cliente les da 50 km/h).
+- Un mapa armado sirve solo para su huella (juego, version y cada mod con su tamano y fecha):
+  cambiar cualquier mod lo dejaba sin usar. Con `keep_local_map` (casilla de Setup, apagada por
+  defecto; Discord 15-12) sigue el ultimo armado del juego (`map_in_use`, con `otherMods`), Setup
+  dice que es de otros mods y, si la web ve el camion fuera, ofrece armarlo de nuevo
+  (`needs_map_build`). Lo de `def/` que solo completa el mapa (album de miradores, carteles de
+  distancia, logros, rutas de transporte especial) no corta el armado: el `viewpoints.sui` de PL
+  Rebuilding 3.0.1 lo cortaba (build.log del 15-12), y un album que no se parsea se lee como texto
+  (`album-flexible.ts` del parche).
 - Armar de nuevo con los mismos mods ("Build it again" de Setup) no cambia la huella: para
   la web la version de los archivos es `build` del manifest, que el cliente manda en
   `fingerprint` (`local_maps_summary`; los mapas de antes no lo traen). Si cambia con la

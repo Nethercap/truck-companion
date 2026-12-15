@@ -76,6 +76,13 @@ as a separate program.
 - The `@include` lists in `def/` (cities, companies, cargo...) are read with
   the same 3nK de-obfuscation as the other `.sii` files, and one that still
   can't be read is skipped with a warning instead of stopping the build.
+- The files in `def/` that only add to the map (the photo album of
+  viewpoints, mileage signs, achievements, special transport routes) are
+  skipped with a warning naming the mod when they can't be read, instead of
+  stopping the build: the `viewpoints.sui` of Poland Rebuilding 3.0.1 did
+  (most likely a line with no value, which the game accepts because it reads
+  line by line). The viewpoints of an album that can't be parsed are read
+  from its text (`album-flexible.ts`), so they keep their names.
 - A translation file from a mod (`locale/*/local_module.*.sii`) that can't
   be read is skipped with a warning naming the mod, instead of stopping the
   build. One with German quotes („...“) instead of `"` did.

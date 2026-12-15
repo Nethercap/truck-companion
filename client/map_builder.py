@@ -166,6 +166,44 @@ def built_map(game: str, fp: str) -> dict | None:
     return man
 
 
+# Ajuste de Setup (settings.json): seguir con el ultimo mapa armado aunque cambien
+# los mods, hasta armarlo otra vez. La huella cambia con cualquier mod (tamano y
+# fecha de cada uno), y actualizar uno que no toca el mapa dejaba sin el mapa que
+# tardo minutos en armarse (Discord 15-12, "Build my map fails").
+KEEP_SETTING = "keep_local_map"
+
+
+def latest_built_map(game: str) -> dict | None:
+    """El ultimo mapa armado de ese juego (por "built"), para cualquier huella.
+    Ni un armado a medias ni el resto de un rearmado (.part, .old), ni uno de
+    otro formato (built_map)."""
+    try:
+        nombres = os.listdir(maps_dir())
+    except OSError:
+        return None
+    ultimo = None
+    for nombre in nombres:
+        if not nombre.startswith(f"{game}-") or nombre.endswith((".part", ".old")):
+            continue
+        man = built_map(game, nombre[len(game) + 1:])
+        if man and (ultimo is None or str(man.get("built", "")) > str(ultimo.get("built", ""))):
+            ultimo = man
+    return ultimo
+
+
+def map_in_use(game: str, fp: str, keep: bool) -> dict | None:
+    """El mapa armado para esa huella. Si no hay y la persona eligio seguir con
+    el suyo (KEEP_SETTING), el ultimo que armo, con "otherMods" para que Setup
+    diga que es de otros mods."""
+    man = built_map(game, fp)
+    if man or not keep:
+        return man
+    man = latest_built_map(game)
+    if man:
+        man["otherMods"] = True
+    return man
+
+
 def prune_old_maps(game: str, keep: str, max_keep: int = 2):
     """Cada mapa armado pesa ~100 MB: se quedan los ultimos de cada juego."""
     try:

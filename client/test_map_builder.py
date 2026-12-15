@@ -103,6 +103,62 @@ def test_un_mapa_a_medias_no_cuenta(tmp_path, monkeypatch):
     assert map_builder.built_map("ats", "abc") is None
 
 
+def test_con_keep_local_map_sigue_el_ultimo_mapa_armado(tmp_path, monkeypatch):
+    """Discord 15-12: cambiar un mod que no toca el mapa cambia la huella. Con el
+    ajuste se usa el ultimo armado del juego, marcado; sin el, como antes. Ni un
+    armado a medias, ni el resto de un rearmado, ni otro formato, ni otro juego."""
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    maps = tmp_path / "TruckDash" / "maps"
+    assert map_builder.map_in_use("ats", "zzz", keep=True) is None
+
+    def armado(nombre, fp, built, formato=None):
+        carpeta = maps / nombre
+        carpeta.mkdir(parents=True)
+        (carpeta / "manifest.json").write_text(json.dumps({
+            "format": map_builder.map_format("ats") if formato is None else formato,
+            "fingerprint": fp, "built": built}))
+    armado("ats-aaa", "aaa", "2026-12-01T10:00:00")
+    armado("ats-bbb", "bbb", "2026-12-10T10:00:00")
+    armado("ats-ccc", "ccc", "2026-12-14T10:00:00", formato=1)
+    armado("ats-ddd.old", "ddd", "2026-12-14T11:00:00")
+    armado("ets2-eee", "eee", "2026-12-15T10:00:00", formato=map_builder.map_format("ets2"))
+    (maps / "ats-fff.part").mkdir()
+
+    assert map_builder.map_in_use("ats", "zzz", keep=False) is None
+    man = map_builder.map_in_use("ats", "zzz", keep=True)
+    assert man["fingerprint"] == "bbb" and man["otherMods"] is True
+    assert man["dir"] == str(maps / "ats-bbb")
+    # El de estos mods gana aunque haya uno mas nuevo
+    man = map_builder.map_in_use("ats", "aaa", keep=True)
+    assert man["fingerprint"] == "aaa" and "otherMods" not in man
+
+
+def test_el_album_de_un_mod_que_no_se_lee_queda_en_una_linea_con_su_mod():
+    """build.log del 15-12 (PL Rebuilding 3.0.1): el armador ya no se corta en el
+    album de fotos; lee los miradores del texto y avisa en una linea con el mod."""
+    texto = """\
+✖ error parsing def/photo_album/viewpoints.sui
+✖ \tobjects_uid[]: 0x590B87B484000000
+}
+✖ [ { MismatchedTokenException: Expecting token of type --> RCurly <-- but found --> '[' <--
+      at RecognizerEngine2.consumeInternalError (file:///C:/x/parser.mjs:15113:33)
+    token:
+     { image: '[',
+       startLine: 7,
+       endLine: 7 } } ]
+⚠ skipping def/photo_album/viewpoints.sui (223_z1_PL_Rebuilding_3.0.1_def_4b2f41cf.scs) - failed to \
+parse/validate; read 412 viewpoints from its text instead: Error
+    at convertSiiToJson (file:///C:/x/parser.mjs:26808:11)
+i parsed 412 viewpoints and photo trophies
+"""
+    assert _compactar(texto) == [
+        "⚠ skipping def/photo_album/viewpoints.sui (223_z1_PL_Rebuilding_3.0.1_def_4b2f41cf.scs) - failed to "
+        "parse/validate; read 412 viewpoints from its text instead: Error; MismatchedTokenException: Expecting "
+        "token of type --> RCurly <-- but found --> '[' <-- (line 7: objects_uid[]: 0x590B87B484000000)",
+        "i parsed 412 viewpoints and photo trophies",
+    ]
+
+
 def test_el_formato_va_por_juego(tmp_path, monkeypatch):
     """Las terminales de bus (3) y los iconos con la textura desde la raiz (4)
     son solo de ETS2: un mapa de ATS armado con el formato 2 sigue sirviendo, y
