@@ -335,6 +335,8 @@ const ESCENARIOS = {
     await m.paso('apariencia', ['desvanecer', false]);
     await m.paso('miniHud', ['fuelPct', true]);
     await m.paso('miniHud', ['cruise', false]);
+    chequear(m.nav().relojMiniHud == null, 'reloj del juego en el mini-HUD sin elegirlo');
+    await m.paso('miniHud', ['gameClock', true]);
     await m.paso('reloj', ['12']);
     await m.paso('moneda', ['off']);
     await m.paso('rutaEnVivo', [false]);
@@ -344,6 +346,7 @@ const ESCENARIOS = {
     chequear(a.baseReal === false && a.desvanecerBotones === false && a.liviano === true && a.livianoSinRuteo === true, 'base o liviano');
     chequear(a.reloj === '12' && a.moneda === 'off' && a.rutaEnVivo === false, 'reloj, moneda o ruta en vivo');
     chequear(a.miniHud.find((x) => x.id === 'fuelPct').activo && !a.miniHud.find((x) => x.id === 'cruise').activo, 'mini-HUD');
+    chequear(a.miniHud.find((x) => x.id === 'gameClock').activo && m.nav().relojMiniHud === 'Game time', `reloj del juego en el mini-HUD: ${m.nav().relojMiniHud}`);
     chequear(m.nav().hora12 === true && m.nav().zoomNav === 11.5, 'la navegacion no se entero');
     const guardado = m.guardado.truckdash_settings;
     chequear(guardado && /"liteMode":true/.test(guardado) && /"routeColor":"#4caf50"/.test(guardado), `guardado: ${guardado}`);

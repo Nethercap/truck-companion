@@ -104,6 +104,8 @@ data class EstadoNav(
     val hora12: Boolean = false,
     /** Lo que se eligio en Ajustes para el mini-HUD, ya en texto. */
     val miniHud: List<String> = emptyList(),
+    /** El titulo del reloj del juego en el mini-HUD, si se eligio; null si no. */
+    val relojMiniHud: String? = null,
     val sesion: TotalesSesion? = null,
     /** Lo que dibuja el panel Moderno (ui/TableroModerno.kt). */
     val tablero: TableroNav? = null,
@@ -427,6 +429,7 @@ internal fun parsearNavegacion(texto: String): EstadoNav? {
         pagoTrabajo = d.texto("pagoTrabajo"),
         hora12 = d.logico("hora12") ?: false,
         miniHud = d.lista("miniHud")?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(),
+        relojMiniHud = d.texto("relojMiniHud"),
         sesion = d.objeto("sesion")?.let {
             TotalesSesion(pares(it.lista("filas")), it.logico("hayAlgo") ?: false, it.texto("reiniciar").orEmpty())
         },

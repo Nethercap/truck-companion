@@ -735,6 +735,28 @@ test('gameClockFromMinutes: time_abs del SDK a dia de la semana y hora', () => {
   assert.equal(gameClockFromMinutes(-5), null);
 });
 
+test('gameClockText: el dia en el idioma elegido y la hora, o la hora sola sin Intl', () => {
+  const { gameClockText } = require('./pure.js');
+  const martes = 1440 + 917; // martes 15:17
+  assert.equal(gameClockText(martes, 'en', false), 'Tue 15:17');
+  assert.equal(gameClockText(martes, 'en', true), 'Tue 3:17 PM');
+  assert.equal(gameClockText(martes, 'es', false), 'mar 15:17');
+  // Tres semanas despues es el mismo martes.
+  assert.equal(gameClockText(martes + 1440 * 21, 'en', false), 'Tue 15:17');
+  assert.equal(gameClockText(null, 'en', false), null);
+  assert.equal(gameClockText(-5, 'en', false), null);
+  // Un idioma que Intl no acepta no rompe el tick: queda la hora.
+  assert.equal(gameClockText(martes, 'no es un idioma!', false), '15:17');
+  // Sin Intl (QuickJS en la app nativa), la hora sola.
+  const intl = globalThis.Intl;
+  try {
+    delete globalThis.Intl;
+    assert.equal(gameClockText(martes, 'en', false), '15:17');
+  } finally {
+    globalThis.Intl = intl;
+  }
+});
+
 test('timeScale: mediana de lo medido, y null hasta tener dos muestras', () => {
   const ts = createTimeScale({ minSampleSeconds: 30 });
   ts.push(1000, 0);

@@ -93,7 +93,7 @@ GUIDE_TEXT.de = {
 <h3>Reiter Anzeigen</h3>
 <p>Tacho, Drehzahlmesser mit Gang, Tankbalken, Kilometerstand und Reichweite.</p>
 <h3>Mini-HUD</h3>
-<p>Blende das Panel mit dem Knopf mit den drei Strichen aus und die Karte füllt den ganzen Bildschirm; Geschwindigkeit und Tempolimit bleiben in einer Ecke. In den Einstellungen wählst du, was das Mini-HUD noch zeigt: Tank, Reichweite, ETA, Reststrecke, nächste Ruhepause mit Müdigkeit, Tempomat und Navi-Anweisungen.</p>`,
+<p>Blende das Panel mit dem Knopf mit den drei Strichen aus und die Karte füllt den ganzen Bildschirm; Geschwindigkeit und Tempolimit bleiben in einer Ecke. In den Einstellungen wählst du, was das Mini-HUD noch zeigt: Tank, Reichweite, ETA, Reststrecke, nächste Ruhepause mit Müdigkeit, Tempomat, Navi-Anweisungen sowie Wochentag und Uhrzeit im Spiel.</p>`,
     dash: `
 <p>Der Tacho-Knopf in der oberen Leiste öffnet ein Armaturenbrett im Vollbild:</p>
 <ul>
@@ -376,7 +376,7 @@ GUIDE_TEXT.fr = {
 <h3>Onglet Cadrans</h3>
 <p>Compteur de vitesse, compte-tours avec le rapport engagé, jauge de carburant, compteur kilométrique et autonomie.</p>
 <h3>Mini-HUD</h3>
-<p>Masque le panneau avec le bouton à trois traits et la carte prend tout l'écran ; ta vitesse et la limitation restent dans un coin. Dans les Paramètres tu choisis ce que le mini-HUD affiche en plus : carburant, autonomie, ETA, distance restante, prochaine pause avec la fatigue, régulateur et indications du GPS.</p>`,
+<p>Masque le panneau avec le bouton à trois traits et la carte prend tout l'écran ; ta vitesse et la limitation restent dans un coin. Dans les Paramètres tu choisis ce que le mini-HUD affiche en plus : carburant, autonomie, ETA, distance restante, prochaine pause avec la fatigue, régulateur, indications du GPS et le jour et l'heure du jeu.</p>`,
     dash: `
 <p>Le bouton compteur de la barre du haut ouvre un tableau de bord en plein écran :</p>
 <ul>
@@ -659,7 +659,7 @@ GUIDE_TEXT.pt = {
 <h3>Aba Painel</h3>
 <p>Velocímetro, conta-giros com a marcha, barra de combustível, hodômetro e autonomia.</p>
 <h3>Mini-HUD</h3>
-<p>Esconda o painel com o botão de três linhas e o mapa ocupa a tela toda; a velocidade e o limite ficam num canto. Nas Configurações você escolhe o que mais o mini-HUD mostra: combustível, autonomia, ETA, distância restante, próximo descanso com a fadiga, piloto automático e instruções do GPS.</p>`,
+<p>Esconda o painel com o botão de três linhas e o mapa ocupa a tela toda; a velocidade e o limite ficam num canto. Nas Configurações você escolhe o que mais o mini-HUD mostra: combustível, autonomia, ETA, distância restante, próximo descanso com a fadiga, piloto automático, instruções do GPS e o dia e a hora do jogo.</p>`,
     dash: `
 <p>O botão de velocímetro na barra de cima abre um painel de instrumentos em tela cheia:</p>
 <ul>
@@ -942,7 +942,7 @@ GUIDE_TEXT.pl = {
 <h3>Karta Zegary</h3>
 <p>Prędkościomierz, obrotomierz z biegiem, pasek paliwa, licznik i zasięg.</p>
 <h3>Mini-HUD</h3>
-<p>Ukryj panel przyciskiem z trzema kreskami, a mapa zajmie cały ekran; prędkość i ograniczenie zostaną w rogu. W Ustawieniach wybierasz, co jeszcze pokazuje mini-HUD: paliwo, zasięg, ETA, pozostały dystans, następny odpoczynek ze zmęczeniem, tempomat i wskazówki GPS.</p>`,
+<p>Ukryj panel przyciskiem z trzema kreskami, a mapa zajmie cały ekran; prędkość i ograniczenie zostaną w rogu. W Ustawieniach wybierasz, co jeszcze pokazuje mini-HUD: paliwo, zasięg, ETA, pozostały dystans, następny odpoczynek ze zmęczeniem, tempomat, wskazówki GPS oraz dzień i godzinę w grze.</p>`,
     dash: `
 <p>Przycisk z prędkościomierzem na górnym pasku otwiera deskę rozdzielczą na pełnym ekranie:</p>
 <ul>
@@ -1225,7 +1225,7 @@ GUIDE_TEXT.tr = {
 <h3>Göstergeler sekmesi</h3>
 <p>Hız göstergesi, vitesle birlikte devir saati, yakıt çubuğu, kilometre sayacı ve menzil.</p>
 <h3>Mini-HUD</h3>
-<p>Paneli üç çizgili düğmeyle gizle, harita tüm ekranı kaplasın; hızın ve hız sınırı bir köşede kalır. Mini-HUD'un başka neler göstereceğini Ayarlar'da seçersin: yakıt, menzil, varış süresi, kalan mesafe, yorgunlukla sonraki mola, hız sabitleyici ve GPS yönlendirmeleri.</p>`,
+<p>Paneli üç çizgili düğmeyle gizle, harita tüm ekranı kaplasın; hızın ve hız sınırı bir köşede kalır. Mini-HUD'un başka neler göstereceğini Ayarlar'da seçersin: yakıt, menzil, varış süresi, kalan mesafe, yorgunlukla sonraki mola, hız sabitleyici, GPS yönlendirmeleri ve oyundaki gün ve saat.</p>`,
     dash: `
 <p>Üst çubuktaki gösterge düğmesi tam ekran bir gösterge paneli açar:</p>
 <ul>
@@ -1508,7 +1508,7 @@ GUIDE_TEXT.ru = {
 <h3>Вкладка «Приборы»</h3>
 <p>Спидометр, тахометр с передачей, полоса топлива, одометр и запас хода.</p>
 <h3>Мини-HUD</h3>
-<p>Скройте панель кнопкой с тремя полосками, и карта займёт весь экран; скорость и ограничение останутся в углу. В настройках вы выбираете, что ещё показывает мини-HUD: топливо, запас хода, ETA, оставшееся расстояние, следующий отдых с усталостью, круиз-контроль и подсказки GPS.</p>`,
+<p>Скройте панель кнопкой с тремя полосками, и карта займёт весь экран; скорость и ограничение останутся в углу. В настройках вы выбираете, что ещё показывает мини-HUD: топливо, запас хода, ETA, оставшееся расстояние, следующий отдых с усталостью, круиз-контроль, подсказки GPS и день и время в игре.</p>`,
     dash: `
 <p>Кнопка со спидометром на верхней панели открывает панель приборов на весь экран:</p>
 <ul>

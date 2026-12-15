@@ -266,6 +266,9 @@ function navegacion() {
     pagoTrabajo: lastData && lastData.jobIncome ? moneyLine(lastData.jobIncome, lastData.game) : null,
     hora12: hour12(),
     miniHud: lineasMiniHud(lastData),
+    // El dia y la hora del juego en el mini-HUD (Ajustes): el titulo, y Kotlin pone el dia
+    // con sus textos (QuickJS no tiene Intl, ver gameClockText) y la hora de la telemetria.
+    relojMiniHud: miniHudSettings.gameClock ? t('gameClock') : null,
     sesion: totalesDeSesion(),
     tablero: tableroModerno(),
   };
@@ -806,7 +809,7 @@ function ajustesNav() {
     desvanecerBotones: fadeButtons,
     mantenerBrujula: keepCompass,
     rutaEnVivo: liveShareRoute,
-    miniHud: [['fuelPct', 'fuel'], ['fuelRange', 'range'], ['eta', 'etaGame'], ['distance', 'distanceLeft'], ['cruise', 'cruiseControl'], ['rest', 'nextRest']]
+    miniHud: [['fuelPct', 'fuel'], ['fuelRange', 'range'], ['eta', 'etaGame'], ['distance', 'distanceLeft'], ['cruise', 'cruiseControl'], ['rest', 'nextRest'], ['gameClock', 'gameClock']]
       .map(([id, k]) => ({ id, label: t(k), activo: !!miniHudSettings[id] })),
     dlcAuto,
     dlcEstado: detectado.length ? `${t('dlcDetected')} ${detectado.join(' · ')}` : t('dlcAutoWaiting'),
