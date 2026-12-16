@@ -559,7 +559,10 @@ function avisoDeVersion() {
 // uno creeria, o que es aproximada. Sin ellos se lee como un destino equivocado.
 function avisoDeRuta(r) {
   if (!r) return null;
-  if (r.offMap) return t('routeOffMap').replace('{name}', r.offMap.name || r.offMap);
+  // En la zona de un evento del juego (Winterland), o un trabajo a su ciudad: ningun mapa
+  // la tiene (gameEventAreaAt, gameEventCity en pure.js).
+  if (r.eventArea) return t('routeInEventArea').replace('{name}', r.eventArea);
+  if (r.offMap) return t(r.event ? 'routeOffMapEvent' : 'routeOffMap').replace('{name}', r.offMap.name || r.offMap);
   // approxKey: el bus sin terminal, la empresa que el mapa no tiene o la que el juego
   // no dijo (approxNoticeKey en pure.js).
   const textos = [r.pickup || null, r.approxKey ? t(r.approxKey) : null, r.dlc ? t('dlcRouteNotice') : null].filter(Boolean);
@@ -569,7 +572,7 @@ function avisoDeRuta(r) {
 // La proxima parada propia del resumen (#routeStop en la web): el nombre, los km y la llegada
 // (nextStopText) y el boton para saltearla.
 function paradaDelResumen(r) {
-  if (!r || r.dismissed || r.offMap || r.saveHint || !waypoints.length) return null;
+  if (!r || r.dismissed || r.offMap || r.eventArea || r.saveHint || !waypoints.length) return null;
   const wp = waypoints[0];
   return {
     nombre: t('routeNextStop').replace('{name}', wp.label || `${t('waypoint')} 1`),

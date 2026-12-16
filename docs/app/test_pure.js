@@ -3807,6 +3807,39 @@ test('offMapJobPlace: trabajo a un lugar que no esta en el mapa (Brackenreach, 1
   assert.equal(offMapJobPlace(null, null, true), null);
 });
 
+test('gameEventAreaAt y gameEventCity: Winterland, el evento de Navidad (16-12)', () => {
+  const { gameEventAreaAt, gameEventCity, GAME_EVENT_AREAS } = require('./pure.js');
+  // la caja de map/europe.external.sii y map/usa.external.sii (iguales en los dos juegos)
+  assert.equal(gameEventAreaAt({ x: -160000, z: 124000 }).name, 'Winterland');
+  assert.equal(gameEventAreaAt({ x: -164000, z: 120000 }).name, 'Winterland');
+  // un poco afuera de la caja (el portal, la calle de entrada) todavia cuenta
+  assert.equal(gameEventAreaAt({ x: -164900, z: 128900 }).name, 'Winterland');
+  // mas alla del margen, o en el mapa de siempre, no
+  assert.equal(gameEventAreaAt({ x: -165100, z: 124000 }), null);
+  assert.equal(gameEventAreaAt({ x: -160000, z: 129100 }), null);
+  assert.equal(gameEventAreaAt({ x: -104665, z: 7299 }), null);
+  assert.equal(gameEventAreaAt({ x: 0, z: 0 }), null);
+  // sin posicion o con un dato roto
+  assert.equal(gameEventAreaAt(null), null);
+  assert.equal(gameEventAreaAt({ x: NaN, z: 124000 }), null);
+  assert.equal(gameEventAreaAt({ x: -160000 }), null);
+  // la ciudad del evento (def/city.xmas2023.sii)
+  assert.equal(gameEventCity('x_village').name, 'Winterland');
+  assert.equal(gameEventCity('berlin'), null);
+  assert.equal(gameEventCity(''), null);
+  assert.equal(gameEventCity(undefined), null);
+  // otra lista (el evento siguiente)
+  const otra = [{ name: 'Otro', cities: ['h_town'], minX: 0, maxX: 10, minZ: 0, maxZ: 10 }];
+  assert.equal(gameEventAreaAt({ x: 5, z: 5 }, otra).name, 'Otro');
+  assert.equal(gameEventCity('h_town', otra).name, 'Otro');
+  assert.equal(gameEventCity('x_village', otra), null);
+  // cada zona con nombre, ciudades y una caja que no esta al reves
+  for (const a of GAME_EVENT_AREAS) {
+    assert.ok(a.name && a.cities.length);
+    assert.ok(a.minX < a.maxX && a.minZ < a.maxZ);
+  }
+});
+
 test('hasJobDestination: un trabajo terminado sin evento no deja la ruta al destino (16-10)', () => {
   const { hasJobDestination } = require('./pure.js');
   const trabajo = { game: 'ats', citySrc: 'Reno', cityDst: 'Sacramento', companyDstId: 'wal_food',
@@ -3842,6 +3875,11 @@ test('noRouteReason: sin trabajo, la ruta del GPS del juego se explica en vez de
   assert.equal(noRouteReason({ hasTarget: true, hasRoute: false, routing: 'off' }), 'routing_off');
   assert.equal(noRouteReason({ hasTarget: true, hasRoute: false, routing: 'ready' }), null);
   assert.equal(noRouteReason({ hasTarget: true, hasRoute: true, routing: 'failed' }), null);
+  // En la zona de un evento del juego (Winterland): ni el trabajo ni los km del GPS del
+  // juego sirven para buscar ruta o empresas; se dice donde esta.
+  assert.equal(noRouteReason({ hasTarget: true, hasRoute: false, gameRouteKm: 12, eventArea: true }), 'event_area');
+  assert.equal(noRouteReason({ hasTarget: false, hasRoute: false, gameRouteKm: 0, eventArea: true }), 'event_area');
+  assert.equal(noRouteReason({ hasTarget: false, hasRoute: false, gameRouteKm: 312.4, eventArea: false }), 'game_gps');
 });
 
 test('routeGraphRetryDue: el grafo que no bajo se vuelve a pedir, cada vez mas espaciado (beta 0.2.1, 11-11)', () => {
