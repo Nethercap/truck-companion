@@ -4,6 +4,12 @@ Changes to the Truck Dash client, newest first. Each release on GitHub
 shows its own section from this file. The web app at trucksim-dash.com
 updates on its own and is not versioned here.
 
+## Unreleased
+
+- Build my map: the map you build also marks the traffic lights and level crossings of each
+  junction, so the dashboard shows the next one under the turn ("Traffic light in 200 m"), as it
+  does with the maps it downloads.
+
 ## 1.5.52 (2026-12-15)
 
 - Build my map: a mod with a photo album file (viewpoints) that the map builder couldn't read

@@ -53,7 +53,8 @@ def test_prefabs_un_color_por_prefab_distinto_de_los_vecinos(tmp_path):
     prefab = [7, 7, 7, 9, 0, 4, 0]
     ruta = tmp_path / "g-prefabs.bin"
     stats = write_prefabs(nodos, aristas, prefab, str(ruta))
-    assert stats == {"aristas": 7, "de_prefab": 5, "prefabs": 3, "colores": 2, "de_rotonda": 0}
+    assert stats == {"aristas": 7, "de_prefab": 5, "prefabs": 3, "colores": 2, "de_rotonda": 0,
+                     "semaforos": 0, "pasos_a_nivel": 0}
     buf = ruta.read_bytes()
     assert buf[:4] == b"TDPF"
     assert struct.unpack_from("<III", buf, 4) == (1, 7, 7)

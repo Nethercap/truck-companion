@@ -103,7 +103,7 @@ function loadSettings() {
   return {};
 }
 function currentSettings() {
-  return { miniHud: miniHudSettings, routeColor, atsMod, atsVersion, ets2Version, ets2Mod, liveShareEnabled, hideOtherPlayers, useImperial, routeProfile, modsAuto, nav3d, currency: currencyPref, customButtons, liteMode, liteNoRouting, realBase, darkButtons, fadeButtons, keepCompass, mapDash, btnLayout, layoutGrid, navZoom, navZoomAuto, truckSize, clockFormat, routeSummaryMin, voiceOn, voiceByLang, voiceTiming, liveShareRoute, dlcOff, dlcAuto, navEveryExit, restWarnMin, showTmpPlayers };
+  return { miniHud: miniHudSettings, routeColor, atsMod, atsVersion, ets2Version, ets2Mod, liveShareEnabled, hideOtherPlayers, useImperial, routeProfile, modsAuto, nav3d, currency: currencyPref, customButtons, liteMode, liteNoRouting, realBase, darkButtons, fadeButtons, keepCompass, mapDash, btnLayout, layoutGrid, navZoom, navZoomAuto, truckSize, clockFormat, routeSummaryMin, voiceOn, voiceByLang, voiceTiming, liveShareRoute, dlcOff, dlcAuto, navEveryExit, navSignals, restWarnMin, showTmpPlayers };
 }
 // Solo se escribe lo que cambio ESTA pestana desde que cargo (o desde que
 // guardo por ultima vez): escribir todo lo que tiene en memoria hacia que una
@@ -197,6 +197,9 @@ let routeProfile = _savedSettings.routeProfile || 'fastest'; // 'fastest' (como 
 // carril de desaceleracion, everyExitKeepSide en pure.js). Apagado por
 // defecto: el juego no los dice y suman 13 a 18 % de avisos (Discord, 19-10).
 let navEveryExit = !!_savedSettings.navEveryExit;
+// Semaforos y pasos a nivel adelante en la ruta, abajo del giro (16-12,
+// findSignalsAhead). Prendido por defecto: solo se ven, sin voz.
+let navSignals = _savedSettings.navSignals !== false;
 // DLC de mapa destildados por juego ({ ats: ['co'], ets2: [] }): las rutas
 // evitan sus caminos (ver dlcBlockedGuards en pure.js). Se guarda lo
 // destildado y no lo tildado, asi un DLC nuevo arranca prendido.
@@ -488,6 +491,7 @@ function initSettingsUi() {
   document.getElementById('setRouteFastest').checked = routeProfile !== 'shortest';
   document.getElementById('setRouteShortest').checked = routeProfile === 'shortest';
   document.getElementById('setEveryExit').checked = navEveryExit;
+  document.getElementById('setNavSignals').checked = navSignals;
   document.getElementById('setLiveShare').checked = liveShareEnabled;
   document.getElementById('setLiveShareRoute').checked = liveShareRoute;
   document.getElementById('setTmpPlayers').checked = showTmpPlayers;
@@ -812,6 +816,10 @@ document.getElementById('setVoiceTest').addEventListener('click', () => {
 });
 document.getElementById('setEveryExit').addEventListener('change', (e) => {
   navEveryExit = e.target.checked;
+  saveSettings();
+});
+document.getElementById('setNavSignals').addEventListener('change', (e) => {
+  navSignals = e.target.checked;
   saveSettings();
 });
 document.getElementById('setDarkButtons').addEventListener('change', (e) => {
@@ -3661,6 +3669,9 @@ async function loadRoutePrefabs(base, v, game, decoded, graph, local) {
     if (data && currentGame === game && routeGraph === graph) {
       graph.edgePrefab = data;
       graph.edgeRoundabout = decodePrefabRoundabouts(buf, decoded.n, decoded.ne);
+      // Semaforos y pasos a nivel (decodePrefabSignals, desde el 16-12):
+      // findSignalsAhead. No cambian la ruta.
+      graph.edgeSignals = decodePrefabSignals(buf, decoded.n, decoded.ne);
       currentRouteTarget = null; routeForcedReason = 'road_data';
     }
   } catch (e) { /* sin el archivo: uTurnPairs, como antes */ }
@@ -5395,6 +5406,9 @@ const navManeuverState = {};
 // giros: lo que muestran el panel y el overlay cuando el giro es seguir derecho.
 const navQuietLanesState = {};
 let navQuietLanes = null;
+// Semaforos y pasos a nivel que se muestran (findSignalsAhead, createSignalWatch).
+const navSignalWatch = createSignalWatch();
+let navSignalsNow = [];
 let routeBehind = []; // ultimos puntos de la ruta ya recorridos (ver trimRouteBehindTruck)
 // Cuanto: un cruce entero (hasta 100 m) mas el tramo de entrada (60 m), medido
 // en metros y no en puntos (ver trimRouteBehind); el tope de puntos es para
@@ -5806,6 +5820,27 @@ function findQuietLanes() {
   return q ? { kind: 'lanes', direction: null, node: q.node, distanceMeters: q.distanceMeters, lanes: q.lanes } : null;
 }
 
+// Semaforos y pasos a nivel adelante en la ruta (routeSignalsAhead en
+// pure.js, del -prefabs.bin: graph.edgeSignals), lo que se muestra de ellos
+// (createSignalWatch) con los metros a la escala del juego, como los giros.
+// [] sin el archivo, sin ruta o con el ajuste apagado.
+function findSignalsAhead(speedKmh) {
+  const data = routeGraph && routeGraph.edgeSignals;
+  if (!navSignals || !data || !currentRouteWorldPoints || currentRouteWorldPoints.length < 2) {
+    navSignalWatch.reset();
+    return [];
+  }
+  const pts = routeBehind.length ? routeBehind.concat(currentRouteWorldPoints) : currentRouteWorldPoints;
+  const lista = routeSignalsAhead(pts, routeBehind.length, NAV_SIGNAL_MAX_M, (desde, hasta) => {
+    const d = routeGraph.dirEdge(desde, hasta);
+    return d === -1 ? null : signalsForEdge(data, routeGraph.adjEdge[d], routeGraph.adjRev[d]);
+  });
+  return navSignalWatch.next(lista, speedKmh).map((s) => ({
+    kind: s.kind,
+    meters: gameScale().routeMeters(currentRouteFull, currentRouteWorldPoints, s.distanceMeters),
+  }));
+}
+
 // El primer paso del cruce cuyos carriles cumplen `accept` (ver laneGuidanceAt).
 function laneRecordAt(pts, i, iEnd, accept) {
   if (!routeLanes || !routeGraph) return null;
@@ -5859,6 +5894,9 @@ const PIP_CSS = `
   .giro { font-size: clamp(1rem, 6.5vw, 2.4rem); font-weight: 700; line-height: 1.15; flex: 1; display: flex;
     flex-direction: column; justify-content: center; }
   .giro .navNext { display: block; font-size: 0.5em; font-weight: 400; color: #9aa4b2; margin-top: 0.2rem; }
+  .giro .navSignals { display: flex; flex-wrap: wrap; gap: 0.2rem 0.7rem; margin-top: 0.25rem; font-size: 0.5em; font-weight: 600; }
+  .giro .navSignal { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .giro .navSignal.rail { color: #fbbf24; }
   .fila { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; font-variant-numeric: tabular-nums; }
   .vel b { font-size: clamp(1.1rem, 7vw, 2.2rem); }
   .vel span { color: #9aa4b2; font-size: 0.8rem; margin-left: 0.2rem; }
@@ -6626,6 +6664,7 @@ function navPanelHtml(turn) {
   const parts = navTurnParts(turn);
   if (!parts) return escapeHtml(noRouteText());
   return escapeHtml(parts.text) + lanesHtml(navLanesFor(turn))
+    + signalsHtml(navSignalsNow, { t, imperial: useImperial, lang: currentLang })
     + (parts.next ? `<span class="navNext">${escapeHtml(parts.next)}</span>` : '');
 }
 
@@ -7590,6 +7629,8 @@ function updateMap(position, game, gameHeadingDeg, sample = null) {
   // donde no sirven todos los carriles: abajo de "Continue straight", sin voz.
   navQuietLanes = guiando || obsOverlayOn
     ? stabilizeManeuver(navQuietLanesState, giroAhora || turn ? null : findQuietLanes(), NAV_TURN_DEBOUNCE_TICKS) : null;
+  // Semaforos y pasos a nivel cerca, abajo del giro (navPanelHtml): solo se ven.
+  navSignalsNow = guiando ? findSignalsAhead(Math.abs(Number(sample && sample.speedKmh) || 0)) : [];
   if (turn) {
     turnLog.push(turn, () => ({
       t: Date.now(), truck: [position.x, position.z], text: (navTurnParts(turn) || {}).text,
