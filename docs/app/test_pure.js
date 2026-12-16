@@ -2028,6 +2028,27 @@ test('signalsHtml: el texto de cada uno con su distancia, en el idioma de la pag
   assert.equal(signalsHtml([], { t }), '');
 });
 
+test('navHudSignals: lo que va a los overlays, con los metros de a 10 y el texto ya armado', () => {
+  const { navHudSignals, signalsHtml } = require('./pure.js');
+  const textos = { navSignalLight: (d) => 'Traffic light in ' + d, navSignalRail: (d) => 'Level crossing in ' + d };
+  const t = (k, d) => textos[k](d);
+  const opts = { t, imperial: false, lang: 'en' };
+  assert.deepEqual(navHudSignals([{ kind: 'light', meters: 183.4 }, { kind: 'rail', meters: 2404 }], opts), [
+    { kind: 'light', meters: 180, text: 'Traffic light in 200 m' },
+    { kind: 'rail', meters: 2400, text: 'Level crossing in 2.5 km' },
+  ]);
+  // sin nada, null (nav_hud no cambia de forma con la lista vacia)
+  assert.equal(navHudSignals([], opts), null);
+  assert.equal(navHudSignals(null, opts), null);
+  // lo que no se sabe dibujar o no tiene metros no va, y a lo sumo dos
+  assert.deepEqual(navHudSignals([{ kind: 'stop', meters: 50 }, { kind: 'light', meters: NaN }, { kind: 'light', meters: 90 },
+    { kind: 'rail', meters: 300 }, { kind: 'light', meters: 400 }], opts).map((s) => s.meters), [90, 300]);
+  // del relay al overlay de OBS: una clase inventada no entra al HTML
+  assert.equal(signalsHtml([{ kind: '"><img src=x onerror=alert(1)>', meters: 100 }], opts), '');
+  assert.equal(signalsHtml({ kind: 'light', meters: 100 }, opts), '');
+  assert.match(signalsHtml([{ kind: 'light', meters: 100 }, { kind: 'x', meters: 5 }], opts), /^<span class="navSignals"><span class="navSignal light">/);
+});
+
 test('detectRoundabout: la rotonda de tres brazos con uno oculto, con la geometria del grafo (Zurich, reporte #63)', () => {
   const { detectRoundabout } = require('./pure.js');
   // El prefab mod_ger_71 de ETS2 (-4320,18540), con +y al norte: se entra por

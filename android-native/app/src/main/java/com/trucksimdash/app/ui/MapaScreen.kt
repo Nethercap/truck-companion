@@ -316,7 +316,7 @@ fun MapaScreen(
                 AvisoConBoton("${co.t("chipSpectator")} · ${co.codigo.orEmpty()}", co.t("close")) { motor.convoyDejarDeMirar() }
             }
             if (giro != null) {
-                PanelGiro(giro, nav.carriles, trazos, nav.proximaCiudad)
+                PanelGiro(giro, nav.carriles, trazos, nav.proximaCiudad, senales = nav.senales)
             } else if (nav.rutaOculta) {
                 // El destino sigue ahi, y la salida a la vista (ver CLAUDE.md, supuesto 8).
                 AvisoConBoton(nav.textoRutaOculta, nav.textoMostrarRuta) { motor.mostrarRuta() }

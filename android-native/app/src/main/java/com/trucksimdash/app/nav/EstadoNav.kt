@@ -26,6 +26,10 @@ data class GiroNav(
 @Immutable
 data class CarrilNav(val direcciones: List<String>, val sirve: Boolean, val direccionGiro: String?)
 
+/** El proximo semaforo ("light") o paso a nivel ("rail"), con el texto de la web ("Traffic light in 200 m"). */
+@Immutable
+data class SenalNav(val tipo: String, val texto: String)
+
 @Immutable
 data class ResumenNav(
     val falta: String?,
@@ -72,6 +76,7 @@ data class BusquedaNav(
 data class EstadoNav(
     val giro: GiroNav? = null,
     val carriles: List<CarrilNav> = emptyList(),
+    val senales: List<SenalNav> = emptyList(),
     val resumen: ResumenNav? = null,
     val destino: DestinoNav? = null,
     /** Por que no hay indicaciones, ya traducido. */
@@ -377,6 +382,11 @@ internal fun parsearNavegacion(texto: String): EstadoNav? {
                 sirve = c.logico("active") ?: false,
                 direccionGiro = c.texto("turn"),
             )
+        } ?: emptyList(),
+        senales = d.lista("senales")?.mapNotNull { fila ->
+            val s = fila.comoObjeto() ?: return@mapNotNull null
+            val tipo = s.texto("kind")?.takeIf { it == "light" || it == "rail" } ?: return@mapNotNull null
+            SenalNav(tipo, s.texto("text")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null)
         } ?: emptyList(),
         resumen = r?.takeIf { it.containsKey("remaining") }?.let {
             ResumenNav(

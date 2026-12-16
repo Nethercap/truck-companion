@@ -67,6 +67,7 @@ GUIDE_TEXT.en = {
 <h3>Navigation mode</h3>
 <p>The map turns with your heading and shows directions at the top, such as <i>Keep right onto I-15 toward Provo</i>. Choose how close it follows you in Settings, or let it zoom on its own: farther out at speed, closer in cities. You can still pinch to zoom; the recenter button takes you back.</p>
 <p>At junctions with several lanes it also shows <b>which lanes to use</b>: one box per lane, with its arrows, and the ones that lead to your turn in blue. If the route takes a <b>ferry or a train</b>, it says which one, by the port it goes to.</p>
+<p>Under the turn it also shows the <b>next traffic light</b> and <b>level crossing</b> when they are close, with how far they are (<i>Traffic light in 200 m</i>); the OBS overlay shows them too. They come from the junctions of the map, so a mod that rebuilds a junction may leave some out. You can turn them off in Settings.</p>
 <p>With <b>Follow the in-game GPS</b> on in Setup, the route goes where the game's own GPS is going. Truck Dash reads it from your latest save: if you change the GPS, save with <b>F5</b>. The map reminds you when it needs it. With a job, waypoints you add in the game's GPS (a fuel stop on the way) become stops on your route, shown as blue pins: save with <b>F5</b> after adding them.</p>
 <h3>Waypoints</h3>
 <p>Tap the flag and then a spot on the map, up to 9 stops. The app asks whether you also set that point in the game's own GPS:</p>
@@ -351,6 +352,7 @@ GUIDE_TEXT.es = {
 <h3>Modo navegación</h3>
 <p>El mapa gira con tu rumbo y muestra las indicaciones arriba, por ejemplo <i>Mantenete a la derecha por I-15 hacia Provo</i>. En Configuración elegís qué tan cerca te sigue, o lo dejás en automático: más lejos al ir rápido, más cerca en ciudad. Igual podés hacer zoom con los dedos; el botón de centrar te devuelve.</p>
 <p>En los cruces con varios carriles también muestra <b>qué carriles sirven</b>: una caja por carril, con sus flechas, y en azul los que llevan a tu giro. Si la ruta toma un <b>ferry o un tren</b>, dice cuál, por el puerto al que va.</p>
+<p>Abajo del giro también muestra el <b>próximo semáforo</b> y <b>paso a nivel</b> cuando están cerca, con la distancia (<i>Semáforo en 200 m</i>); el overlay de OBS también. Salen de los cruces del mapa: un mod que rehace un cruce puede dejar alguno afuera. Se apagan en Ajustes.</p>
 <p>Con <b>Seguir el GPS del juego</b> prendido en Setup, la ruta va a donde va el GPS del juego. Truck Dash lo lee de tu última partida guardada: si cambiás el GPS, guardá con <b>F5</b>. El mapa te lo recuerda cuando hace falta. Con un trabajo, los waypoints que agregás en el GPS del juego (una estación de servicio en el camino) pasan a ser paradas de tu ruta, con un pin azul: guardá con <b>F5</b> después de agregarlos.</p>
 <h3>Waypoints</h3>
 <p>Tocá la bandera y después un lugar del mapa, hasta 9 paradas. La app pregunta si también marcaste ese punto en el GPS del juego:</p>

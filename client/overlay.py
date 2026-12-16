@@ -94,6 +94,11 @@ GRIP = 18  # lado de la esquina que estira en el modo Mover, a escala 1
 # Carriles: los colores del tablero (app.css .navLane) sobre el fondo del overlay
 CARRIL_ON, CARRIL_OFF = "#20405f", "#22252a"
 CARRIL_APAGADO, CARRIL_OTRA = "#4d545e", "#8a93a0"
+# Semaforos y pasos a nivel ("signals" de nav_hud, navHudSignals en pure.js):
+# los mismos iconos y colores que el tablero (SIGNAL_ICONS, .navSignal.rail)
+TIPOS_SENAL = ("light", "rail")
+SENALES_MAX = 2
+AMBAR = "#fbbf24"
 
 
 def _cuadratica(p0, c, p1, pasos=8):
@@ -193,10 +198,26 @@ def paradas_cercanas(lista):
     return out or None
 
 
+def senales_validas(lista):
+    """El proximo semaforo y paso a nivel como llegan en nav_hud, o None: el
+    tablero manda el texto ya en su idioma y su unidad ("Traffic light in
+    200 m"). Llega por el relay: solo las clases que se saben dibujar."""
+    if not isinstance(lista, list):
+        return None
+    out = []
+    for s in lista:
+        if len(out) >= SENALES_MAX:
+            break
+        if isinstance(s, dict) and s.get("kind") in TIPOS_SENAL and _texto(s.get("text"), 40):
+            out.append({"kind": s["kind"], "text": _texto(s.get("text"), 40)})
+    return out or None
+
+
 def limpiar_nav(msg: dict) -> dict:
     """El mensaje nav_hud de la web, con solo lo que se usa."""
     return {
         "lanes": carriles_validos(msg.get("lanes")),
+        "signals": senales_validas(msg.get("signals")),
         "near": paradas_cercanas(msg.get("near")),
         "turn": _texto(msg.get("turn")),
         "next": _texto(msg.get("next")),
@@ -379,6 +400,9 @@ def contenido(tele: dict | None, tele_ts: float, nav: dict | None, nav_ts: float
         "turn": nav["turn"] if nav_ok and ver_giro else "",
         # Las flechas de carril van con el giro (abajo del texto)
         "lanes": carriles(nav.get("lanes")) if nav_ok and ver_giro and nav.get("turn") else None,
+        # El proximo semaforo y paso a nivel, abajo de los carriles: como ellos,
+        # con el giro. El tablero no los manda si se apagaron en Ajustes.
+        "signals": nav.get("signals") if nav_ok and ver_giro and nav.get("turn") else None,
         "hint": aviso_giro if ver_giro and not nav_ok and con_ruta else "",
         "next": nav.get("next", "") if nav_ok and ver_giro else "",
         "speed": str(velocidad) if ver_vel else "",
@@ -457,7 +481,9 @@ def ejemplo(items, etiquetas) -> dict:
          "remainingLabel": falta, "arrivalLabel": llega, "gameArrivalLabel": llega_juego,
          "lanes": carriles({"count": 3, "mask": 0b110, "turn": CARRIL_BITS["right"],
                             "arrows": [CARRIL_BITS["straight"], CARRIL_BITS["straight"] | CARRIL_BITS["right"],
-                                       CARRIL_BITS["right"]]})}
+                                       CARRIL_BITS["right"]]}),
+         # Sin el texto del tablero: alcanza con el alto de verdad
+         "signals": [{"kind": "light", "text": "200 m"}]}
     d["stops"] = {"fuel": (0.45, 0.6), "rest": (0.7, 0.93)} if "stops" in items else None
     # Sin nombres: los manda el tablero y aca alcanza con el alto de verdad.
     d["near_stops"] = ([{"kind": "g", "label": "", "dist": "12 km"}, {"kind": "p", "label": "", "dist": "34 km"}]
@@ -465,6 +491,7 @@ def ejemplo(items, etiquetas) -> dict:
     if "turn" not in items:
         d["turn"] = ""
         d["lanes"] = None
+        d["signals"] = None
     if "speed" not in items:
         d["speed"] = d["limit"] = ""
     for k in ("cruise", "gear", "heading", "road", "remaining", "arrival", "game_arrival"):
@@ -899,6 +926,9 @@ class _Ventana:
         carril_w, carril_h, carril_sep = round(30 * k), round(36 * k), round(4 * k)
         if lanes:
             ancho = max(ancho, 2 * pad + len(lanes) * (carril_w + carril_sep) - carril_sep)
+        senales = d.get("signals") or []
+        if senales:
+            ancho = max(ancho, 2 * pad + self._ancho_senales(senales, k, sep, fuente, mide))
         cercanas = d.get("near_stops") or []
         if cercanas:
             ancho = max(ancho, 2 * pad + sep * (len(cercanas) - 1) + sum(
@@ -914,6 +944,8 @@ class _Ventana:
                 for i, carril in enumerate(lanes):
                     self._carril(pad + i * (carril_w + carril_sep), y, carril_w, carril_h, carril, k)
                 y += carril_h + round(4 * k)
+            if senales:
+                y = self._fila_senales(senales, y, pad, sep, k, fuente)
             if d["next"]:
                 t = c.create_text(pad, y, text=d["next"], fill=MUTED, anchor="nw",
                                   font=fuente(14), width=ancho - 2 * pad)
@@ -990,6 +1022,53 @@ class _Ventana:
         if d["road"]:
             ancho += (round(6 * k) if d["heading"] else 0) + mide(d["road"], fuente(16, True))
         return ancho
+
+    @staticmethod
+    def _ancho_senales(senales, k: float, sep: int, fuente, mide) -> int:
+        """Lo que ocupa la fila de semaforos y pasos a nivel, como en _fila_senales."""
+        alto = round(17 * k)
+        return sep * (len(senales) - 1) + sum(
+            _Ventana._ancho_icono_senal(s["kind"], alto) + round(5 * k) + mide(s["text"], fuente(13, True))
+            for s in senales)
+
+    @staticmethod
+    def _ancho_icono_senal(tipo: str, alto: int) -> int:
+        # Las proporciones de SIGNAL_ICONS: el semaforo 14 x 24, la cruz 24 x 24
+        return round(alto * 14 / 24) if tipo == "light" else alto
+
+    def _fila_senales(self, senales, y: int, pad: int, sep: int, k: float, fuente) -> int:
+        """El proximo semaforo y paso a nivel: el icono del tablero y el texto
+        que manda, el paso a nivel en ambar. Devuelve donde termina."""
+        c = self.canvas
+        alto = round(17 * k)
+        y += round(1 * k)
+        x = pad
+        for s in senales:
+            w = self._ancho_icono_senal(s["kind"], alto)
+            self._icono_senal(s["kind"], x, y, w, alto)
+            t = c.create_text(x + w + round(5 * k), y + alto / 2, text=s["text"], fill=AMBAR if s["kind"] == "rail" else FG,
+                              anchor="w", font=fuente(13, True))
+            x = c.bbox(t)[2] + sep
+        return y + alto + round(4 * k)
+
+    def _icono_senal(self, tipo: str, x: int, y: int, w: int, h: int) -> None:
+        """SIGNAL_ICONS de pure.js: un semaforo, o la cruz de San Andres."""
+        c = self.canvas
+        e = h / 24
+        if tipo == "light":
+            r = max(2, round(3 * e))
+            x0, y0, x1, y1 = x + e, y + e, x + w - e, y + h - e
+            puntos = [x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1,
+                      x1 - r, y1, x0 + r, y1, x0, y1, x0, y1 - r, x0, y0 + r, x0, y0]
+            c.create_polygon(puntos, fill="#1b1f24", outline="#9aa3ad", width=max(1, round(1.4 * e)), smooth=True)
+            cx, rl = x + w / 2, 2.6 * e
+            for cy, color in ((6, "#ef4444"), (12, "#f59e0b"), (18, "#22c55e")):
+                c.create_oval(cx - rl, y + cy * e - rl, cx + rl, y + cy * e + rl, fill=color, outline="")
+            return
+        for grueso, color in ((5, "#b91c1c"), (2.2, "#ffffff")):
+            for (ax, ay), (bx, by) in (((3, 5), (21, 19)), ((21, 5), (3, 19))):
+                c.create_line(x + ax * e, y + ay * e, x + bx * e, y + by * e, fill=color,
+                              width=max(1, grueso * e), capstyle="round")
 
     def _fila_cercanas(self, cercanas, y: int, pad: int, sep: int, k: float, fuente) -> int:
         """La parada mas cercana de cada tipo: un punto del color de la barra

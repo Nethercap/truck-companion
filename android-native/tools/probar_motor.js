@@ -46,6 +46,7 @@ function digesto() {
   return JSON.stringify([
     g ? g.text : null, g ? g.next : null,
     (n.carriles || []).map(function (c) { return c.dirs.join('+') + (c.active ? '!' : ''); }).join(' '),
+    (n.senales || []).map(function (s) { return s.kind + ' ' + s.text; }).join(' | '),
     n.resumen ? n.resumen.remaining : null, n.resumen ? n.resumen.duration : null,
     n.hayRuta, n.proximaCiudad, n.sinRuta, n.avisoRuta, n.rutaOculta,
     n.waypoints.map(function (w) { return w.etiqueta; }),
@@ -758,19 +759,23 @@ const ESCENARIOS = {
 
     const textos = new Set();
     let carriles = 0;
+    const senales = new Set();
     const t1 = Date.now();
     const pasos = await manejar(m, TRABAJO_DEMO, puntosDeRuta(m), {
       alPaso: async () => {
         const n = m.nav();
         if (n.giro && n.giro.info !== 'straight') textos.add(n.giro.text.replace(/\d[\d.,\s]*\s*(ft|mi|m|km)/, '#'));
         if (n.carriles && n.carriles.length) carriles += 1;
+        // Los semaforos salen de la seccion TDSG del -prefabs.bin (12 en la demo)
+        for (const x of n.senales || []) senales.add(x.kind);
       },
       tope: 1200,
     });
-    console.log(`  ${pasos} datos en ${Date.now() - t1} ms; ${textos.size} avisos, con carriles en ${carriles} datos, voz ${m.audios.length}`);
+    console.log(`  ${pasos} datos en ${Date.now() - t1} ms; ${textos.size} avisos, con carriles en ${carriles} datos, senales ${[...senales].join('+') || 'ninguna'}, voz ${m.audios.length}`);
     console.log(`  ejemplos: ${JSON.stringify([...textos].slice(0, 5))}`);
     chequear(textos.size >= 3, 'casi no hubo avisos de giro');
     chequear(carriles > 0, 'nunca hubo flechas de carril: no llego el -lanes.bin');
+    chequear(senales.has('light'), 'nunca hubo semaforos abajo del giro: no llego la seccion TDSG del -prefabs.bin');
     chequear(m.audios.length > 0, 'la voz no dijo nada');
     chequear(m.audios.every((a) => String(a.src || a.text).length > 10), 'un audio sin clip ni texto');
     chequear(!m.errores.length, `errores: ${m.errores.slice(0, 3).join(' | ')}`);

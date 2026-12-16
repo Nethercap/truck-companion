@@ -9,6 +9,9 @@ updates on its own and is not versioned here.
 - Build my map: the map you build also marks the traffic lights and level crossings of each
   junction, so the dashboard shows the next one under the turn ("Traffic light in 200 m"), as it
   does with the maps it downloads.
+- In-game overlay: under the turn and its lane arrows, the next traffic light and level crossing
+  with how far they are, as on the dashboard. The dashboard sends them; the setting that turns
+  them off there turns them off here too.
 
 ## 1.5.52 (2026-12-15)
 
