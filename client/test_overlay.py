@@ -1,6 +1,8 @@
 """Overlay en el juego: que se dibuja y donde. La ventana en si (Win32) no se
 prueba aca; esto es lo que decide su contenido."""
 
+import pytest
+
 import overlay
 
 
@@ -421,6 +423,62 @@ def test_carriles_del_giro_solo_validos_y_con_el_giro():
     # En el ejemplo del modo Mover estan, salvo sin el giro
     assert overlay.ejemplo(overlay.ITEMS, ("F", "R", "J"))["lanes"]
     assert overlay.ejemplo(("speed",), ("F", "R", "J"))["lanes"] is None
+
+
+def test_semaforos_y_pasos_a_nivel_con_el_giro():
+    # navHudSignals de la web: la clase y el texto ya en el idioma del tablero
+    lista = [{"kind": "light", "meters": 180, "text": "Traffic light in 200 m"},
+             {"kind": "rail", "meters": 2400, "text": "Level crossing in 2.5 km"}]
+    n = nav(signals=lista)
+    assert n["signals"] == [{"kind": "light", "text": "Traffic light in 200 m"},
+                            {"kind": "rail", "text": "Level crossing in 2.5 km"}]
+    # Llega por el relay: una clase que no se sabe dibujar, sin texto o de mas, no
+    raros = [{"kind": "stop", "text": "x"}, {"kind": "light", "text": 5}, {"kind": "light", "text": "  "}, "light",
+             {"kind": "light", "text": "a"}, {"kind": "rail", "text": "b"}, {"kind": "light", "text": "c"}]
+    assert [s["text"] for s in nav(signals=raros)["signals"]] == ["a", "b"]
+    for malo in (None, "x", {"kind": "light", "text": "a"}, [], [{"kind": "x", "text": "a"}]):
+        assert nav(signals=malo)["signals"] is None, malo
+    assert len(nav(signals=[{"kind": "light", "text": "x" * 200}])["signals"][0]["text"]) == 40
+    d = overlay.contenido(tele(), 100, n, 99, 100)
+    assert d["signals"] == n["signals"]
+    # Van con el giro, como los carriles
+    assert overlay.contenido(tele(), 100, n, 99, 100, items=("speed",))["signals"] is None
+    assert overlay.contenido(tele(), 100, n, 100 - overlay.NAV_FRESH_SECONDS - 1, 100)["signals"] is None
+    assert overlay.contenido(tele(), 100, nav(signals=lista, turn=""), 99, 100)["signals"] is None
+    # Un tablero viejo no los manda
+    assert overlay.contenido(tele(), 100, nav(), 99, 100)["signals"] is None
+    assert overlay.ejemplo(overlay.ITEMS, ("F", "R", "J"))["signals"]
+    assert overlay.ejemplo(("speed",), ("F", "R", "J"))["signals"] is None
+
+
+def test_el_overlay_dibuja_los_semaforos_abajo_del_giro():
+    """Con Tk de verdad (en CI, Windows y Linux con xvfb): el texto y los iconos
+    estan, y el recuadro se agranda para que entren."""
+    tk = pytest.importorskip("tkinter")
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("sin pantalla")
+    try:
+        # La ventana sin su __init__ (Win32): dibujar solo usa el canvas
+        ov = object.__new__(overlay._Ventana)
+        ov.root, ov.canvas, ov.parpadeo, ov.clics = root, tk.Canvas(root), False, False
+        lista = [{"kind": "light", "meters": 180, "text": "Traffic light in 200 m"},
+                 {"kind": "rail", "meters": 2400, "text": "Level crossing in 2.5 km"}]
+        sin = overlay.contenido(tele(), 100, nav(), 99, 100)
+        con = overlay.contenido(tele(), 100, nav(signals=lista), 99, 100)
+        ancho_sin, alto_sin = ov.dibujar(sin, 1.0)
+        ancho, alto = ov.dibujar(con, 1.0)
+        textos = [ov.canvas.itemcget(i, "text") for i in ov.canvas.find_all() if ov.canvas.type(i) == "text"]
+        assert "Traffic light in 200 m" in textos and "Level crossing in 2.5 km" in textos
+        assert alto > alto_sin and ancho >= ancho_sin
+        # Las tres luces del semaforo
+        luces = {ov.canvas.itemcget(i, "fill") for i in ov.canvas.find_all() if ov.canvas.type(i) == "oval"}
+        assert {"#ef4444", "#f59e0b", "#22c55e"} <= luces
+        # Todo adentro del recuadro
+        assert all(ov.canvas.bbox(i)[2] <= ancho for i in ov.canvas.find_all())
+    finally:
+        root.destroy()
 
 
 def test_barra_de_paradas_combustible_y_descanso():

@@ -63,6 +63,7 @@ GUIDE_TEXT.de = {
 <h3>Navigationsmodus</h3>
 <p>Die Karte dreht sich mit deiner Fahrtrichtung und zeigt oben Anweisungen wie <i>Rechts halten auf I-15 Richtung Provo</i>. Wie nah sie dir folgt, stellst du in den Einstellungen ein, oder du lässt sie selbst zoomen: bei hohem Tempo weiter weg, in Städten näher. Mit zwei Fingern zoomen geht trotzdem; der Zentrieren-Knopf holt dich zurück.</p>
 <p>An Kreuzungen mit mehreren Spuren zeigt sie auch, <b>welche Spuren passen</b>: ein Feld pro Spur mit ihren Pfeilen, und blau die, die zu deiner Abbiegung führen. Nimmt die Route eine <b>Fähre oder einen Zug</b>, steht dabei, welche: mit dem Namen des Zielhafens.</p>
+<p>Unter der Abbiegung zeigt sie auch die <b>nächste Ampel</b> und den <b>nächsten Bahnübergang</b>, wenn sie nah sind, mit der Entfernung (<i>Ampel in 200 m</i>); das OBS-Overlay ebenfalls. Sie stammen aus den Kreuzungen der Karte: Ein Mod, der eine Kreuzung neu baut, kann einige auslassen. Ausschalten lassen sie sich in den Einstellungen.</p>
 <p>Ist im Setup <b>Dem Navi im Spiel folgen</b> an, geht die Route dorthin, wohin das Navi im Spiel führt. Truck Dash liest das aus deinem neuesten Spielstand: Änderst du das Navi, speichere mit <b>F5</b>. Die Karte erinnert dich, wenn es nötig ist. Mit einem Auftrag werden Wegpunkte, die du im Navi im Spiel hinzufügst (eine Tankstelle unterwegs), zu Stopps deiner Route, als blaue Stecknadeln: Speichere danach mit <b>F5</b>.</p>
 <h3>Wegpunkte</h3>
 <p>Tippe auf die Fahne und dann auf eine Stelle der Karte, bis zu 9 Stopps. Die App fragt, ob du den Punkt auch im Navi des Spiels gesetzt hast:</p>
@@ -346,6 +347,7 @@ GUIDE_TEXT.fr = {
 <h3>Mode navigation</h3>
 <p>La carte tourne avec ton cap et affiche les indications en haut, par exemple <i>Serrez à droite sur I-15 vers Provo</i>. Tu choisis dans les Paramètres à quelle distance elle te suit, ou tu la laisses zoomer toute seule : plus loin à vive allure, plus près en ville. Tu peux toujours zoomer avec deux doigts ; le bouton recentrer te ramène.</p>
 <p>Aux carrefours à plusieurs voies, elle montre aussi <b>quelles voies prendre</b> : une case par voie, avec ses flèches, et en bleu celles qui mènent à ton virage. Si l'itinéraire prend un <b>ferry ou un train</b>, il dit lequel, avec le nom du port d'arrivée.</p>
+<p>Sous l'indication, elle montre aussi le <b>prochain feu</b> et le <b>prochain passage à niveau</b> quand ils sont proches, avec la distance (<i>Feu dans 200 m</i>) ; l'overlay pour OBS aussi. Ils viennent des carrefours de la carte : un mod qui refait un carrefour peut en oublier. Vous pouvez les désactiver dans les Paramètres.</p>
 <p>Avec <b>Suivre le GPS du jeu</b> activé dans Setup, l'itinéraire va là où va le GPS du jeu. Truck Dash le lit dans ta dernière sauvegarde : si tu changes le GPS, sauvegarde avec <b>F5</b>. La carte te le rappelle quand il le faut. Avec une mission, les étapes que tu ajoutes dans le GPS du jeu (une station-service sur le chemin) deviennent des arrêts de ton itinéraire, avec une épingle bleue : sauvegarde avec <b>F5</b> après les avoir ajoutées.</p>
 <h3>Points de passage</h3>
 <p>Touche le drapeau puis un endroit de la carte, jusqu'à 9 arrêts. L'appli demande si tu as aussi placé ce point dans le GPS du jeu :</p>
@@ -629,6 +631,7 @@ GUIDE_TEXT.pt = {
 <h3>Modo navegação</h3>
 <p>O mapa gira com a sua direção e mostra as instruções no alto, como <i>Mantenha-se à direita na I-15 sentido Provo</i>. Nas Configurações você escolhe o quão perto ele te acompanha, ou deixa no automático: mais longe em alta velocidade, mais perto na cidade. Dá para dar zoom com os dedos; o botão de centralizar te traz de volta.</p>
 <p>Nos cruzamentos com várias faixas, também mostra <b>quais faixas usar</b>: uma caixa por faixa, com as setas, e em azul as que levam à sua curva. Se a rota pega uma <b>balsa ou um trem</b>, ele diz qual, pelo porto de destino.</p>
+<p>Abaixo da indicação, também mostra o <b>próximo semáforo</b> e a <b>próxima passagem de nível</b> quando estão perto, com a distância (<i>Semáforo em 200 m</i>); o overlay para o OBS também. Eles vêm dos cruzamentos do mapa: um mod que refaz um cruzamento pode deixar algum de fora. Dá para desligar nas Configurações.</p>
 <p>Com <b>Seguir o GPS do jogo</b> ligado no Setup, a rota vai para onde o GPS do jogo está indo. O Truck Dash lê isso do seu último save: se você mudar o GPS, salve com <b>F5</b>. O mapa te lembra quando precisa. Com um trabalho, os waypoints que você adiciona no GPS do jogo (um posto no caminho) viram paradas da sua rota, com um alfinete azul: salve com <b>F5</b> depois de adicioná-los.</p>
 <h3>Waypoints</h3>
 <p>Toque na bandeira e depois num ponto do mapa, até 9 paradas. O app pergunta se você também marcou esse ponto no GPS do jogo:</p>
@@ -912,6 +915,7 @@ GUIDE_TEXT.pl = {
 <h3>Tryb nawigacji</h3>
 <p>Mapa obraca się zgodnie z kierunkiem jazdy i pokazuje wskazówki u góry, np. <i>Trzymaj się prawej na I-15 w kierunku Provo</i>. W Ustawieniach wybierzesz, jak blisko mapa za tobą podąża, albo włączysz przybliżenie automatyczne: dalej przy dużej prędkości, bliżej w mieście. Nadal możesz przybliżać dwoma palcami; przycisk wyśrodkowania przywraca widok.</p>
 <p>Na skrzyżowaniach z kilkoma pasami pokazuje też, <b>których pasów użyć</b>: jedno pole na pas, ze strzałkami, a na niebiesko te, które prowadzą do twojego skrętu. Jeśli trasa prowadzi przez <b>prom lub pociąg</b>, mapa mówi który, podając port docelowy.</p>
+<p>Pod manewrem pokazuje też <b>najbliższą sygnalizację świetlną</b> i <b>przejazd kolejowy</b>, gdy są blisko, z odległością (<i>Światła za 200 m</i>); overlay do OBS również. Pochodzą ze skrzyżowań mapy: mod, który przebudowuje skrzyżowanie, może niektóre pominąć. Można je wyłączyć w Ustawieniach.</p>
 <p>Z włączoną w Setup opcją <b>Podążaj za GPS-em w grze</b> trasa prowadzi tam, dokąd GPS w grze. Truck Dash odczytuje to z najnowszego zapisu: jeśli zmienisz cel w GPS-ie, zapisz grę klawiszem <b>F5</b>. Mapa przypomni, gdy będzie trzeba. Ze zleceniem punkty trasy dodane w GPS-ie w grze (stacja paliw po drodze) stają się przystankami na twojej trasie, z niebieską pinezką: po ich dodaniu zapisz grę klawiszem <b>F5</b>.</p>
 <h3>Punkty trasy</h3>
 <p>Dotknij flagi, a potem miejsca na mapie, maksymalnie 9 przystanków. Aplikacja zapyta, czy ustawiłeś ten punkt także w GPS gry:</p>
@@ -1195,6 +1199,7 @@ GUIDE_TEXT.tr = {
 <h3>Navigasyon modu</h3>
 <p>Harita gidiş yönünle birlikte döner ve üstte <i>I-15 üzerinden Provo yönüne sağdan devam et</i> gibi yönlendirmeler gösterir. Ne kadar yakından takip edeceğini Ayarlar'da seçersin ya da otomatiğe bırakırsın: hızlıyken daha uzak, şehirde daha yakın. İki parmakla yakınlaştırmaya devam edebilirsin; ortalama düğmesi seni geri getirir.</p>
 <p>Birden fazla şeritli kavşaklarda <b>hangi şeritlerin uygun olduğunu</b> da gösterir: her şerit için oklarıyla bir kutu, dönüşüne götürenler mavi. Rota <b>feribot ya da tren</b> kullanıyorsa hangisi olduğunu varış limanının adıyla söyler.</p>
+<p>Yönlendirmenin altında, yakın olduklarında <b>bir sonraki trafik ışığını</b> ve <b>hemzemin geçidi</b> de mesafesiyle gösterir (<i>200 m sonra trafik ışığı</i>); OBS overlay'i de gösterir. Haritadaki kavşaklardan gelirler: bir kavşağı yeniden yapan bir mod bazılarını atlayabilir. Ayarlar'dan kapatabilirsin.</p>
 <p>Setup'ta <b>Oyun içi GPS'i takip et</b> açıksa rota, oyun içi GPS'in gittiği yere gider. Truck Dash bunu son kaydından okur: GPS'i değiştirirsen <b>F5</b> ile kaydet. Gerektiğinde harita hatırlatır. Bir işin varken oyun içi GPS'e eklediğin ara noktalar (yoldaki bir benzinlik) rotanda mavi iğneyle durak olur: ekledikten sonra <b>F5</b> ile kaydet.</p>
 <h3>Ara noktalar</h3>
 <p>Bayrağa, sonra haritada bir yere dokun; en fazla 9 durak. Uygulama, bu noktayı oyunun kendi GPS'inde de işaretleyip işaretlemediğini sorar:</p>
@@ -1478,6 +1483,7 @@ GUIDE_TEXT.ru = {
 <h3>Режим навигации</h3>
 <p>Карта поворачивается по направлению движения и показывает подсказки сверху, например <i>Держитесь правее на I-15 в сторону Provo</i>. Насколько близко она следует за вами, выбирается в настройках, или включите автоматический масштаб: дальше на скорости, ближе в городе. Масштабировать двумя пальцами по-прежнему можно; кнопка центрирования вернёт вид.</p>
 <p>На перекрёстках с несколькими полосами она также показывает, <b>какие полосы подходят</b>: по клетке на полосу со стрелками, и синим те, что ведут к вашему повороту. Если маршрут идёт через <b>паром или поезд</b>, карта говорит, какой именно, по названию порта прибытия.</p>
+<p>Под манёвром она также показывает <b>ближайший светофор</b> и <b>железнодорожный переезд</b>, когда они близко, с расстоянием (<i>Светофор через 200 м</i>); оверлей для OBS тоже. Они берутся из перекрёстков карты: мод, который перестраивает перекрёсток, может пропустить некоторые. Их можно выключить в Настройках.</p>
 <p>Если в Setup включено <b>Следовать за GPS в игре</b>, маршрут ведёт туда же, куда GPS в игре. Truck Dash читает это из последнего сохранения: если вы изменили цель GPS, сохранитесь клавишей <b>F5</b>. Карта напомнит, когда нужно. С заказом точки маршрута, добавленные в GPS в игре (заправка по пути), становятся остановками вашего маршрута с синей меткой: после добавления сохранитесь клавишей <b>F5</b>.</p>
 <h3>Путевые точки</h3>
 <p>Нажмите на флажок, затем на место на карте, до 9 остановок. Приложение спросит, поставили ли вы эту точку и в GPS игры:</p>

@@ -1219,8 +1219,14 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
 - Semaforos y pasos a nivel (16-12; TruckSim GPS 1.5.0 los avisa): abajo del giro, en el panel
   y en la ventana flotante, el proximo de cada uno a unos segundos de camino ("Traffic light in
   200 m", `findSignalsAhead`, `routeSignalsAhead`, `createSignalWatch`; ajuste `navSignals`,
-  prendido). Sin voz, y todavia no en el overlay del juego, el de OBS, la vista de cabina ni la
-  app nativa. Salen de los `semaphores` de cada prefab (`client/mapbuild/semaforos.py`): un
+  prendido). Sin voz. Tambien en la vista de cabina, en la app nativa (`senales` de
+  `navegacion()` en `conduccion.js`, `FilaSenales` de `PanelNav.kt`) y en los dos overlays por
+  `nav_hud` (`signals`, `navHudSignals`: clase, metros de a 10 y el texto ya traducido; el de
+  OBS lo arma de nuevo con `signalsHtml`, que solo acepta las clases que conoce, y el del juego
+  dibuja el icono con Tk y escribe el texto, `senales_validas` y `_fila_senales` de
+  `client/overlay.py`, desde el cliente que sigue a la 1.5.52). Con solo el overlay de OBS
+  abierto tambien se calculan. La guia los nombra en el modo navegacion; la linea del overlay
+  del juego se suma a la guia al sacar el cliente. Salen de los `semaphores` de cada prefab (`client/mapbuild/semaforos.py`): un
   semaforo va en la entrada del prefab si hay uno de rumbo parecido adelante (en ATS es el poste
   del otro lado del cruce, a 4 m o mas de todo carril), y un paso a nivel donde el camino pasa a
   menos de 9 m de la barrera. El perfil (`def/world/semaphore_profile*.sii`) dice que es cada uno

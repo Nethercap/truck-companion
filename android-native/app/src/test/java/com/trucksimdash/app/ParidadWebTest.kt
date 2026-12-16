@@ -61,6 +61,19 @@ class ParidadWebTest {
     }
 
     @Test
+    fun `el proximo semaforo y paso a nivel abajo del giro, solo los que se saben dibujar`() {
+        val n = parsearNavegacion(
+            """{"senales":[{"kind":"light","meters":180,"text":"Traffic light in 200 m"},
+               {"kind":"rail","meters":2400,"text":"Level crossing in 2.5 km"},
+               {"kind":"stop","meters":10,"text":"x"},{"kind":"light","meters":5,"text":" "}]}""",
+        )!!
+        assertEquals(listOf("light", "rail"), n.senales.map { it.tipo })
+        assertEquals("Level crossing in 2.5 km", n.senales[1].texto)
+        // Un motor de antes no los manda
+        assertTrue(parsearNavegacion("{}")!!.senales.isEmpty())
+    }
+
+    @Test
     fun `las paradas de un bus en la tarjeta de entrega`() {
         val e = parsearEntrega(
             parsearObjeto(

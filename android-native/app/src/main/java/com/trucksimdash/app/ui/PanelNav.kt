@@ -32,7 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -49,6 +51,7 @@ import com.trucksimdash.app.nav.CarrilNav
 import com.trucksimdash.app.nav.EstadoNav
 import com.trucksimdash.app.nav.GiroNav
 import com.trucksimdash.app.nav.Maniobra
+import com.trucksimdash.app.nav.SenalNav
 import com.trucksimdash.app.nav.TrazoCarril
 
 internal fun iconoDe(m: Maniobra): ImageVector = when (m) {
@@ -112,6 +115,62 @@ fun FilaCarriles(carriles: List<CarrilNav>, trazos: Map<String, TrazoCarril>, mo
     }
 }
 
+/**
+ * El proximo semaforo y paso a nivel, abajo de los carriles: los iconos de la web (SIGNAL_ICONS)
+ * y su texto, el paso a nivel en ambar (signalsHtml en pure.js).
+ */
+@Composable
+fun FilaSenales(senales: List<SenalNav>, modifier: Modifier = Modifier) {
+    if (senales.isEmpty()) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        senales.forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconoSenal(s.tipo)
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    s.texto,
+                    style = MaterialTheme.typography.bodySmall.merge(NumerosTabulares),
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (s.tipo == "rail") Color(0xFFFBBF24) else Paleta.Texto,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconoSenal(tipo: String) {
+    // En unidades del dibujo de la web: el semaforo de 14 x 24, la cruz de 24 x 24
+    val ancho = if (tipo == "light") 14f else 24f
+    Canvas(Modifier.size((17f * ancho / 24f).dp, 17.dp)) {
+        val e = size.height / 24f
+        if (tipo == "light") {
+            drawRoundRect(
+                Color(0xFF1B1F24),
+                topLeft = Offset(1f * e, 1f * e),
+                size = Size(12f * e, 22f * e),
+                cornerRadius = CornerRadius(3f * e),
+            )
+            drawRoundRect(
+                Color(0xFF9AA3AD),
+                topLeft = Offset(1f * e, 1f * e),
+                size = Size(12f * e, 22f * e),
+                cornerRadius = CornerRadius(3f * e),
+                style = Stroke(1.4f * e),
+            )
+            listOf(6f to Color(0xFFEF4444), 12f to Color(0xFFF59E0B), 18f to Color(0xFF22C55E)).forEach { (cy, color) ->
+                drawCircle(color, radius = 2.6f * e, center = Offset(7f * e, cy * e))
+            }
+        } else {
+            for ((grueso, color) in listOf(5f to Color(0xFFB91C1C), 2.2f to Color.White)) {
+                drawLine(color, Offset(3f * e, 5f * e), Offset(21f * e, 19f * e), strokeWidth = grueso * e, cap = StrokeCap.Round)
+                drawLine(color, Offset(21f * e, 5f * e), Offset(3f * e, 19f * e), strokeWidth = grueso * e, cap = StrokeCap.Round)
+            }
+        }
+    }
+}
+
 /** La indicacion: lo mas grande de la pantalla mientras se maneja. */
 @Composable
 fun PanelGiro(
@@ -120,6 +179,7 @@ fun PanelGiro(
     trazos: Map<String, TrazoCarril>,
     proximaCiudad: String?,
     modifier: Modifier = Modifier,
+    senales: List<SenalNav> = emptyList(),
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -147,6 +207,10 @@ fun PanelGiro(
                     Spacer(Modifier.height(6.dp))
                     FilaCarriles(carriles, trazos)
                 }
+                if (senales.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    FilaSenales(senales)
+                }
                 if (!proximaCiudad.isNullOrBlank()) {
                     Text(
                         proximaCiudad,
@@ -167,7 +231,7 @@ fun PanelGiro(
 fun TarjetaNav(nav: EstadoNav, trazos: Map<String, TrazoCarril>, modifier: Modifier = Modifier) {
     val giro = nav.giro ?: return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        PanelGiro(giro, nav.carriles, trazos, null)
+        PanelGiro(giro, nav.carriles, trazos, null, senales = nav.senales)
         nav.resumen?.let { r ->
             if (r.falta != null) {
                 Tarjeta {

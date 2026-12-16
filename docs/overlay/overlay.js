@@ -33,6 +33,7 @@ const SAMPLE_NAV = {
   turnInfo: { kind: 'turn', direction: 'right', meters: 1200, sign: { kind: 'road', label: 'I-15' } }, nextCity: 'Nephi',
   lanes: { count: 3, mask: 0b110, turn: LANE_ARROW_BITS.right,
     arrows: [LANE_ARROW_BITS.straight, LANE_ARROW_BITS.straight | LANE_ARROW_BITS.right, LANE_ARROW_BITS.right] },
+  signals: [{ kind: 'light', meters: 200 }],
 };
 
 const params = new URLSearchParams(location.search);
@@ -100,6 +101,9 @@ function render() {
   }
   // lanesHtml valida el registro (llega por el relay) y solo arma texto fijo
   $('hudTurnLanes').innerHTML = giro && n.lanes ? lanesHtml(n.lanes) : '';
+  // El proximo semaforo y paso a nivel, en el idioma de este overlay: signalsHtml
+  // toma solo las clases que conoce y los metros
+  $('hudTurnSignals').innerHTML = giro && n.signals ? signalsHtml(n.signals, { t, imperial: opts.imperial, lang: currentLang }) : '';
 
   // Velocidad, limite y crucero; al lado la marcha, que tambien va sola
   // (como en el overlay del juego)

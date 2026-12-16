@@ -236,6 +236,9 @@ function navegacion() {
     zoomNav3d: zoomDeNavegacion(true),
     hayRuta: !!currentRouteWorldPoints,
     carriles: laneGuidance(laneHudRecord(navLanesFor(ultimoGiro))),
+    // El proximo semaforo y paso a nivel (findSignalsAhead en updateMap), con el texto
+    // de la web, como van a los overlays: Kotlin dibuja el icono.
+    senales: partes ? navHudSignals(navSignalsNow, { t, imperial: useImperial, lang: currentLang }) || [] : [],
     waypoints: waypoints.map((w) => ({ etiqueta: w.label, tipo: w.kind, lng: w.lngLat[0], lat: w.lngLat[1] })),
     sugerencia: stopSuggestKind
       ? {

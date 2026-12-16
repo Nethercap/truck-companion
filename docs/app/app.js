@@ -6220,6 +6220,7 @@ function refreshCab() {
   $('cabIcon').innerHTML = parts ? turnIconHtml(parts.info) : '';
   $('cabTurnText').textContent = parts ? turnTextWithoutArrow(parts.text) : noRouteText();
   $('cabLanes').innerHTML = parts ? lanesHtml(parts.lanes) : '';
+  $('cabSignals').innerHTML = parts ? signalsHtml(navSignalsNow, { t, imperial: useImperial, lang: currentLang }) : '';
   $('cabNext').textContent = parts ? parts.next : '';
   $('cabSpeed').textContent = $('miniSpeedBig').textContent;
   $('cabUnit').textContent = $('miniSpeedUnitLabel').textContent;
@@ -6794,6 +6795,8 @@ function sendNavHud() {
     nextCity: overlayTurnParts ? overlayTurnParts.nextCity.slice(0, 60) : '',
     // Los carriles del giro (laneHudRecord): numeros, cada overlay los dibuja
     lanes: overlayTurnParts ? overlayTurnParts.lanes : null,
+    // El proximo semaforo y paso a nivel (navHudSignals): abajo del giro
+    signals: overlayTurnParts ? navHudSignals(navSignalsNow, { t, imperial: useImperial, lang: currentLang }) : null,
     near: nearStopsHud(),
     remainingKm: numeros && Number.isFinite(numeros.remainingKm) ? Math.round(numeros.remainingKm * 10) / 10 : null,
     seconds: numeros && Number.isFinite(numeros.seconds) ? Math.round(numeros.seconds / 10) * 10 : null,
@@ -7630,8 +7633,9 @@ function updateMap(position, game, gameHeadingDeg, sample = null) {
   // donde no sirven todos los carriles: abajo de "Continue straight", sin voz.
   navQuietLanes = guiando || obsOverlayOn
     ? stabilizeManeuver(navQuietLanesState, giroAhora || turn ? null : findQuietLanes(), NAV_TURN_DEBOUNCE_TICKS) : null;
-  // Semaforos y pasos a nivel cerca, abajo del giro (navPanelHtml): solo se ven.
-  navSignalsNow = guiando ? findSignalsAhead(Math.abs(Number(sample && sample.speedKmh) || 0)) : [];
+  // Semaforos y pasos a nivel cerca, abajo del giro (navPanelHtml, la vista de
+  // cabina, nav_hud para los dos overlays): solo se ven.
+  navSignalsNow = guiando || obsOverlayOn ? findSignalsAhead(Math.abs(Number(sample && sample.speedKmh) || 0)) : [];
   if (turn) {
     turnLog.push(turn, () => ({
       t: Date.now(), truck: [position.x, position.z], text: (navTurnParts(turn) || {}).text,
