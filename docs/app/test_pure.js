@@ -9155,3 +9155,84 @@ test('aviso de F5: en pausa espera, se cierra a mano, vence solo y calla un rato
   assert.equal(seguir(ESPERA_F5, { gameKm: 777 }), false); // con trabajo y sin saber como estaba antes, no se afirma
   assert.equal(seguir(ESPERA_F5, { gameKm: 900 }), true);
 });
+
+test('routeChoiceList: la mas rapida, las distintas y no mucho mas lentas, y la que se sigue', () => {
+  const { routeChoiceList, ROUTE_CHOICE } = require('./pure.js');
+  const edgeM = new Array(40).fill(100);
+  const r = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
+  const rapida = { seconds: 1000, edges: r(0, 10) };
+  // Comparte 3 de sus 10 aristas con la rapida: otra ruta
+  const otra = { seconds: 1200, edges: [...r(0, 3), ...r(10, 17)] };
+  // Comparte 9 de 10: la misma con otra vuelta
+  const parecida = { seconds: 1050, edges: [...r(0, 9), 17] };
+  // Distinta pero 60 % mas lenta
+  const lenta = { seconds: 1600, edges: r(20, 30) };
+  const tercera = { seconds: 1400, edges: [...r(0, 2), ...r(30, 38)] };
+  assert.deepEqual(routeChoiceList([rapida, otra, parecida, lenta, tercera], edgeM), [0, 1, 4]);
+  // Hasta max en total
+  assert.deepEqual(routeChoiceList([rapida, otra, tercera, { seconds: 1100, edges: r(20, 30) }], edgeM), [0, 1, 2]);
+  // La que se sigue entra aunque se parezca o sea lenta, salvo que sea la misma
+  assert.deepEqual(routeChoiceList([rapida, { ...lenta, keep: true }, otra], edgeM), [0, 1, 2]);
+  assert.deepEqual(routeChoiceList([rapida, { ...parecida, keep: true }], edgeM), [0, 1]);
+  assert.deepEqual(routeChoiceList([rapida, { ...rapida, keep: true }, otra], edgeM), [0, 2]);
+  // Sin aristas o sin tiempo no entra; sin rapida, nada
+  assert.deepEqual(routeChoiceList([rapida, { seconds: 1100, edges: [] }, { seconds: NaN, edges: r(20, 30) }, null], edgeM), [0]);
+  assert.deepEqual(routeChoiceList([], edgeM), []);
+  assert.deepEqual(routeChoiceList(null, edgeM), []);
+  assert.equal(ROUTE_CHOICE.max, 3);
+});
+
+test('routeChoiceCurrent, routeChoicePenal y routeChoiceDelta', () => {
+  const { routeChoiceCurrent, routeChoicePenal, routeChoiceDelta, ROUTE_CHOICE_FACTORS } = require('./pure.js');
+  const edgeM = new Array(40).fill(100);
+  const rutas = [[0, 1, 2, 3], [0, 10, 11, 3], [20, 21]];
+  assert.equal(routeChoiceCurrent(rutas, [0, 10, 11, 3], edgeM), 1);
+  // La que se sigue mas larga que una de la lista: no es esa
+  assert.equal(routeChoiceCurrent(rutas, [0, 1, 2, 3, 30, 31], edgeM), -1);
+  assert.equal(routeChoiceCurrent(rutas, [], edgeM), -1);
+  assert.equal(routeChoiceCurrent(null, [1], edgeM), -1);
+  // Solo encarece lo que no es de la elegida
+  const penal = routeChoicePenal([4, 5], 6);
+  assert.equal(penal.get(4), 1);
+  assert.equal(penal.get(7), 6);
+  assert.equal(routeChoicePenal(new Set([1]), 0.5).get(2), ROUTE_CHOICE_FACTORS[0]);
+  assert.equal(routeChoicePenal(null).get(2), ROUTE_CHOICE_FACTORS[0]);
+  assert.equal(routeChoiceDelta(12 * 60 + 20), '+12m');
+  assert.equal(routeChoiceDelta(65 * 60), '+1h 5m');
+  assert.equal(routeChoiceDelta(-30 * 60), '-30m');
+  assert.equal(routeChoiceDelta(40), '');
+  assert.equal(routeChoiceDelta(NaN), '');
+});
+
+test('routeChoiceLabels: la ciudad que distingue cada ruta, no una por la que pasan todas', () => {
+  const { routeChoiceLabels } = require('./pure.js');
+  // Las dos salen de (0, 0) y llegan a (0, 40000); una por el oeste y otra por el este
+  const linea = (pts) => pts.flatMap((p, i) => (i ? Array.from({ length: 20 }, (_, k) => [
+    pts[i - 1][0] + (p[0] - pts[i - 1][0]) * (k + 1) / 20, pts[i - 1][1] + (p[1] - pts[i - 1][1]) * (k + 1) / 20]) : [p]));
+  const oeste = linea([[0, 0], [-15000, 20000], [0, 40000]]);
+  const este = linea([[0, 0], [15000, 20000], [0, 40000]]);
+  const cities = [
+    { X: 0, Y: 500, Name: 'Salida' }, { X: 0, Y: 39500, Name: 'Llegada' },
+    { X: -14000, Y: 20000, Name: 'Oeste' }, { X: -9000, Y: 12500, Name: 'Oeste chica' },
+    { X: 16000, Y: 20500, Name: 'Este' }, { X: 40000, Y: 0, Name: 'Lejos' }, { X: 1, Y: 2 },
+  ];
+  assert.deepEqual(routeChoiceLabels([oeste, este], cities), ['Oeste', 'Este']);
+  // La misma ruta dos veces no tiene nada que la distinga
+  assert.deepEqual(routeChoiceLabels([oeste, oeste], cities), [null, null]);
+  // Con una sola ruta de verdad no hay de que distinguirla
+  assert.deepEqual(routeChoiceLabels([oeste, []], cities), [null, null]);
+  assert.deepEqual(routeChoiceLabels([oeste, este, oeste], cities), [null, 'Este', null]);
+  assert.deepEqual(routeChoiceLabels([este], null), [null]);
+  assert.deepEqual(routeChoiceLabels(null, cities), []);
+});
+
+test('turnReportText y routeChangeReason: la ruta elegida a mano', () => {
+  const { turnReportText, ROUTE_CHANGE_REASONS, routeChangeReason } = require('./pure.js');
+  const base = { game: 'ats', map: 'ats', web: 'x', client: null, truck: null, now: 1, items: [], formatTime: () => '00:00' };
+  const con = turnReportText({ ...base, route: { profile: 'fastest', to: { kind: 'dest', x: 1, z: 2 }, via: [], chosen: true } });
+  assert.match(con, /^Route: fastest, to dest at 1, 2, chosen by hand$/m);
+  const sin = turnReportText({ ...base, route: { profile: 'fastest', to: { kind: 'dest', x: 1, z: 2 }, via: [] } });
+  assert.match(sin, /^Route: fastest, to dest at 1, 2$/m);
+  assert.equal(routeChangeReason({ prevKey: 'a', prevTarget: 'd', key: 'a', target: 'd', forced: 'route_choice' }), 'route_choice');
+  assert.equal(ROUTE_CHANGE_REASONS.route_choice, 'route chosen by hand');
+});
