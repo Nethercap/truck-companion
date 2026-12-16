@@ -126,7 +126,7 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   22-10; los de antes no lo tienen). Si se regenera el grafo, se regeneran y
   suben los cinco juntos (`rebuild_graphs_only.py` del taller) y se sube
   `ROUTE_GRAPH_V3_REV` en `app.js` (8 desde el 24-11, con `ROUTE_PREFABS_REV`
-  en 2 desde el 28-11, con las rotondas marcadas), no `mapDataVersion` (haria bajar de nuevo los tiles): un grafo del constructor de hoy sin su `-prefabs.bin` deja otra vez
+  en 3 desde el 16-12, con las rotondas y los semaforos), no `mapDataVersion` (haria bajar de nuevo los tiles): un grafo del constructor de hoy sin su `-prefabs.bin` deja otra vez
   la vuelta de Kiel (ver el ruteo). Los prefabs sin navCurves que lista el
   log del constructor (unidos todos contra todos, sin contramano) son
   patios, estaciones y talleres de dos nodos, y 15 `cross_temp` de ProMods.
@@ -1230,8 +1230,8 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   (`_br`, `cross_ship`) baja por un barco y no se avisa. Van en la seccion `TDSG` al final del
   `-prefabs.bin` (`write_prefabs`, `decodePrefabSignals`): la web de antes mira solo si lo que
   sigue al color es `TDRB`. Se regeneran con `generar_prefabs.py --publicado <bajado de R2>` y se
-  piden subiendo `ROUTE_PREFABS_REV` despues de subirlos, nunca antes (ats_161 no tiene parse
-  y queda sin ellos). En la demo de ATS hay 12 semaforos y ningun paso a nivel.
+  piden subiendo `ROUTE_PREFABS_REV` despues de subirlos, nunca antes: en R2 desde el 16-12
+  (`ROUTE_PREFABS_REV` 3), 20 variantes (ats_161 no tiene parse y queda sin ellos). En la demo de ATS hay 12 semaforos y ningun paso a nivel.
 
 ## Parser propio, fase 1: lector de archivos (27-11)
 
