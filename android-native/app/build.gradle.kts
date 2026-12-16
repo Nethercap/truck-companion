@@ -82,7 +82,7 @@ android {
         minSdk = 24
         targetSdk = 36
         // Se suben a mano en cada version: ni Android ni Play aceptan un versionCode mas bajo.
-        versionCode = (System.getenv("TD_VERSION_CODE") ?: "8").toInt()
+        versionCode = (System.getenv("TD_VERSION_CODE") ?: "9").toInt()
         versionName = System.getenv("TD_VERSION_NAME") ?: "0.3.1"
         // Con la beta al lado de la de Play, que el icono diga cual es.
         manifestPlaceholders["etiqueta"] = if (beta) "Truck Dash Beta" else "Truck Dash"
