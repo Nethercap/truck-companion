@@ -682,7 +682,9 @@ function checkMissingCompanies(data) {
   // Sin los POIs de esta variante no se sabe: se da por conocida (sin
   // reporte), pero el tick corre igual para no comparar contra un estado viejo.
   const usable = pois && currentGame && poisVariant === currentGame && !currentGame.startsWith('local');
-  const known = (token, name, city) => !usable || !!(findCompanyPoi(token, city) || findCompanyPoiByName(name, city));
+  // Las del evento del juego (Winterland) tampoco: no estan en ningun mapa.
+  const known = (token, name, city) => !usable || !!gameEventCity(city)
+    || !!(findCompanyPoi(token, city) || findCompanyPoiByName(name, city));
   const reportes = missingCompanyWatch.tick(data, lastWorldPos, known);
   if (!reportes.length || !isLeaderTab || !ws || ws.readyState !== WebSocket.OPEN) return;
   for (const r of reportes) ws.send(JSON.stringify({ type: 'missing_company', variant: currentGame, ...r }));
@@ -1412,6 +1414,8 @@ let citiesAll = [];
 // que el camion esta afuera: una vez por mapa y por sesion.
 let mapBounds = null;
 let offMapWarnedFor = null;
+// La zona de evento del juego (gameEventAreaAt) que ya se aviso: una vez por sesion.
+let eventAreaWarned = null;
 let citiesByToken = {}; // token del juego -> misma entrada
 // De que mapa (GAME_MAPS) son las ciudades cargadas; null mientras cargan o
 // si fallaron (ver jobPlacesReady).
@@ -4639,6 +4643,10 @@ function resolveRouteTarget(data) {
     // ruta se escondia otra vez.
     endRouteDismissal();
   }
+  // En la zona de un evento del juego (Winterland) no hay calles nuestras: una
+  // ruta desde el nodo mas cercano saldria de la costa, y se recalcularia en
+  // cada dato. Vuelve sola al salir por el portal.
+  if (gameEventAreaAt(data && data.position)) return null;
   return resolveRawRouteTarget(data);
 }
 
@@ -4749,23 +4757,28 @@ function jobPlacesReady() {
 
 // view: null (sin ruta), { dismissed: true } (borrada a mano, con el boton
 // para traerla), { offMap: nombre } (trabajo a un lugar que no esta en el
-// mapa, con el boton para poner un waypoint), { saveHint: true } (sin ruta, solo el
+// mapa, con el boton para poner un waypoint; event si es la ciudad de un evento
+// del juego), { eventArea: nombre } (el camion en la zona de un evento, sin
+// boton), { saveHint: true } (sin ruta, solo el
 // aviso de guardar con F5) o los numeros de la ruta.
 function renderRouteSummary(view) {
   const panel = document.getElementById('routeSummary');
   if (!panel) return;
   panel.hidden = !view;
   panel.classList.toggle('dismissed', !!(view && view.dismissed));
-  panel.classList.toggle('offmap', !!(view && view.offMap));
+  panel.classList.toggle('offmap', !!(view && (view.offMap || view.eventArea)));
   panel.classList.toggle('savehint', !!(view && view.saveHint));
   document.getElementById('gpsSaveHint').hidden = !(view && gpsSaveHintOn);
   document.getElementById('mapPanel').classList.toggle('hasRouteSummary', !!view);
-  if (view && view.offMap) {
-    document.getElementById('routeOffMapText').textContent =
-      t(view.build ? 'routeOffMapBuild' : 'routeOffMap').replace('{name}', view.offMap);
+  if (view && (view.offMap || view.eventArea)) {
+    document.getElementById('routeOffMapText').textContent = view.eventArea
+      ? t('routeInEventArea').replace('{name}', view.eventArea)
+      : t(view.event ? 'routeOffMapEvent' : view.build ? 'routeOffMapBuild' : 'routeOffMap').replace('{name}', view.offMap);
+    // Adentro de la zona un waypoint no sirve: la ruta vuelve al salir.
+    document.getElementById('routeOffMapAdd').hidden = !!view.eventArea;
   }
   keepPanelsClearOfRouteSummary();
-  if (!view || view.dismissed || view.offMap || view.saveHint) return;
+  if (!view || view.dismissed || view.offMap || view.eventArea || view.saveHint) return;
   const bar = document.getElementById('routeProgressBar');
   bar.style.width = `${view.percent}%`;
   bar.parentElement.title = `${Math.round(view.percent)}%`;
@@ -4817,10 +4830,15 @@ function updateRouteSummary(data) {
     routeSummaryNumbers = null;
     const raw = resolveRawRouteTarget(data);
     const oculta = routeDismissed(dismissedRouteIdentity, data, raw, dismissedStopList().length);
-    const fuera = oculta ? null : offMapJobPlace(data, raw, jobPlacesReady());
-    if (fuera) checkJobPlace(data, fuera);
+    const evento = oculta ? null : gameEventAreaAt(data.position);
+    const fuera = oculta || evento ? null : offMapJobPlace(data, raw, jobPlacesReady());
+    // Un trabajo a la ciudad de un evento: ningun mapa la tiene y armar el mapa
+    // en la PC tampoco la trae (el parser no lee map/event2023).
+    const aEvento = !!(fuera && gameEventCity(data.cityDstId));
+    if (fuera && !aEvento) checkJobPlace(data, fuera);
     renderRouteSummary(oculta ? { dismissed: true }
-      : fuera ? { offMap: fuera, build: !jobPlaceChecking && offerMapBuild(data.game) }
+      : evento ? { eventArea: evento.name }
+      : fuera ? { offMap: fuera, event: aEvento, build: !aEvento && !jobPlaceChecking && offerMapBuild(data.game) }
       : gpsSaveHintOn ? { saveHint: true } : null);
     return;
   }
@@ -4961,7 +4979,8 @@ function updateDestinationMarker(data) {
     routeForcedReason = null;
     // Con la ruta borrada por el usuario hay destino igual (el crudo): ahi
     // no se explica nada.
-    noRouteNow = noRouteReason({ hasTarget: !!resolveRawRouteTarget(data), hasRoute: false, gameRouteKm: data.routeDistanceKm });
+    noRouteNow = noRouteReason({ hasTarget: !!resolveRawRouteTarget(data), hasRoute: false, gameRouteKm: data.routeDistanceKm,
+      eventArea: !!gameEventAreaAt(data.position) });
     gameRouteKmNow = data.routeDistanceKm || 0;
     return;
   }
@@ -6594,6 +6613,11 @@ function navLanesFor(turn) {
 // Con destino y sin grafo, que pasa con el grafo (noRouteReason).
 const NO_ROUTE_TEXT = { graph_loading: 'navRouteLoading', graph_failed: 'navRouteFailed', routing_off: 'navRouteOff' };
 function noRouteText() {
+  if (noRouteNow === 'event_area') {
+    const ev = gameEventAreaAt(lastWorldPos);
+    // Corto: abajo el resumen dice el resto (renderRouteSummary).
+    return t('navInEventArea').replace('{name}', ev ? ev.name : '');
+  }
   if (noRouteNow === 'game_gps') return t('navGameRouteOnly', gameRouteDistanceText(gameRouteKmNow, useImperial, currentLang));
   return t(NO_ROUTE_TEXT[noRouteNow] || 'navNoRoute');
 }
@@ -7496,7 +7520,15 @@ function updateMap(position, game, gameHeadingDeg, sample = null) {
     }
   }
   lastWorldPos = here;
-  const fueraDelMapa = !conn.demo && !conn.spectator && mapBounds && offMapWarnedFor !== currentGame
+  // En la zona de un evento del juego (Winterland, por un portal) el camion
+  // esta fuera de todo mapa a proposito: se dice que es, una vez, y no va el
+  // aviso de "fuera del mapa" (mods, Discord, armar el mapa) ni su reporte.
+  const evento = conn.demo || conn.spectator ? null : gameEventAreaAt(position);
+  if (evento && eventAreaWarned !== evento.name) {
+    eventAreaWarned = evento.name;
+    showToast(t('routeInEventArea').replace('{name}', evento.name), 'info', 12000);
+  }
+  const fueraDelMapa = !evento && !conn.demo && !conn.spectator && mapBounds && offMapWarnedFor !== currentGame
     && offMapCheckReady(lastData && lastData.game) && !insideMapBounds(mapBounds, position.x, position.z);
   if (fueraDelMapa && jobMap) {
     // Salio del mapa que se eligio por un trabajo (de ROEX hacia las islas):

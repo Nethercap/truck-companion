@@ -249,6 +249,21 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   no sirven para detectar esto: las 222 ciudades propias de RusMap y ROEX caen dentro de
   los del mapa de Grand Utopia. Los textos dicen "si lo agrega uno de tus mods": tambien
   puede ser un evento (Brackenreach), y ahi armar el mapa no ayuda.
+- Eventos del juego (16-12, Tokens of Winterland, del 15-12-2026 al 17-01-2027 en los dos
+  juegos): la zona del evento esta lejos del mapa y se entra por un portal. Vino con un parche
+  (ETS2 1.62.4.2, ATS 1.62.3.2): sus sectores en `map/event2023` de `base_map.scs`, la caja en
+  `map/<mapa>.external.sii` y la ciudad (`x_village`) y el pais en `def/city.xmas2023.sii` y
+  `country.xmas2023.sii`. El parser lee un solo `.mbd` y no la ve, asi que ni R2 ni "Build my
+  map" la tienen. Con el camion adentro de la caja (`gameEventAreaAt`, 1 km de margen) no hay
+  ruta aunque haya trabajo (`resolveRouteTarget`: desde el nodo mas cercano saldria de la costa),
+  el resumen y el panel dicen donde esta (`eventArea`, `noRouteReason` 'event_area'), y no van
+  el aviso de fuera del mapa, su reporte ni el `offmap` al cliente ("Build my map"); un trabajo
+  a su ciudad (`gameEventCity`) no manda `offmap_place` y dice que se siga el GPS del juego
+  hasta el portal, y sus empresas no salen como `missing_company`. La app nativa lo dice igual
+  (`avisoDeRuta`). La tabla es `GAME_EVENT_AREAS` de pure.js; con el evento siguiente,
+  `python tools/evento_del_juego.py "<carpeta del juego>"` la lee del juego instalado (2 s,
+  solo lee). Al terminar el evento puede quedar: ningun mapa publicado tiene nada en la caja.
+  De Halloween (Brackenreach) no hay caja: el parche que la trajo ya no esta.
 - La vuelta del mapa al juego en ETS2 (`ets2FromLngLatImpl`, tocar el mapa para un waypoint)
   no es unica junto a Gran Bretana: achicada a 0,75, se mete 502 m al este y 975 m al sur
   encima del sector de Calais, y en esa franja dos lugares del juego se dibujan en el mismo
