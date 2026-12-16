@@ -135,7 +135,7 @@ def write_times(node_list, edges, path):
     return {"aristas": len(edges), "con_decimas": sum(1 for t in tenths if t)}
 
 
-def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None):
+def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None, senales=None):
     """De que prefab es cada arista ("TDPF" v1), en un archivo aparte del
     grafo: la web toma como vuelta en U llegar a un nodo por una arista de un
     prefab y salir por otra del mismo (se sale del prefab ahi y se vuelve a
@@ -154,11 +154,22 @@ def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None):
     ve (la version sigue en 1). Con una rotonda que la forma no reconoce (de
     tres brazos, con brazos ocultos), la web la marca igual.
 
+    senales: por arista, None o {(desde, hasta): [(clase, fraccion)]} con los
+    semaforos (clase 1, en la entrada del prefab: fraccion 0) y los pasos a
+    nivel (clase 2) de cada sentido en que se recorre (semaforos.py). Van en
+    otra seccion al final, despues de las rotondas si estan; la web de antes
+    mira solo si lo que sigue al color es 'TDRB'.
+
     Layout (little-endian):
       header  'TDPF', u32 version=1, u32 nNodes, u32 nEdges
       color   u8[nEdges] (+pad)  0 = no es de un prefab
       opcional, si hay rotondas:
       'TDRB', u32 nEdges, marca u8[nEdges] (+pad)  bit 0 = arista de un prefab de rotonda
+      opcional, si hay semaforos o pasos a nivel:
+      'TDSG', u32 nEdges, u32 n,
+        key   u32[n]  arista * 2 + sentido (0 = de a hacia b, 1 = de b hacia a), ordenadas
+        clase u8[n] (+pad)  1 = semaforo, 2 = paso a nivel
+        frac  u8[n] (+pad)  donde, de 0 (el comienzo de la arista en ese sentido) a 255 (el final)
     """
     por_nodo = {}
     for e, pid in zip(edges, prefab_ids):
@@ -186,8 +197,26 @@ def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None):
         if any(marcas):
             f.write(b"TDRB" + struct.pack("<I", len(edges)))
             f.write(_pad4(marcas))
+        filas = []
+        for idx, (e, sg) in enumerate(zip(edges, senales or [])):
+            if not sg:
+                continue
+            a, b = int(e[0]), int(e[1])
+            for (desde, hasta), lista in sg.items():
+                sentido = 0 if (desde, hasta) == (a, b) else 1 if (desde, hasta) == (b, a) else None
+                if sentido is None:
+                    continue
+                for clase, frac in lista:
+                    filas.append((idx * 2 + sentido, int(round(max(0.0, min(1.0, frac)) * 255)), clase))
+        filas.sort()
+        if filas:
+            f.write(b"TDSG" + struct.pack("<II", len(edges), len(filas)))
+            f.write(_le(array("I", (k for k, _, _ in filas))).tobytes())
+            f.write(_pad4(bytes(c for _, _, c in filas)))
+            f.write(_pad4(bytes(fr for _, fr, _ in filas)))
     return {"aristas": len(edges), "de_prefab": sum(1 for c in colores if c), "prefabs": len(color),
-            "colores": max(color.values(), default=0), "de_rotonda": sum(marcas)}
+            "colores": max(color.values(), default=0), "de_rotonda": sum(marcas),
+            "semaforos": sum(1 for f in filas if f[2] == 1), "pasos_a_nivel": sum(1 for f in filas if f[2] == 2)}
 
 
 def write_lanes(node_list, edges, records, path):

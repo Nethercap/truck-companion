@@ -486,6 +486,12 @@
   .navLane { display: inline-flex; align-items: center; justify-content: center; padding: 2px 3px; border-radius: 4px; background: rgba(255,255,255,0.06); }
   .navLane.on { background: rgba(59,158,255,0.3); }
   .navLane svg { display: block; }
+  /* Semaforos y pasos a nivel cerca (signalsHtml): un renglon chico abajo del
+     giro, el paso a nivel en ambar */
+  .navSignals { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.2rem 0.7rem; margin-top: 0.25rem; }
+  .navSignal { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 600; color: #d6dbe1; }
+  .navSignal.rail { color: #fbbf24; }
+  .navSignal svg { flex: none; }
   .miniHudNext { color: var(--muted); }
   .mapBtn .btnText { font-size: 0.72rem; font-weight: 800; }
   /* En pantalla completa este panel quedaba justo abajo del recorte de la

@@ -1921,6 +1921,113 @@ test('decodePrefabRoundabouts: la seccion de rotondas al final del -prefabs.bin,
   assert.equal(decodePrefabRoundabouts(con, 3, 6), null);
 });
 
+// Un -prefabs.bin como lo escribe write_prefabs (route_graph_bin.py): color de
+// 5 aristas, la seccion de rotondas si se pide y la de semaforos (filas de
+// [clave, clase, frac 0..255], ordenadas por clave).
+function prefabsConSenales(conRotondas, filas) {
+  const pad = (k) => (k + 3) & ~3;
+  const largo = 16 + 8 + (conRotondas ? 8 + 8 : 0) + (filas ? 12 + 4 * filas.length + 2 * pad(filas.length) : 0);
+  const buf = new ArrayBuffer(largo), dv = new DataView(buf), u8 = new Uint8Array(buf);
+  dv.setUint32(0, 0x54445046, false); dv.setUint32(4, 1, true); dv.setUint32(8, 3, true); dv.setUint32(12, 5, true);
+  u8.set([1, 1, 2, 0, 3], 16);
+  let off = 24;
+  if (conRotondas) { dv.setUint32(off, 0x54445242, false); dv.setUint32(off + 4, 5, true); u8.set([0, 0, 1, 0, 1], off + 8); off += 16; }
+  if (filas) {
+    const n = filas.length;
+    dv.setUint32(off, 0x54445347, false); dv.setUint32(off + 4, 5, true); dv.setUint32(off + 8, n, true);
+    filas.forEach(([k], i) => dv.setUint32(off + 12 + 4 * i, k, true));
+    u8.set(filas.map((f) => f[1]), off + 12 + 4 * n);
+    u8.set(filas.map((f) => f[2]), off + 12 + 4 * n + pad(n));
+  }
+  return buf;
+}
+
+test('decodePrefabSignals: semaforos y pasos a nivel al final del -prefabs.bin, con o sin rotondas', () => {
+  const { decodePrefabsBin, decodePrefabRoundabouts, decodePrefabSignals, signalsForEdge } = require('./pure.js');
+  const filas = [[2, 1, 0], [3, 2, 128], [6, 1, 0], [6, 2, 255]];
+  const ambas = prefabsConSenales(true, filas);
+  const sola = prefabsConSenales(false, filas);
+  // lo de antes se lee igual
+  assert.deepEqual([...decodePrefabsBin(ambas, 3, 5)], [1, 1, 2, 0, 3]);
+  assert.deepEqual([...decodePrefabRoundabouts(ambas, 3, 5)], [0, 0, 1, 0, 1]);
+  // la web de antes mira solo si lo que sigue al color es 'TDRB'
+  assert.equal(decodePrefabRoundabouts(sola, 3, 5), null);
+  for (const buf of [ambas, sola]) {
+    const d = decodePrefabSignals(buf, 3, 5);
+    assert.equal(d.n, 4);
+    // arista 1 de a hacia b: el semaforo de la entrada
+    assert.deepEqual(signalsForEdge(d, 1, false), [{ kind: 'light', frac: 0 }]);
+    // y de b hacia a: el paso a nivel a la mitad
+    assert.equal(signalsForEdge(d, 1, true).length, 1);
+    assert.equal(signalsForEdge(d, 1, true)[0].kind, 'rail');
+    assert.ok(Math.abs(signalsForEdge(d, 1, true)[0].frac - 0.5) < 0.01);
+    // los dos de la arista 3, aunque la clave se repita
+    assert.deepEqual(signalsForEdge(d, 3, false), [{ kind: 'light', frac: 0 }, { kind: 'rail', frac: 1 }]);
+    assert.equal(signalsForEdge(d, 0, false), null);
+    assert.equal(signalsForEdge(d, 4, true), null);
+  }
+  // sin la seccion (los de antes del 16-12) o de otro grafo, nada
+  assert.equal(decodePrefabSignals(prefabsConSenales(true, null), 3, 5), null);
+  assert.equal(decodePrefabSignals(prefabsConSenales(false, null), 3, 5), null);
+  assert.equal(decodePrefabSignals(ambas, 3, 6), null);
+  assert.equal(signalsForEdge(null, 1, false), null);
+});
+
+test('routeSignalsAhead: el mas cercano de cada clase adelante del camion, por la arista y su fraccion', () => {
+  const { routeSignalsAhead } = require('./pure.js');
+  // Una recta por x: nodos 10 (x 0), 11 (x 100), 12 (x 200), 13 (x 300), con
+  // un punto del medio en x 150. Lo recorrido llega a x 40 (el camion).
+  const pts = [[0, 0, 0, 0, 10], [40, 0], [100, 0, 0, 0, 11], [150, 0], [200, 0, 0, 0, 12], [300, 0, 0, 0, 13]];
+  const senales = {
+    '10>11': [{ kind: 'rail', frac: 0.2 }], // en x 20: ya pasado
+    '11>12': [{ kind: 'light', frac: 0 }, { kind: 'rail', frac: 0.5 }], // x 100 y x 150
+    '12>13': [{ kind: 'light', frac: 0 }, { kind: 'rail', frac: 0.9 }], // x 200 y x 290
+  };
+  const lookup = (a, b) => senales[`${a}>${b}`] || null;
+  const r = routeSignalsAhead(pts, 1, 600, lookup);
+  assert.deepEqual(r.map((s) => [s.kind, Math.round(s.distanceMeters)]), [['light', 60], ['rail', 110]]);
+  // mas alla del tope no se ve
+  assert.deepEqual(routeSignalsAhead(pts, 1, 100, lookup).map((s) => s.kind), ['light']);
+  // pasado el semaforo de x 100, el que sigue es el de x 200
+  const mas = routeSignalsAhead(pts, 3, 600, lookup);
+  assert.deepEqual(mas.map((s) => [s.kind, Math.round(s.distanceMeters)]), [['light', 50], ['rail', 140]]);
+  // sin nada en el camino, lista vacia
+  assert.deepEqual(routeSignalsAhead(pts, 1, 600, () => null), []);
+  assert.deepEqual(routeSignalsAhead(null, 0, 600, lookup), []);
+});
+
+test('createSignalWatch: entra a su distancia segun la velocidad y sigue hasta pasarlo', () => {
+  const { createSignalWatch, signalAheadRangeM } = require('./pure.js');
+  // a 90 km/h, 300 m el semaforo y 500 el paso a nivel; parado, el piso
+  assert.equal(signalAheadRangeM('light', 90), 300);
+  assert.equal(signalAheadRangeM('rail', 90), 500);
+  assert.equal(signalAheadRangeM('light', 0), 120);
+  assert.equal(signalAheadRangeM('light', NaN), 120);
+  const w = createSignalWatch();
+  assert.deepEqual(w.next([{ kind: 'light', distanceMeters: 320 }], 90), []);
+  assert.equal(w.next([{ kind: 'light', distanceMeters: 290 }], 90).length, 1);
+  // frenando el rango baja a 120 m, pero el mismo semaforo sigue
+  assert.equal(w.next([{ kind: 'light', distanceMeters: 200 }], 30).length, 1);
+  assert.equal(w.next([{ kind: 'light', distanceMeters: 150 }], 20).length, 1);
+  // pasado: el siguiente, a 250 m y despacio, todavia no
+  assert.deepEqual(w.next([{ kind: 'light', distanceMeters: 250 }], 20), []);
+  assert.equal(w.next([{ kind: 'light', distanceMeters: 110 }], 20).length, 1);
+  w.reset();
+  assert.deepEqual(w.next([{ kind: 'light', distanceMeters: 200 }], 20), []);
+});
+
+test('signalsHtml: el texto de cada uno con su distancia, en el idioma de la pagina', () => {
+  const { signalsHtml, signalAheadText } = require('./pure.js');
+  const textos = { navSignalLight: (d) => 'Semáforo en ' + d, navSignalRail: (d) => 'Paso a nivel en ' + d };
+  const t = (k, d) => textos[k](d);
+  assert.equal(signalAheadText({ kind: 'light', meters: 180 }, { t, imperial: false, lang: 'es' }), 'Semáforo en 200 m');
+  assert.equal(signalAheadText({ kind: 'rail', meters: 2400 }, { t, imperial: false, lang: 'es' }), 'Paso a nivel en 2,5 km');
+  const html = signalsHtml([{ kind: 'light', meters: 180 }, { kind: 'rail', meters: 2400 }], { t, imperial: false, lang: 'es' });
+  assert.match(html, /class="navSignal light"><svg[^]*Semáforo en 200 m<\/span>/);
+  assert.match(html, /class="navSignal rail"><svg[^]*Paso a nivel en 2,5 km<\/span>/);
+  assert.equal(signalsHtml([], { t }), '');
+});
+
 test('detectRoundabout: la rotonda de tres brazos con uno oculto, con la geometria del grafo (Zurich, reporte #63)', () => {
   const { detectRoundabout } = require('./pure.js');
   // El prefab mod_ger_71 de ETS2 (-4320,18540), con +y al norte: se entra por

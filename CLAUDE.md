@@ -1216,6 +1216,23 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   que quedan son casi todos recalculando encima del nodo o el mismo giro en
   otro nodo de una cadena de cruces. `--antesDelGiro 0` lo saltea.
 
+- Semaforos y pasos a nivel (16-12; TruckSim GPS 1.5.0 los avisa): abajo del giro, en el panel
+  y en la ventana flotante, el proximo de cada uno a unos segundos de camino ("Traffic light in
+  200 m", `findSignalsAhead`, `routeSignalsAhead`, `createSignalWatch`; ajuste `navSignals`,
+  prendido). Sin voz, y todavia no en el overlay del juego, el de OBS, la vista de cabina ni la
+  app nativa. Salen de los `semaphores` de cada prefab (`client/mapbuild/semaforos.py`): un
+  semaforo va en la entrada del prefab si hay uno de rumbo parecido adelante (en ATS es el poste
+  del otro lado del cruce, a 4 m o mas de todo carril), y un paso a nivel donde el camino pasa a
+  menos de 9 m de la barrera. El perfil (`def/world/semaphore_profile*.sii`) dice que es cada uno
+  y casi siempre lo dice el nombre (`clase_por_nombre`); `semaforos_perfiles.py` guarda solo los
+  que el nombre confunde, y sale de `generar_perfiles_semaforo.py` del taller, que lee el juego y
+  los mods de mapa: correrlo con un juego o un mod de mapa nuevo. La barrera de un puente movil
+  (`_br`, `cross_ship`) baja por un barco y no se avisa. Van en la seccion `TDSG` al final del
+  `-prefabs.bin` (`write_prefabs`, `decodePrefabSignals`): la web de antes mira solo si lo que
+  sigue al color es `TDRB`. Se regeneran con `generar_prefabs.py --publicado <bajado de R2>` y se
+  piden subiendo `ROUTE_PREFABS_REV` despues de subirlos, nunca antes (ats_161 no tiene parse
+  y queda sin ellos). En la demo de ATS hay 12 semaforos y ningun paso a nivel.
+
 ## Parser propio, fase 1: lector de archivos (27-11)
 
 - `client/juego/` lee los archivos del juego en Python, sin Node ni modulos

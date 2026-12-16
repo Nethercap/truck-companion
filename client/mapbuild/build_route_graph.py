@@ -24,6 +24,11 @@ import re
 import sys
 from collections import Counter
 
+try:
+    from .semaforos import PASO_A_NIVEL, SEMAFORO, paso_a_nivel_en, senales_del_prefab
+except ImportError:
+    from semaforos import PASO_A_NIVEL, SEMAFORO, paso_a_nivel_en, senales_del_prefab
+
 
 def load_json(path):
     with open(path, encoding="utf-8") as f:
@@ -1109,6 +1114,13 @@ def main(argv=None):
     prefab_de_arista = {}
     prefab_de_giro = {}
     prefabs_rotonda = set()
+    # Semaforos y pasos a nivel (semaforos.py), por token de prefab y, por id
+    # de la arista, {(desde, hasta): [(clase, fraccion del camino)]} en cada
+    # sentido que se recorre: van a -prefabs.bin.
+    juego = "ats" if prefix == "usa" else "ets2"
+    senal_cache = {}
+    senales_de_arista = {}
+    n_senales = Counter()
     # Por que nodos se entra a un prefab y por cuales se sale, segun las calles
     # (hasta aca en edges solo hay calles). Para los prefabs sin navCurves: un
     # nodo sin calle (pegado a otro prefab, o un brazo sin nada) vale para los dos.
@@ -1148,6 +1160,7 @@ def main(argv=None):
         # de Kesh en Discord, M0/M5 cerca de Budapest, 06-10). En una rotonda,
         # dar casi toda la vuelta costaba lo mismo que la salida corta.
         directed = {}
+        senales_dir = {}
         # (a, b) de los pares que solo se pueden recorrer en ese sentido.
         # None mientras no se sepa (prefab sin navCurves utiles).
         one_way = None
@@ -1163,6 +1176,12 @@ def main(argv=None):
             tx = prefab_transform(p, desc, node_coords, node_rot) if paths else None
             if tx:
                 rotated = rotate_right(p.get("nodeUids", []), p.get("originNodeIndex", 0))
+                if token not in senal_cache:
+                    try:
+                        senal_cache[token] = senales_del_prefab(desc, juego)
+                    except Exception:
+                        senal_cache[token] = (set(), [])
+                luces_en, barreras = senal_cache[token]
                 one_way = set()
                 for (ia, ib), (chain, length) in paths.items():
                     if ia >= len(rotated) or ib >= len(rotated):
@@ -1188,7 +1207,15 @@ def main(argv=None):
                             carriles = carriles[:3] + (carriles[3] | CARRIL_QUE_SE_PIERDE,)
                             n_se_pierde += 1
                         lane_records[(a, b)] = carriles
-                    world = [tx(x, y) for x, y in curve_chain_points(desc, chain)]
+                    local = curve_chain_points(desc, chain)
+                    world = [tx(x, y) for x, y in local]
+                    senales = []
+                    if ia in luces_en:
+                        senales.append((SEMAFORO, 0.0))
+                    if barreras:
+                        frac = paso_a_nivel_en(local, barreras)
+                        if frac is not None:
+                            senales.append((PASO_A_NIVEL, frac))
                     # Las navCurves son el eje del CARRIL, asi que arrancan un
                     # par de metros al costado del nodo: eso esta bien. Lo que
                     # no puede pasar es que el extremo caiga lejos, que es
@@ -1204,6 +1231,7 @@ def main(argv=None):
                         largo = max(length, math.dist(node_list[a], node_list[b]))
                         if (a, b) not in directed or largo < directed[(a, b)][0]:
                             directed[(a, b)] = (largo, None)
+                            senales_dir[(a, b)] = senales
                         continue
                     world = align_to_nodes(world, node_list[a], node_list[b])
                     # El largo es el del recorrido de nodo a nodo, el que se
@@ -1217,6 +1245,7 @@ def main(argv=None):
                     if (a, b) in directed and directed[(a, b)][0] <= largo:
                         continue
                     directed[(a, b)] = (largo, prefab_mid_points(world, node_list[a], node_list[b]))
+                    senales_dir[(a, b)] = senales
                 one_way = {(a, b) for (a, b) in seen_dir if (b, a) not in seen_dir}
 
         # Lo que se emite: (a, b, largo, puntos, solo_de_a_hacia_b).
@@ -1311,8 +1340,18 @@ def main(argv=None):
             edge = [a, b, round(length, 1), flags, seconds(length, 40.0), mids]
             edges.append(edge)
             prefab_de_arista[id(edge)] = pi + 1
+            sentidos = [(a, b)] if solo_ida else [(a, b), (b, a)]
+            senales = {par: senales_dir[par] for par in sentidos if senales_dir.get(par)}
+            if senales:
+                senales_de_arista[id(edge)] = senales
+                for lista in senales.values():
+                    for clase, _ in lista:
+                        n_senales[clase] += 1
             if flags & 2:
                 one_way_edges.append(edge)
+    print(f"Semaforos en la ruta: {n_senales[SEMAFORO]} pasos de prefab, pasos a nivel: {n_senales[PASO_A_NIVEL]}"
+          f" ({sum(1 for t in senal_cache.values() if t[0])} prefabs con entradas con semaforo,"
+          f" {sum(1 for t in senal_cache.values() if t[1])} con barreras de paso a nivel)")
     print(f"Aristas de prefab con geometria real (navCurves): {n_prefab_geom}"
           + (f", de un solo sentido: {n_one_way}" if ENFORCE_TURNS else "")
           + (f", giros inexistentes borrados: {n_dropped}" if n_dropped else ""))
@@ -1604,7 +1643,8 @@ def main(argv=None):
         from route_graph_bin import write_prefabs
     prefabs_path = bin_path[:-4] + "-prefabs.bin"
     stats_p = write_prefabs(node_list, edges, [prefab_de_arista.get(id(e), 0) for e in edges], prefabs_path,
-                            rotondas=prefabs_rotonda)
+                            rotondas=prefabs_rotonda,
+                            senales=[senales_de_arista.get(id(e)) for e in edges])
     print(f"Prefabs en {prefabs_path} ({os.path.getsize(prefabs_path) / 1024:.0f} KB): {stats_p}")
 
 
