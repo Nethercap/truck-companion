@@ -3654,8 +3654,9 @@ async function loadRouteTimes(base, v, game, decoded, graph) {
 // 404): subirlo con el grafo regenerado y despues el numero. Los mapas
 // armados en la PC (local) lo traen desde el cliente con ese constructor, y
 // se pide siempre (el servidor del cliente no guarda nada). 1 = 22-10, con
-// ROUTE_GRAPH_V3_REV 6.
-const ROUTE_PREFABS_REV = 2;
+// ROUTE_GRAPH_V3_REV 6; 2 = 28-11, rotondas (TDRB); 3 = 16-12, semaforos y
+// pasos a nivel (TDSG).
+const ROUTE_PREFABS_REV = 3;
 async function loadRoutePrefabs(base, v, game, decoded, graph, local) {
   if (!ROUTE_PREFABS_REV && !local) return;
   try {
