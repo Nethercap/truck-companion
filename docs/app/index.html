@@ -28,10 +28,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.0.css" />
-<link rel="stylesheet" href="../dash/dash.css?v=20261216d" />
-<link rel="stylesheet" href="../dash/classic.css?v=20261216d" />
-<link rel="stylesheet" href="../dash/trucks.css?v=20261216d" />
-<link rel="stylesheet" href="app.css?v=20261216d" />
+<link rel="stylesheet" href="../dash/dash.css?v=20261216e" />
+<link rel="stylesheet" href="../dash/classic.css?v=20261216e" />
+<link rel="stylesheet" href="../dash/trucks.css?v=20261216e" />
+<link rel="stylesheet" href="app.css?v=20261216e" />
 <script>
 // Dentro de la app de Android (TWA, android/) no van los links de donar:
 // Play no deja mandar a pagar fuera de su sistema. La primera pagina llega
@@ -507,8 +507,16 @@ if (/[?&]cab=1(&|$)/.test(location.search)) document.documentElement.classList.a
           <span class="routeStat"><b id="routeRemaining">--</b> <span data-i18n="routeRemainingLabel">Left</span></span>
           <span class="routeStat"><b id="routeDuration">--</b> <span data-i18n="routeDurationLabel">Time</span></span>
           <span class="routeStat"><b id="routeArrival">--</b> <span data-i18n="routeArrivalLabel">Arrival</span></span>
+          <button id="routeChoiceBtn" class="routeResetBtn" aria-expanded="false" aria-controls="routeChoices" data-i18n-title="routeChoiceOpen" title="Other routes" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-6"/><path d="M12 15c0-4-6-5-6-10"/><path d="M12 15c0-4 6-5 6-10"/><path d="M3 8l3-3 3 3"/><path d="M15 8l3-3 3 3"/></svg></button>
           <button id="routeResetBtn" class="routeResetBtn" data-i18n-title="routeReset" title="Clear the route from the map"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><path d="M8 19h4.5a3.5 3.5 0 0 0 0-7h-1a3.5 3.5 0 0 1 0-7H16"/><circle cx="18" cy="5" r="2"/><path d="M3 3l18 18"/></svg></button>
           <button id="routeMinBtn" class="routeResetBtn" data-i18n-title="routeSummaryMin" title="Minimize the route summary"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+        <!-- Otras rutas desde el camion para elegir (openRouteChoices en app.js). -->
+        <div id="routeChoices" class="routeChoices" hidden>
+          <div class="routeChoicesHead"><span id="routeChoicesTitle" data-i18n="routeChoiceTitle">Routes from here</span><button id="routeChoicesClose" class="routeSaveHintClose" data-i18n-title="close" title="Close">×</button></div>
+          <div id="routeChoiceList" class="routeChoiceList" role="radiogroup" aria-labelledby="routeChoicesTitle"></div>
+          <div id="routeChoiceNone" class="routeChoiceNote" data-i18n="routeChoiceNone" hidden>No other reasonable route from here.</div>
+          <div id="routeChoiceHint" class="routeChoiceNote" data-i18n="routeChoiceHint" hidden>Tap one to follow it. It stays until the destination changes.</div>
         </div>
         <div id="routeStop" class="routeStop" hidden><span class="routeStopInfo"><span id="routeStopName"></span><span id="routeStopEta" class="routeStopEta" hidden></span></span><button id="routeStopSkip" class="routeStopSkip" data-i18n="routeSkipStop">Skip</button></div>
         <!-- Proxima parada de un trabajo de bus (DLC Coaches) y su horario
@@ -869,16 +877,16 @@ if (/[?&]cab=1(&|$)/.test(location.search)) document.documentElement.classList.a
 <script src="vendor/maplibre-gl-5.24.0.js"></script>
 <script src="vendor/pmtiles-4.5.0.js"></script>
 <script src="vendor/proj4-2.15.0.js"></script>
-<script src="variants.js?v=20261216d"></script>
-<script src="pure.js?v=20261216d"></script>
-<script src="i18n.js?v=20261216d"></script>
-<script src="i18n_en_es.js?v=20261216d"></script>
-<script src="../dash/dash.js?v=20261216d"></script>
-<script src="../dash/classic.js?v=20261216d"></script>
-<script src="../dash/trucks.js?v=20261216d"></script>
-<script src="app.js?v=20261216d"></script>
-<script src="convoy.js?v=20261216d"></script>
-<script src="livemap.js?v=20261216d"></script>
+<script src="variants.js?v=20261216e"></script>
+<script src="pure.js?v=20261216e"></script>
+<script src="i18n.js?v=20261216e"></script>
+<script src="i18n_en_es.js?v=20261216e"></script>
+<script src="../dash/dash.js?v=20261216e"></script>
+<script src="../dash/classic.js?v=20261216e"></script>
+<script src="../dash/trucks.js?v=20261216e"></script>
+<script src="app.js?v=20261216e"></script>
+<script src="convoy.js?v=20261216e"></script>
+<script src="livemap.js?v=20261216e"></script>
 <script>
 // Navegador viejo. MapLibre 5 usa Object.hasOwn y Array.prototype.at sin
 // respaldo (Safari/iOS 15.4, Chrome 93, Firefox 92): sin eso el mapa no carga.

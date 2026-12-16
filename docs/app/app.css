@@ -311,6 +311,29 @@
   }
   .routeResetBtn:hover { background: rgba(255,255,255,0.12); color: #fff; }
   .routeResetBtn + .routeResetBtn { margin-left: 0; }
+  #routeChoiceBtn[hidden] + .routeResetBtn { margin-left: auto; }
+  #routeChoiceBtn[aria-expanded="true"] { background: rgba(255,255,255,0.12); color: #fff; }
+  /* Las rutas para elegir, arriba de los numeros del resumen (va abajo del mapa). */
+  .routeChoices { margin-top: 0.45rem; }
+  .routeChoices[hidden] { display: none; }
+  .routeChoicesHead { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--muted); }
+  .routeChoiceList { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.15rem; }
+  .routeChoiceRow {
+    display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 40px; box-sizing: border-box; text-align: left;
+    background: rgba(255,255,255,0.05); color: #fff; border: 1px solid transparent; border-radius: 8px;
+    padding: 0.3rem 0.5rem; font: inherit; cursor: pointer;
+  }
+  .routeChoiceRow:hover { background: rgba(255,255,255,0.1); }
+  .routeChoiceRow[aria-checked="true"] { border-color: rgba(255,255,255,0.45); }
+  /* La que se sigue: con su tilde ademas del borde. */
+  .routeChoiceRow[aria-checked="true"]::after { content: '\2713'; flex-shrink: 0; color: #fff; font-weight: 700; }
+  .routeChoiceSwatch { flex-shrink: 0; width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 2px #0d0f12; }
+  .routeChoiceText { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  .routeChoiceText b { font-size: 0.9rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .routeChoiceVia { font-size: 0.78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .routeChoiceNote { margin-top: 0.3rem; font-size: 0.78rem; color: var(--muted); line-height: 1.25; }
+  .routeChoiceNote[hidden] { display: none; }
+  .routeSummary.min .routeChoices { display: none; }
   .routeResetBtn svg { display: block; margin: auto; }
   /* Minimizado: una barrita de progreso y nada mas, para que no tape el mapa.
      Tocarla (el boton transparente que la cubre) lo vuelve a abrir. */

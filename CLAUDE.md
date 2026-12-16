@@ -714,6 +714,27 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   159 de 237 en ProMods, y en 3 se elige otra que tambien coincide. En la app,
   con la telemetria del reporte, cambia a Patras a los pocos datos de salir de
   Skopje. El turn report suma "N km to the last stop".
+- Elegir entre rutas (16-12): el boton de las flechas del resumen
+  (`routeChoiceBtn`, `openRouteChoices`) busca desde el camion la mas rapida,
+  la que se sigue y las de `routeAlternatives` (x2, 4 intentos) y deja las que
+  comparten hasta 80 % con cada una de las anteriores y no tardan mas de 50 %
+  (`routeChoiceList`, `ROUTE_CHOICE`; con 70 % y 35 % la mitad de las rutas no
+  tenia ninguna). 40 rutas por juego: ATS 11 con dos, 14 con una, 15 sin
+  ninguna; ETS2 13, 10 y 17; 20 ms de mediana, 56 de maximo. Se dibujan en
+  `route-choices` (debajo de la ruta) y se eligen en la lista o tocando la
+  linea. La elegida queda por clave de ruta (`routeChoice.key`, destino y
+  waypoints) y grafo: al recalcular, las aristas que no son suyas cuestan x3
+  (`routeChoicePenal`); con x3 salian 70 de 72, y por eso al elegir se prueba
+  x3, x6 y x12 hasta que sale la misma (`ROUTE_CHOICE_FACTORS`). Con una
+  elegida no se la cambia por la del GPS del juego (`routeLikeGame`,
+  `routeGameRecheck`), lo que falta va por nuestra ruta (`manual`) y el tiempo
+  por los del grafo con la escala del resumen de cuando se eligio
+  (`timeScale`): el ETA real del juego es el de su ruta y con una mas lenta
+  por los mismos km daba lo mismo. Solo con un tramo (sin waypoints ni
+  paradas del GPS del juego), solo en esta pestana, no se guarda al recargar
+  y la app nativa todavia no tiene el boton. "via <ciudad>" sale de
+  `routeChoiceLabels`: la ciudad cerca de una y lejos de las demas; en rutas
+  por el mismo corredor (la demo, I-15) no hay y queda solo el color.
 - La distancia a la parada mas cercana en el overlay del juego ("near" en
   `nav_hud`, item `near_stops` del cliente, para jugar por Moonlight o con una
   sola pantalla) no usa `pickFuelStop`: lo que elige el boton cambia seguido

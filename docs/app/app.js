@@ -2230,6 +2230,17 @@ function ensureMapInitialized() {
     // Antes era un ancho fijo de 3,5 px. El borde es oscuro para que se
     // recorte sobre cualquier color de calle; el claro se perdia sobre las
     // grises.
+    // Las rutas para elegir (openRouteChoices), debajo de la ruta: la que se
+    // sigue queda arriba. Tocar una la elige; donde van juntas no se sabe cual.
+    map.addSource('route-choices', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    if (!liteMode) map.addLayer({ id: 'route-choices-casing', type: 'line', source: 'route-choices', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0d0f12', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 5.5, 12, 9, 17, 18], 'line-opacity': 0.8 } });
+    map.addLayer({ id: 'route-choices-line', type: 'line', source: 'route-choices', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 12, 5.5, 17, 13], 'line-opacity': 0.95 } });
+    map.addLayer({ id: 'route-choices-hit', type: 'line', source: 'route-choices', paint: { 'line-color': '#000', 'line-width': 24, 'line-opacity': 0 } });
+    map.on('click', 'route-choices-hit', (e) => {
+      if (waypointMode || !routeChoices) return;
+      const ks = [...new Set((e.features || []).map(f => Number(f.properties.k)))];
+      if (ks.length === 1) applyRouteChoice(ks[0]);
+    });
     map.addSource('route', { type: 'geojson', data: emptyLineString() });
     if (!liteMode) map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0d0f12', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 5.5, 12, 9, 17, 18], 'line-opacity': 0.8 } });
     map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': routeColor, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 12, 5.5, 17, 13], 'line-opacity': 0.95 } });
@@ -4086,6 +4097,199 @@ function routeLikeGame(leg, from, to, rumbo, gameKm, tramo = null) {
   return { ...routeLikeGameByFerry(leg, km, gameLandKmOf(leg, leg), from, to, rumbo, gameKm, tramo), km };
 }
 
+// Elegir entre rutas (16-12; routeChoiceList en pure.js). El boton del resumen
+// busca otras rutas desde el camion, las dibuja y las lista; tocar una la elige.
+// La elegida queda para ese destino y esos waypoints (routeChoice.key, la routeKey
+// de updateDestinationMarker) y ese grafo (los indices de arista son de el): al
+// recalcular por un desvio las demas aristas cuestan factor veces mas
+// (routeChoicePenal), y no se la cambia por la que coincide con el GPS del juego
+// (routeLikeGame, routeGameRecheck), que va por su ruta y no por la elegida. Lo que
+// falta y la llegada salen entonces de nuestra ruta, como con un waypoint. Solo
+// con un tramo: con waypoints o paradas del GPS del juego la ruta pasa por ellos.
+// Es de esta pestana: los otros dispositivos siguen con la suya.
+let routeChoice = null; // { key, graph, edges: Set, factor, timeScale }
+let routeChoiceLeg = null; // { key, graph, to, tramo }: el tramo unico de la ruta, para buscar desde el camion
+let routeChoices = null; // la lista abierta: { key, graph, items, current, camera, timer }
+const ROUTE_CHOICE_COLORS = ['#c084fc', '#2dd4bf', '#fbbf24'];
+// Abierta y sin tocar se cierra sola: el mapa queda quieto mostrando todo mientras tanto.
+const ROUTE_CHOICES_OPEN_MS = 60000;
+
+function routeChoiceFor(key) {
+  return routeChoice && key != null && routeChoice.key === key && routeChoice.graph === routeGraph ? routeChoice : null;
+}
+
+function routeChoiceAvailable() {
+  return !!(routeGraph && routeChoiceLeg && routeChoiceLeg.key === currentRouteTarget && routeChoiceLeg.graph === routeGraph
+    && currentRouteWorldPoints && currentRouteWorldPoints.length > 1 && !conn.spectator
+    && lastData && lastData.position && lastData.position.x != null);
+}
+
+// Desde el camion: la mas rapida, la que se sigue y las alternativas.
+function openRouteChoices() {
+  // Recien invalidada (llegaron datos del mapa, ROUTE_TIMES_REV...), la ruta se
+  // recalcula en el proximo dato: se adelanta para que el toque no se pierda.
+  if (!routeChoiceAvailable() && currentRouteTarget == null && lastData && routeGraph) {
+    updateDestinationMarker(lastData);
+    updateRouteSummary(lastData);
+  }
+  if (!routeChoiceAvailable()) return;
+  const data = lastData;
+  const from = [data.position.x, data.position.z];
+  const rumbo = routeStartHeading(data, true);
+  const { to, tramo } = routeChoiceLeg;
+  const rapida = findRoute(from, to, rumbo, null, null, tramo);
+  if (!rapida) return;
+  const rutas = routeAlternatives(rapida, (penal, previas) => findRoute(from, to, rumbo, penal, previas, tramo), routeEdgesOf, ROUTE_CHOICE);
+  const cand = (pts, keep) => ({ pts, edges: routeEdgesOf(pts), seconds: routeSecondsOf(pts), keep });
+  const actual = cand(currentRouteWorldPoints, true);
+  const cands = [cand(rapida, false), actual, ...rutas.slice(1).map(r => cand(r, false))];
+  const items = routeChoiceList(cands, routeGraph.edgeM).map(k => cands[k]);
+  const current = routeChoiceCurrent(items.map(it => it.edges), actual.edges, routeGraph.edgeM);
+  const vias = routeChoiceLabels(items.map(it => it.pts), citiesAll);
+  // La que se sigue con el tiempo del resumen; las demas en proporcion
+  const ref = items[current] || items[0];
+  const resumen = routeSummaryNumbers && routeSummaryNumbers.seconds;
+  const r = resumen > 0 && ref.seconds > 0 ? resumen / ref.seconds : 1;
+  const escala = r >= 0.5 && r <= 2 ? r : 1;
+  // Y los km: los de la que se sigue, iguales a los del resumen (el recorte al
+  // camion los cambia en un km).
+  const kmRef = gameKmOf(ref.pts, ref.pts);
+  const rk = routeSummaryNumbers && routeSummaryNumbers.remainingKm > 0 && kmRef > 0 ? routeSummaryNumbers.remainingKm / kmRef : 1;
+  const escalaKm = rk >= 0.8 && rk <= 1.25 ? rk : 1;
+  let color = 0;
+  items.forEach((it, k) => {
+    it.via = vias[k];
+    it.km = gameKmOf(it.pts, it.pts) * escalaKm;
+    it.realSeconds = it.seconds * escala;
+    it.color = k === current ? routeColor : ROUTE_CHOICE_COLORS[color++ % ROUTE_CHOICE_COLORS.length];
+  });
+  if (routeChoices) clearTimeout(routeChoices.timer);
+  const camara = routeChoices ? routeChoices.camera : (map ? {
+    zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(), padding: map.getPadding(),
+  } : null);
+  routeChoices = { key: currentRouteTarget, graph: routeGraph, items, current, camera: camara, escala,
+    timer: setTimeout(() => closeRouteChoices(), ROUTE_CHOICES_OPEN_MS) };
+  renderRouteChoices();
+  drawRouteChoices();
+  pauseMapFollow();
+  fitRouteChoices();
+}
+
+function closeRouteChoices() {
+  if (!routeChoices) return;
+  const camara = routeChoices.camera;
+  clearTimeout(routeChoices.timer);
+  routeChoices = null;
+  renderRouteChoices();
+  drawRouteChoices();
+  if (map && camara) map.jumpTo(camara);
+  resumeMapFollow();
+}
+
+// La elegida, con el factor con que sale la misma desde el camion
+// (ROUTE_CHOICE_FACTORS): con x3 no salian 2 de 72 (ver routeChoicePenal).
+function applyRouteChoice(k) {
+  const lista = routeChoices;
+  const it = lista && lista.items[k];
+  if (!it || lista.graph !== routeGraph || !routeChoiceAvailable()) { closeRouteChoices(); return; }
+  const data = lastData;
+  const from = [data.position.x, data.position.z];
+  const rumbo = routeStartHeading(data, true);
+  const { to, tramo } = routeChoiceLeg;
+  let factor = ROUTE_CHOICE_FACTORS[ROUTE_CHOICE_FACTORS.length - 1];
+  for (const f of ROUTE_CHOICE_FACTORS) {
+    const r = findRoute(from, to, rumbo, routeChoicePenal(it.edges, f), null, tramo);
+    if (r && routeChoiceCurrent([routeEdgesOf(r)], it.edges, routeGraph.edgeM) === 0) { factor = f; break; }
+  }
+  // timeScale: de los tiempos del grafo a los del resumen, como en la lista; el
+  // ETA real del juego es el de su ruta, y con una mas lenta por los mismos km
+  // daba lo mismo (updateRouteSummary).
+  routeChoice = { key: lista.key, graph: routeGraph, edges: new Set(it.edges), factor, timeScale: lista.escala };
+  closeRouteChoices();
+  // La que ya se seguia queda igual, pero elegida: no cambia mas por el GPS del juego.
+  if (k !== lista.current) {
+    invalidateRoute('route_choice');
+    if (lastData) { updateDestinationMarker(lastData); updateRouteSummary(lastData); }
+    sendLiveRoute(true);
+  } else if (lastData) updateRouteSummary(lastData);
+}
+
+function renderRouteChoices() {
+  const caja = document.getElementById('routeChoices');
+  if (!caja) return;
+  caja.hidden = !routeChoices;
+  document.getElementById('routeChoiceBtn').setAttribute('aria-expanded', routeChoices ? 'true' : 'false');
+  const lista = document.getElementById('routeChoiceList');
+  lista.textContent = '';
+  if (!routeChoices) return;
+  const { items, current } = routeChoices;
+  const kmTexto = (km) => `${formatDec(useImperial ? km * KM_TO_MI : km, currentLang)} ${useImperial ? 'mi' : 'km'}`;
+  items.forEach((it, k) => {
+    const fila = document.createElement('button');
+    fila.type = 'button';
+    fila.className = 'routeChoiceRow';
+    fila.setAttribute('role', 'radio');
+    fila.setAttribute('aria-checked', k === current ? 'true' : 'false');
+    const muestra = document.createElement('span');
+    muestra.className = 'routeChoiceSwatch';
+    muestra.style.background = it.color;
+    const texto = document.createElement('span');
+    texto.className = 'routeChoiceText';
+    const numeros = document.createElement('b');
+    numeros.textContent = `${formatSeconds(it.realSeconds)} · ${kmTexto(it.km)}`;
+    const detalle = document.createElement('span');
+    detalle.className = 'routeChoiceVia';
+    // La diferencia entre los minutos que se ven (formatSeconds los trunca).
+    const minutos = (x) => Math.floor(x / 60) * 60;
+    detalle.textContent = [k === 0 ? t('routeChoiceFastest') : routeChoiceDelta(minutos(it.realSeconds) - minutos(items[0].realSeconds)),
+      it.via ? t('routeChoiceVia', it.via) : ''].filter(Boolean).join(' · ');
+    texto.append(numeros, detalle);
+    fila.append(muestra, texto);
+    fila.addEventListener('click', () => applyRouteChoice(k));
+    lista.append(fila);
+  });
+  document.getElementById('routeChoiceNone').hidden = items.length > 1;
+  document.getElementById('routeChoiceHint').hidden = items.length < 2;
+  keepPanelsClearOfRouteSummary();
+}
+
+function drawRouteChoices() {
+  const fuente = map && map.getSource('route-choices');
+  if (!fuente) return;
+  if (!routeChoices) { fuente.setData({ type: 'FeatureCollection', features: [] }); return; }
+  fuente.setData({
+    type: 'FeatureCollection',
+    features: routeChoices.items.map((it, k) => {
+      const partes = splitRouteForDrawing(it.pts);
+      const lineas = [partes.land, partes.next, partes.ferry].flatMap(f => f.geometry.coordinates);
+      return { type: 'Feature', properties: { k, color: it.color }, geometry: { type: 'MultiLineString', coordinates: lineas } };
+    }),
+  });
+}
+
+// Todas a la vista, por encima del resumen, sin rotar ni inclinar.
+function fitRouteChoices() {
+  if (!map || !routeChoices || !toLngLat) return;
+  let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+  for (const it of routeChoices.items) {
+    const paso = Math.max(1, Math.floor(it.pts.length / 300));
+    for (let i = 0; i < it.pts.length; i += paso) {
+      const [lng, lat] = toLngLat(it.pts[i][0], it.pts[i][1]);
+      if (lng < w) w = lng; if (lng > e) e = lng;
+      if (lat < s) s = lat; if (lat > n) n = lat;
+    }
+  }
+  if (!Number.isFinite(w)) return;
+  const caja = map.getContainer().getBoundingClientRect();
+  const resumen = document.getElementById('routeSummary').getBoundingClientRect();
+  const margen = 30;
+  const abajo = Math.max(margen, Math.min(caja.height - 120, caja.bottom - resumen.top + 12));
+  map.fitBounds([[w, s], [e, n]], {
+    padding: { top: margen, bottom: abajo, left: margen, right: margen }, bearing: 0, pitch: 0, maxZoom: 13,
+    duration: reducedMotionMq.matches ? 0 : 600,
+  });
+}
+
 // Las aristas de ferry o tren del grafo cargado.
 let routeFerryEdgesOf = { graph: null, edges: null };
 function routeFerryEdges() {
@@ -4243,6 +4447,7 @@ let routeGameCheck = { key: null, left: 0, ticks: 0 };
 function routeGameRecheck(routeKey, target, data) {
   const c = routeGameCheck;
   if (c.key !== routeKey || c.left <= 0 || !currentRouteWorldPoints) return false;
+  if (routeChoiceFor(routeKey)) return false; // elegida a mano: no se cambia por la del juego
   if (busRouteComparable(target)) return busRouteRecheck(c, target, data);
   if (!gameRouteComparable(target)) return false;
   const km = gameKmOf(currentRouteWorldPoints);
@@ -4789,8 +4994,11 @@ function renderRouteSummary(view) {
     // Adentro de la zona un waypoint no sirve: la ruta vuelve al salir.
     document.getElementById('routeOffMapAdd').hidden = !!view.eventArea;
   }
+  const completo = !!view && !view.dismissed && !view.offMap && !view.eventArea && !view.saveHint;
+  if (!completo && routeChoices) closeRouteChoices();
   keepPanelsClearOfRouteSummary();
-  if (!view || view.dismissed || view.offMap || view.eventArea || view.saveHint) return;
+  if (!completo) return;
+  document.getElementById('routeChoiceBtn').hidden = !routeChoiceAvailable() && !routeChoices;
   const bar = document.getElementById('routeProgressBar');
   bar.style.width = `${view.percent}%`;
   bar.parentElement.title = `${Math.round(view.percent)}%`;
@@ -4872,7 +5080,7 @@ function updateRouteSummary(data) {
   // Contra lo nuestro por tierra: el GPS del juego no cuenta los ferrys, y en
   // el puerto de Palermo, con el cruce a Valencia por delante, daba menos de
   // un cuarto de lo nuestro (reporte #66).
-  const manual = waypoints.some(wp => !wp.inGame) || target.kind === 'waypoint' || !!target.bus
+  const manual = waypoints.some(wp => !wp.inGame) || target.kind === 'waypoint' || !!target.bus || !!routeChoiceFor(currentRouteTarget)
     || useOwnRemaining(gameKm, gameLandKmOf(currentRouteWorldPoints));
   const remainingKm = manual ? ownKm : gameKm;
   const key = routeIdentity(data) + target.key;
@@ -4893,8 +5101,12 @@ function updateRouteSummary(data) {
   const percent = remainingKm == null || routeProgressState.total <= 0 ? 0
     : Math.max(0, Math.min(100, (1 - remainingKm / routeProgressState.total) * 100));
   // Por nuestra ruta, lo mismo que la fila "via waypoint" del ETA real.
+  // Con una ruta elegida a mano, por los tiempos del grafo (applyRouteChoice).
+  const elegida = routeChoiceFor(currentRouteTarget);
+  const propio = manual ? ownRouteTime() : null;
   const seconds = manual
-    ? waypointEta({ viaKm: remainingKm, gameKm, realEtaSeconds: routeSummaryEtaSeconds, own: ownRouteTime() }).realSeconds
+    ? (elegida && propio ? propio.seconds * elegida.timeScale
+      : waypointEta({ viaKm: remainingKm, gameKm, realEtaSeconds: routeSummaryEtaSeconds, own: propio }).realSeconds)
     : (remainingKm === 0 ? 0 : routeSummaryEtaSeconds);
   routeSummaryNumbers = { remainingKm, seconds }; // para el overlay de OBS (sendNavHud)
   // Ruta a la carga (remolque propio sin cargar): sin decirlo, "llegaste" en
@@ -5048,6 +5260,8 @@ function updateDestinationMarker(data) {
   legs.push(...via);
   if (target.kind !== 'waypoint') legs.push([target.x, target.z]);
   const routeKey = `${target.key}|${legs.map(p => `${p[0]},${p[1]}`).join(';')}`;
+  // La eleccion es de este destino y estos waypoints (routeChoiceFor).
+  if (routeChoice && routeChoice.key !== routeKey) routeChoice = null;
   const destChanged = routeKey !== currentRouteTarget;
   const lejos = !destChanged
     && data.position?.x != null
@@ -5076,6 +5290,8 @@ function updateDestinationMarker(data) {
     if (offRoute) offRouteAt = Date.now(); // para el aviso de F5
     let eleccion = null;
     routeForcedReason = null;
+    // Las rutas de la lista salian de la de antes: ya no valen.
+    if (routeChoices) closeRouteChoices();
     lastRouteKeys = { key: routeKey, target: destinoClave };
     currentRouteTarget = routeKey;
     offBranchTicks = 0;
@@ -5096,6 +5312,9 @@ function updateDestinationMarker(data) {
     let complete = true;
     routeUsesUncheckedDlc = false;
     let llegada = null;
+    // La ruta elegida a mano, si es de este destino (applyRouteChoice).
+    const preferida = legs.length === 1 && routeChoiceFor(routeKey) ? routeChoicePenal(routeChoice.edges, routeChoice.factor) : null;
+    routeChoiceLeg = null;
     legs.forEach((to, legIdx) => {
       // El primer tramo sale del camion: con su rumbo si viene andando.
       const rumbo = legIdx === 0 ? routeStartHeading(data, sobreLaRuta) : null;
@@ -5120,16 +5339,18 @@ function updateDestinationMarker(data) {
       const parada = (i) => (empresa(i) && target.bus && target.road ? target.road : null);
       const siguiente = legIdx + 1 < legs.length ? { xy: legs[legIdx + 1], pasar: pasa(legIdx + 1) } : null;
       const puerta = empresa(legIdx) ? target.entry || null : null;
-      let leg = findRoute(from, to, rumbo, null, null, { desde: llegada, pasar: pasa(legIdx), entrar: entra(legIdx), empresa: empresa(legIdx), puerta, parada: parada(legIdx), siguiente });
+      const tramoLeg = { desde: llegada, pasar: pasa(legIdx), entrar: entra(legIdx), empresa: empresa(legIdx), puerta, parada: parada(legIdx), siguiente };
+      if (legs.length === 1) routeChoiceLeg = { key: routeKey, graph: routeGraph, to, tramo: tramoLeg };
+      let leg = findRoute(from, to, rumbo, preferida, null, tramoLeg);
       llegada = leg ? leg.llegada || null : null;
       // Casi empatada con otra, la que va por donde el GPS del juego. Con un bus,
       // si ya se midio lo que falta de la linea despues de esta etapa (busRestKm;
       // si no, lo mide routeGameRecheck en los datos que siguen).
       let elegida = null;
       const tramoJuego = () => ({ entrar: entra(legIdx), empresa: empresa(legIdx), puerta, parada: parada(legIdx) });
-      if (leg && legs.length === 1 && gameRouteComparable(target)) {
+      if (leg && !preferida && legs.length === 1 && gameRouteComparable(target)) {
         elegida = routeLikeGame(leg, from, to, rumbo, data.routeDistanceKm, tramoJuego());
-      } else if (leg && legs.length === 1 && busRouteComparable(target)) {
+      } else if (leg && !preferida && legs.length === 1 && busRouteComparable(target)) {
         const resto = busRestKm(data, false);
         if (Number.isFinite(resto)) elegida = routeLikeGameBus(leg, from, to, rumbo, data.routeDistanceKm, tramoJuego(), resto);
       }
@@ -5331,6 +5552,8 @@ function scheduleMapFollow() {
   // En el mapa en vivo el arrastre suelta al conductor fijado a proposito:
   // ahi no se vuelve solo (ver livemap.js).
   if (conn.spectator) return;
+  // Con las rutas para elegir a la vista, el mapa queda quieto hasta cerrarlas.
+  if (routeChoices) return;
   // Esperar a que termine todo el gesto (arrastrar + pellizcar cuenta como uno).
   if (map && (map.isMoving() || map.isZooming() || map.isRotating())) return;
   mapFollowTimer = setTimeout(resumeMapFollow, MAP_FOLLOW_DELAY_MS);
@@ -8497,6 +8720,7 @@ function buildTurnReport() {
     },
     route: {
       profile: routeProfile,
+      chosen: !!routeChoiceFor(currentRouteTarget),
       to: target && target.kind !== 'waypoint' ? { kind: target.kind, x: target.x, z: target.z, approx: !!target.approx, gameGps: !!target.gameGps } : null,
       // Los del GPS del juego (gameGpsSave) despues de los de la app, como en la ruta.
       via: waypoints.map(wp => wp.pos).concat(target && Array.isArray(target.via) ? target.via : []),
@@ -8816,7 +9040,12 @@ function setRouteSummaryMin(min) {
   saveSettings();
   applyRouteSummaryMin();
 }
-document.getElementById('routeMinBtn').addEventListener('click', () => setRouteSummaryMin(true));
+document.getElementById('routeMinBtn').addEventListener('click', () => { closeRouteChoices(); setRouteSummaryMin(true); });
+document.getElementById('routeChoiceBtn').addEventListener('click', () => {
+  if (routeChoices) closeRouteChoices();
+  else openRouteChoices();
+});
+document.getElementById('routeChoicesClose').addEventListener('click', () => closeRouteChoices());
 document.getElementById('routeExpandBtn').addEventListener('click', () => setRouteSummaryMin(false));
 applyRouteSummaryMin();
 document.getElementById('recenterBtn').addEventListener('click', () => {
