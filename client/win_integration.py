@@ -262,7 +262,7 @@ def overlay_supported() -> bool:
 
 
 def overlay_settings() -> dict:
-    """{'enabled', 'corner', 'pos', 'size', 'opacity', 'items', 'hotkey'} del
+    """{'enabled', 'corner', 'pos', 'screen', 'size', 'opacity', 'items', 'hotkey'} del
     overlay en el juego. Apagado por defecto: es una ventana encima del juego
     y la tiene que pedir uno. Sin 'items' guardado se muestra todo, salvo lo
     agregado despues (overlay.ITEMS_POR_DEFECTO). El tamano
@@ -275,27 +275,35 @@ def overlay_settings() -> dict:
     pos = s.get("overlay_pos")
     pos_ok = (isinstance(pos, list) and len(pos) == 2
               and all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in pos))
-    if corner == overlay.CUSTOM and not pos_ok:
+    # Fuera del juego: pixeles de la pantalla (a la izquierda o arriba del
+    # monitor principal son negativos).
+    pantalla = s.get("overlay_screen")
+    pantalla_ok = (isinstance(pantalla, list) and len(pantalla) == 2
+                   and all(type(v) is int and abs(v) < 100_000 for v in pantalla))
+    if (corner == overlay.CUSTOM and not pos_ok) or (corner == overlay.SCREEN and not pantalla_ok):
         corner = None
     return {
         "enabled": overlay_supported() and bool(s.get("overlay")),
-        "corner": corner if corner in overlay.CORNERS + (overlay.CUSTOM,) else overlay.DEFAULT_CORNER,
+        "corner": (corner if corner in overlay.CORNERS + (overlay.CUSTOM, overlay.SCREEN)
+                   else overlay.DEFAULT_CORNER),
         "pos": tuple(pos) if pos_ok else None,
+        "screen": tuple(pantalla) if pantalla_ok else None,
         "size": overlay.tamano_valido(s.get("overlay_size")),
         "opacity": overlay.opacidad_valida(s.get("overlay_opacity")),
         "items": (tuple(i for i in overlay.ITEMS if i in items) if isinstance(items, list)
                   else overlay.ITEMS_POR_DEFECTO),
-        "hotkey": hotkey if hotkey in overlay.HOTKEYS else overlay.DEFAULT_HOTKEY,
+        # "" es sin tecla; lo que no se puede usar, la de siempre.
+        "hotkey": hotkey if hotkey == "" or overlay.tecla(hotkey) else overlay.DEFAULT_HOTKEY,
     }
 
 
 def save_overlay_settings(**cambios) -> None:
     claves = {"enabled": "overlay", "corner": "overlay_corner", "size": "overlay_size",
               "items": "overlay_items", "hotkey": "overlay_hotkey", "pos": "overlay_pos",
-              "opacity": "overlay_opacity"}
+              "screen": "overlay_screen", "opacity": "overlay_opacity"}
     settings = load_settings()
     for k, v in cambios.items():
-        settings[claves[k]] = list(v) if k in ("items", "pos") and v is not None else v
+        settings[claves[k]] = list(v) if k in ("items", "pos", "screen") and v is not None else v
     save_settings(settings)
 
 

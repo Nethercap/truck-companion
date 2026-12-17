@@ -38,6 +38,13 @@ DEFAULT_CORNER = "top_center"
 # izquierda del overlay, en proporcion a la ventana del juego, para que siga
 # en su lugar si cambia la resolucion.
 CUSTOM = "custom"
+# Dejado fuera del juego en el modo Mover, casi siempre en otro monitor
+# (Discord 17-12: arriba al medio tapa los avisos del juego, los costados
+# son los espejos y abajo sus indicadores). Se guarda la esquina de arriba a
+# la izquierda en pixeles de la pantalla ("overlay_screen"): queda en ese
+# monitor y si se desconecta vuelve al juego. Se ve igual que en el juego,
+# solo con el juego al frente.
+SCREEN = "screen"
 # Tamano en por ciento (100 = el de siempre a 1080 p). Antes eran tres
 # opciones fijas; pedian poder achicarlo o agrandarlo a gusto para ubicarlo
 # mejor (Discord, 13-10). Lo guardado como letra se pasa a su por ciento.
@@ -471,6 +478,41 @@ def relativa_de(rect, x: int, y: int) -> tuple[float, float]:
     return round(min(max(fx, 0.0), 1.0), 4), round(min(max(fy, 0.0), 1.0), 4)
 
 
+def _adentro(rect, x: int, y: int) -> bool:
+    return rect[0] <= x < rect[2] and rect[1] <= y < rect[3]
+
+
+def monitor_de(punto, monitores):
+    """El monitor (izq, arriba, der, abajo) donde cae el punto, o None si no
+    cae en ninguno (ese monitor se desconecto)."""
+    if not punto:
+        return None
+    return next((m for m in monitores if _adentro(m, *punto)), None)
+
+
+def en_monitor(monitor, punto, ancho: int, alto: int) -> tuple[int, int]:
+    """El overlay dejado fuera del juego: en su lugar, pero entero adentro de
+    su monitor aunque haya crecido."""
+    izq, arriba, der, abajo = monitor
+    x = max(izq, min(punto[0], der - ancho))
+    y = max(arriba, min(punto[1], abajo - alto))
+    return int(x), int(y)
+
+
+def lugar_al_soltar(juego, ventana, monitores) -> dict:
+    """Donde queda el overlay al soltarlo en el modo Mover, como cambios para
+    los ajustes. juego y ventana son rectangulos (izq, arriba, der, abajo) en
+    la pantalla. Con el centro adentro del juego, la proporcion de siempre
+    (CUSTOM); afuera, el lugar en la pantalla (SCREEN), corrido para que entre
+    entero en el monitor donde quedo el centro."""
+    izq, arriba, der, abajo = ventana
+    centro = ((izq + der) // 2, (arriba + abajo) // 2)
+    monitor = None if _adentro(juego, *centro) else monitor_de(centro, monitores)
+    if monitor is None:
+        return {"corner": CUSTOM, "pos": relativa_de(juego, izq, arriba)}
+    return {"corner": SCREEN, "screen": en_monitor(monitor, (izq, arriba), der - izq, abajo - arriba)}
+
+
 def ejemplo(items, etiquetas) -> dict:
     """Lo que se ve en el modo Mover si no hay datos del juego: el tamano de
     verdad, para saber donde queda."""
@@ -590,6 +632,36 @@ def _rect_de(hwnd):
     return (r.left, r.top, r.right, r.bottom)
 
 
+def _monitores() -> list:
+    """Los rectangulos de los monitores conectados, en pixeles de verdad (el
+    hilo del overlay mide asi, ver _Ventana). Con un user32 propio: los
+    argtypes de windll.user32 son de todo el proceso."""
+    import ctypes
+    from ctypes import wintypes
+
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                    ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+    u = ctypes.WinDLL("user32")
+    u.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MONITORINFO)]
+    cada = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC,
+                              ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+    u.EnumDisplayMonitors.argtypes = [wintypes.HDC, ctypes.c_void_p, cada, wintypes.LPARAM]
+    rects = []
+
+    def anotar(hmon, _hdc, _rect, _dato):
+        info = MONITORINFO()
+        info.cbSize = ctypes.sizeof(info)
+        if u.GetMonitorInfoW(hmon, ctypes.byref(info)):
+            r = info.rcMonitor
+            rects.append((r.left, r.top, r.right, r.bottom))
+        return True
+
+    u.EnumDisplayMonitors(None, None, cada(anotar), 0)
+    return rects
+
+
 class Overlay:
     """La ventana. Corre en su propio hilo con su propio Tk, como la ventana
     de Setup.
@@ -603,14 +675,15 @@ class Overlay:
 
     def __init__(self, data: OverlayData, ajustes, etiquetas):
         self.data = data
-        # () -> {"corner", "size", "items", "pos", "opacity"}, como overlay_settings()
+        # () -> {"corner", "size", "items", "pos", "screen", "opacity"}, como overlay_settings()
         self.ajustes = ajustes
         self.etiquetas = etiquetas  # () -> (falta, llegada real, llegada del juego, aviso del giro), idioma del cliente
         self._activo = False
         self._hilo = None
         # Modo Mover (boton de Setup): el overlay se ve aunque el juego no
         # este al frente, deja de pasar los clics y se arrastra con el mouse.
-        # Al soltarlo se llama a al_mover(fx, fy) con la proporcion nueva.
+        # Al soltarlo se llama a al_mover(cambios) con el lugar nuevo
+        # (lugar_al_soltar: en el juego o fuera de el).
         # Desde la esquina de abajo a la derecha (o con la rueda) se agranda
         # o achica: al soltar, al_redimensionar(tamano en por ciento).
         self.mover = False
@@ -707,6 +780,7 @@ class _Ventana:
         self.alfa = None        # la opacidad puesta en la ventana, 0-255
         self.rect = None        # el rectangulo del juego del ultimo cuadro
         self.juego_mover = (0.0, None)  # (cuando se busco, hwnd) en modo Mover
+        self.monitores_vistos = (0.0, [])  # (cuando se pidieron, rectangulos)
         self.canvas.bind("<ButtonPress-1>", self._agarrar)
         self.canvas.bind("<B1-Motion>", self._arrastrar)
         self.canvas.bind("<ButtonRelease-1>", self._soltar)
@@ -785,7 +859,7 @@ class _Ventana:
         self.agarre = None
         r = _rect_de(self.hwnd)
         if r and self.rect and self.ov.al_mover:
-            self.ov.al_mover(*relativa_de(self.rect, r[0], r[1]))
+            self.ov.al_mover(lugar_al_soltar(self.rect, r, self._monitores(ya=True)))
 
     def _rueda(self, evento):
         """En el modo Mover la rueda agranda o achica de a SIZE_STEP."""
@@ -822,6 +896,15 @@ class _Ventana:
         import ctypes
         m = ctypes.windll.user32.GetSystemMetrics
         return (0, 0, m(0), m(1))
+
+    def _monitores(self, ya: bool = False):
+        """Los monitores, pedidos de nuevo cada 2 s (se conecta o desconecta
+        uno) o enseguida con ya."""
+        cuando, rects = self.monitores_vistos
+        if ya or time.monotonic() - cuando > 2:
+            rects = _monitores()
+            self.monitores_vistos = (time.monotonic(), rects)
+        return rects
 
     def _tick(self):
         import window_compat
@@ -861,8 +944,15 @@ class _Ventana:
             self.esconder()
             return
         self.rect = rect
-        # Todo se mide contra la altura del juego: a 1080 p "m" es la escala 1.
-        escala = max(0.6, (rect[3] - rect[1]) / 1080) * tamano / 100
+        # Fuera del juego va en su monitor; si ese monitor ya no esta, al
+        # ultimo lugar que tuvo en el juego, o al de siempre.
+        monitor = monitor_de(aj.get("screen"), self._monitores()) if esquina == SCREEN else None
+        if esquina == SCREEN and monitor is None:
+            esquina = CUSTOM if relativa else DEFAULT_CORNER
+        # Todo se mide contra la altura del juego (o del monitor donde se lo
+        # dejo): a 1080 p "m" es la escala 1.
+        base = monitor or rect
+        escala = max(0.6, (base[3] - base[1]) / 1080) * tamano / 100
         self.escala = escala
         self.parpadeo = datos["over"] and int(time.monotonic() * 2) % 2 == 0
         clave = (datos, escala, self.parpadeo, self.clics)
@@ -871,7 +961,10 @@ class _Ventana:
             self.dibujado = clave
         else:
             ancho, alto = self.lugar[2], self.lugar[3]
-        x, y = posicion(rect, ancho, alto, esquina, round(24 * escala), relativa)
+        if monitor:
+            x, y = en_monitor(monitor, aj["screen"], ancho, alto)
+        else:
+            x, y = posicion(rect, ancho, alto, esquina, round(24 * escala), relativa)
         self.lugar = (x, y, ancho, alto)
         # Se compara contra donde esta de verdad: el primer geometry despues
         # de mostrarla fuera de la pantalla cambia el tamano pero no la mueve.
@@ -1159,33 +1252,91 @@ class _Ventana:
 # bajo nivel: cada tecla del juego pasaria por Python antes de llegarle, y
 # con el GIL ocupado eso es demora al manejar. Se mira el estado del teclado
 # 20 veces por segundo (GetAsyncKeyState), que no depende de como lea el
-# juego. La contra: el juego tambien ve la combinacion, por eso son
-# combinaciones que ETS2 y ATS no usan por defecto.
-HOTKEYS = ("ctrl+shift+o", "ctrl+shift+h", "ctrl+alt+o", "alt+shift+o", "")
+# juego. La contra: el juego tambien ve la tecla. La de siempre es una
+# combinacion que ETS2 y ATS no usan por defecto; desde el 17-12 se elige
+# cualquiera apretandola en Setup (Discord: "bind it to one of the F keys
+# like F11 rather than having to hold multiple keys"). En los controles de
+# ETS2 y ATS (controls.sii), F11 es `menustereo` y `bugreportrec`, F12
+# `headreset` y F10 `screenshot`; F8 y F9 solas estan libres.
 DEFAULT_HOTKEY = "ctrl+shift+o"
 MOD_ALT, MOD_CONTROL, MOD_SHIFT = 0x1, 0x2, 0x4
 _MODS = {"ctrl": MOD_CONTROL, "alt": MOD_ALT, "shift": MOD_SHIFT}
 # Tecla virtual de cada modificador (cualquiera de los dos lados).
 _VK_MODS = {MOD_CONTROL: 0x11, MOD_ALT: 0x12, MOD_SHIFT: 0x10}
+# Las teclas con nombre que se pueden usar: tecla virtual y como se muestra.
+# Ademas, letras y numeros de la fila de arriba.
+_TECLAS = {f"f{n}": (0x6F + n, f"F{n}") for n in range(1, 25)}
+_TECLAS.update({"insert": (0x2D, "Insert"), "delete": (0x2E, "Delete"), "home": (0x24, "Home"),
+                "end": (0x23, "End"), "pageup": (0x21, "Page Up"), "pagedown": (0x22, "Page Down"),
+                "pause": (0x13, "Pause"), "scrolllock": (0x91, "Scroll Lock")})
+_TECLAS.update({f"num{n}": (0x60 + n, f"Num {n}") for n in range(10)})
+_NOMBRE_DE_VK = {vk: nombre for nombre, (vk, _) in _TECLAS.items()}
+# Las que van solas, sin Ctrl, Alt ni Shift: no escriben nada. Una letra o un
+# numero solo se apretaria escribiendo en el chat de TruckersMP, y las de
+# moverse por el texto tambien se usan ahi.
+SOLAS = tuple(f"f{n}" for n in range(1, 25)) + ("pause", "scrolllock")
+# Al elegirla en Setup: los modificadores solos (de cualquier lado), la tecla
+# de Windows y Bloq Mayus no terminan la espera; Esc cancela y Retroceso deja
+# ninguna.
+VK_SOLO_MODIFICADOR = (0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C, 0x14)
+VK_ESCAPE, VK_BACK = 0x1B, 0x08
 POLL_SECONDS = 0.05
 
 
 def tecla(combinacion: str) -> tuple[int, int] | None:
-    """"ctrl+shift+o" -> (modificadores, codigo de tecla virtual), o None."""
-    partes = [p for p in (combinacion or "").lower().split("+") if p]
-    if not partes or len(partes[-1]) != 1 or not partes[-1].isalnum():
+    """"ctrl+shift+o" o "f11" -> (modificadores, codigo de tecla virtual), o
+    None si no se puede usar."""
+    if not isinstance(combinacion, str):
+        return None
+    partes = [p for p in combinacion.lower().split("+") if p]
+    if not partes:
+        return None
+    *modificadores, nombre = partes
+    if len(set(modificadores)) != len(modificadores):
         return None
     mods = 0
-    for m in partes[:-1]:
+    for m in modificadores:
         if m not in _MODS:
             return None
         mods |= _MODS[m]
-    return mods, ord(partes[-1].upper())
+    if nombre in _TECLAS:
+        vk = _TECLAS[nombre][0]
+    elif len(nombre) == 1 and nombre.isascii() and nombre.isalnum():
+        vk = ord(nombre.upper())
+    else:
+        return None
+    if not mods and nombre not in SOLAS:
+        return None
+    return mods, vk
 
 
 def nombre_tecla(combinacion: str) -> str:
-    """Como se muestra: "Ctrl+Shift+O"."""
-    return "+".join(p.capitalize() if len(p) > 1 else p.upper() for p in combinacion.split("+"))
+    """Como se muestra: "Ctrl+Shift+O", "F11", "Ctrl+Page Up"."""
+    nombres = {"ctrl": "Ctrl", "alt": "Alt", "shift": "Shift"}
+    return "+".join(nombres.get(p) or (_TECLAS[p][1] if p in _TECLAS else p.upper())
+                    for p in combinacion.lower().split("+"))
+
+
+def combinacion_de(vk: int, mods: int) -> str | None:
+    """La tecla apretada en Setup (tecla virtual y modificadores) como se
+    guarda: "ctrl+shift+o", "f11". None si no se puede usar (una letra sola,
+    o una tecla que no esta en la lista)."""
+    if vk in _NOMBRE_DE_VK:
+        nombre = _NOMBRE_DE_VK[vk]
+    elif 0x30 <= vk <= 0x39 or 0x41 <= vk <= 0x5A:
+        nombre = chr(vk).lower()
+    else:
+        return None
+    partes = [m for m in ("ctrl", "alt", "shift") if mods & _MODS[m]] + [nombre]
+    combinacion = "+".join(partes)
+    return combinacion if tecla(combinacion) else None
+
+
+def modificadores_apretados() -> int:
+    """Ctrl, Alt y Shift que estan abajo ahora, como los mira TeclaRapida."""
+    import ctypes
+    estado = ctypes.windll.user32.GetAsyncKeyState
+    return sum(m for m, vk in _VK_MODS.items() if estado(vk) & 0x8000)
 
 
 def combinacion_apretada(mods: int, vk: int, abajo) -> bool:

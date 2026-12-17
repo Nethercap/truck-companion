@@ -186,14 +186,16 @@ class AppState:
         self.overlay_data = overlay.OverlayData()
         # Las mismas claves que win_integration.overlay_settings().
         self.overlay_layout = {"corner": overlay.DEFAULT_CORNER, "size": overlay.DEFAULT_SIZE,
-                               "items": overlay.ITEMS_POR_DEFECTO, "pos": None, "opacity": overlay.DEFAULT_OPACITY}
+                               "items": overlay.ITEMS_POR_DEFECTO, "pos": None, "screen": None,
+                               "opacity": overlay.DEFAULT_OPACITY}
         self.overlay = overlay.Overlay(self.overlay_data, lambda: self.overlay_layout,
                                        lambda: (T("overlay_remaining"), T("overlay_arrival"),
                                                 T("overlay_arrival_game"), self.aviso_giro(),
                                                 T("overlay_compass")))
-        # Arrastrado en el modo Mover: queda en esa posicion; estirado desde
-        # la esquina o con la rueda, con ese tamano.
-        self.overlay.al_mover = lambda fx, fy: set_overlay_layout(corner=overlay.CUSTOM, pos=(fx, fy))
+        # Arrastrado en el modo Mover: queda en esa posicion, en el juego o
+        # fuera de el (overlay.lugar_al_soltar); estirado desde la esquina o
+        # con la rueda, con ese tamano.
+        self.overlay.al_mover = lambda cambios: set_overlay_layout(**cambios)
         self.overlay.al_redimensionar = lambda tamano: set_overlay_layout(size=tamano)
         # Tecla rapida que prende y apaga el overlay desde el juego.
         self.overlay_tecla = overlay.TeclaRapida(lambda: tecla_del_overlay())
@@ -1200,24 +1202,31 @@ class SetupWindow:
         grilla.pack(anchor="w", padx=(4, 0))
         layout = state.overlay_layout
         items = layout["items"]
-        nombre_tecla = lambda k: overlay.nombre_tecla(k) if k else T("hotkey_none")
         self.overlay_corner_var = tk.StringVar(value=T(f"pos_{layout['corner']}"))
-        self.overlay_hotkey_var = tk.StringVar(value=nombre_tecla(state.overlay_tecla.actual))
-        menus = (
-            (0, T("overlay_position"), self.overlay_corner_var, [(c, T(f"pos_{c}")) for c in overlay.CORNERS],
-             lambda c: set_overlay_layout(corner=c)),
-            (3, T("overlay_hotkey"), self.overlay_hotkey_var, [(k, nombre_tecla(k)) for k in overlay.HOTKEYS],
-             set_overlay_hotkey),
-        )
-        for fila, etiqueta, var, opciones, al_elegir in menus:
-            self.label(grilla, etiqueta, fg=MUTED).grid(row=fila, column=0, sticky="w", padx=(0, 8), pady=2)
-            por_texto = {texto: clave for clave, texto in opciones}
-            menu = tk.OptionMenu(grilla, var, *por_texto,
-                                 command=lambda texto, m=por_texto, f=al_elegir: f(m[texto]))
-            menu.configure(bg="#262b33", fg=FG, activebackground="#2f3540", activeforeground=FG,
-                           highlightthickness=0, bd=0, width=18, anchor="w")
-            menu["menu"].configure(bg="#262b33", fg=FG)
-            menu.grid(row=fila, column=1, sticky="w", pady=2)
+        self.label(grilla, T("overlay_position"), fg=MUTED).grid(row=0, column=0, sticky="w", padx=(0, 8), pady=2)
+        por_texto = {T(f"pos_{c}"): c for c in overlay.CORNERS}
+        menu = tk.OptionMenu(grilla, self.overlay_corner_var, *por_texto,
+                             command=lambda texto: set_overlay_layout(corner=por_texto[texto]))
+        menu.configure(bg="#262b33", fg=FG, activebackground="#2f3540", activeforeground=FG,
+                       highlightthickness=0, bd=0, width=18, anchor="w")
+        menu["menu"].configure(bg="#262b33", fg=FG)
+        menu.grid(row=0, column=1, sticky="w", pady=2)
+        # Atajo: se toca y se aprieta la tecla o la combinacion (Discord 17-12:
+        # una tecla F sola en vez de tres juntas). Antes era una lista fija.
+        self.label(grilla, T("overlay_hotkey"), fg=MUTED).grid(row=3, column=0, sticky="w", padx=(0, 8), pady=2)
+        self.capturando_tecla = False
+        self.overlay_hotkey_button = tk.Button(
+            grilla, text=self.nombre_atajo(), command=self.start_hotkey_capture, width=18, anchor="w",
+            relief="flat", bd=0, highlightthickness=0, cursor="hand2", padx=6, pady=2,
+            bg="#262b33", fg=FG, activebackground="#2f3540", activeforeground=FG)
+        self.overlay_hotkey_button.grid(row=3, column=1, sticky="w", pady=2)
+        self.overlay_hotkey_button.bind("<KeyPress>", self.capture_hotkey)
+        self.overlay_hotkey_button.bind("<FocusOut>", lambda _e: self.end_hotkey_capture())
+        # La pista va en su propia fila, solo mientras se espera la tecla: al
+        # costado ensanchaba la columna y el boton Mover saltaba.
+        self.overlay_hotkey_hint = self.label(grilla, "", fg=MUTED, wraplength=420, justify="left")
+        self.overlay_hotkey_hint.grid(row=4, column=1, columnspan=2, sticky="w", pady=(0, 2))
+        self.overlay_hotkey_hint.grid_remove()
         # Tamano y opacidad: deslizadores que se ven en vivo en el overlay y
         # se guardan al soltarlos (no en cada paso).
         self.overlay_size_var = tk.IntVar(value=layout["size"])
@@ -1249,9 +1258,9 @@ class SetupWindow:
         self.overlay_move_button.grid(row=0, column=2, sticky="w", padx=(8, 0))
         self.overlay_move_hint = self.label(sec, T("overlay_move_hint"), fg=BLUE, wraplength=540, justify="left")
         # Que se muestra: cada parte se prende o apaga por separado.
-        self.label(grilla, T("overlay_show"), fg=MUTED).grid(row=4, column=0, sticky="nw", padx=(0, 8), pady=(4, 0))
+        self.label(grilla, T("overlay_show"), fg=MUTED).grid(row=5, column=0, sticky="nw", padx=(0, 8), pady=(4, 0))
         casillas = tk.Frame(grilla, bg=BG)
-        casillas.grid(row=4, column=1, columnspan=2, sticky="w", pady=(2, 0))
+        casillas.grid(row=5, column=1, columnspan=2, sticky="w", pady=(2, 0))
         self.overlay_item_vars = {}
         for i, clave in enumerate(overlay.ITEMS):
             var = tk.BooleanVar(value=clave in items)
@@ -1259,6 +1268,54 @@ class SetupWindow:
             tk.Checkbutton(casillas, text=T(f"item_{clave}"), variable=var, command=self.change_overlay_items,
                            bg=BG, fg=FG, selectcolor="#262b33", activebackground=BG,
                            activeforeground=FG).grid(row=i // 3, column=i % 3, sticky="w", padx=(0, 6))
+
+    @staticmethod
+    def nombre_atajo() -> str:
+        actual = state.overlay_tecla.actual
+        return overlay.nombre_tecla(actual) if actual else T("hotkey_none")
+
+    def start_hotkey_capture(self):
+        """El boton del atajo: espera la tecla. Tocarlo otra vez cancela."""
+        if self.capturando_tecla:
+            self.end_hotkey_capture()
+            return
+        self.capturando_tecla = True
+        self.overlay_hotkey_button.configure(text="...")
+        self.overlay_hotkey_hint.configure(text=T("hotkey_press"), fg=BLUE)
+        self.overlay_hotkey_hint.grid()
+        self.overlay_hotkey_button.focus_set()
+
+    def capture_hotkey(self, evento):
+        """La tecla apretada con el boton esperando. En Windows el keycode de
+        Tk es la tecla virtual, la misma que mira TeclaRapida; los
+        modificadores se miran como alla (GetAsyncKeyState)."""
+        if not self.capturando_tecla:
+            return None  # Espacio y Enter siguen tocando el boton
+        vk = evento.keycode
+        if vk in overlay.VK_SOLO_MODIFICADOR:
+            return "break"  # Ctrl, Alt o Shift solos: falta la tecla
+        mods = overlay.modificadores_apretados()
+        if vk == overlay.VK_ESCAPE and not mods:
+            self.end_hotkey_capture()
+        elif vk == overlay.VK_BACK and not mods:
+            set_overlay_hotkey("")
+            self.end_hotkey_capture()
+        elif combinacion := overlay.combinacion_de(vk, mods):
+            set_overlay_hotkey(combinacion)
+            self.end_hotkey_capture()
+        else:
+            # Una letra sola anda con Ctrl; si ni asi, la tecla no sirve.
+            motivo = "hotkey_needs_mod" if overlay.combinacion_de(vk, overlay.MOD_CONTROL) else "hotkey_unsupported"
+            self.overlay_hotkey_hint.configure(text=T(motivo), fg=ORANGE)
+        return "break"
+
+    def end_hotkey_capture(self):
+        if not self.capturando_tecla:
+            return
+        self.capturando_tecla = False
+        self.overlay_hotkey_button.configure(text=self.nombre_atajo())
+        self.overlay_hotkey_hint.configure(text="")
+        self.overlay_hotkey_hint.grid_remove()
 
     def toggle_overlay_move(self):
         mover = not state.overlay.mover
@@ -1645,7 +1702,7 @@ class SetupWindow:
         if hasattr(self, "overlay_var") and self.overlay_var.get() != state.overlay.enabled:
             self.overlay_var.set(state.overlay.enabled)  # se toco desde la bandeja o con la tecla
         if hasattr(self, "overlay_corner_var"):
-            # Arrastrado en el modo Mover: pasa a "Personalizada".
+            # Arrastrado en el modo Mover: pasa a "Personalizada" o "Fuera del juego".
             texto = T(f"pos_{state.overlay_layout['corner']}")
             if self.overlay_corner_var.get() != texto:
                 self.overlay_corner_var.set(texto)
@@ -1972,14 +2029,14 @@ def set_overlay(enabled: bool) -> None:
 
 
 def set_overlay_layout(guardar: bool = True, **cambios) -> None:
-    """Cambia como se ve el overlay: corner, size, items, pos u opacity (None
-    deja lo que habia). La ventana lo lee de state en el proximo cuadro.
-    guardar=False no va al disco: los deslizadores de Setup guardan al
-    quedarse quietos, no en cada paso."""
+    """Cambia como se ve el overlay: corner, size, items, pos, screen u
+    opacity (None deja lo que habia). La ventana lo lee de state en el
+    proximo cuadro. guardar=False no va al disco: los deslizadores de Setup
+    guardan al quedarse quietos, no en cada paso."""
     nuevo = dict(state.overlay_layout)
     for clave, valor in cambios.items():
         if valor is not None:
-            nuevo[clave] = tuple(valor) if clave in ("items", "pos") else valor
+            nuevo[clave] = tuple(valor) if clave in ("items", "pos", "screen") else valor
     state.overlay_layout = nuevo
     if guardar:
         win_integration.save_overlay_settings(**{k: nuevo[k] for k in cambios if cambios[k] is not None})
@@ -2861,7 +2918,7 @@ def main():
     client_lib.on_viewers = lambda n: setattr(state, "cloud_viewers", n)
     client_lib.on_vtc_mode = state.vtc.poner_modo
     ajustes_overlay = win_integration.overlay_settings()
-    state.overlay_layout = {k: ajustes_overlay[k] for k in ("corner", "size", "items", "pos", "opacity")}
+    state.overlay_layout = {k: ajustes_overlay[k] for k in ("corner", "size", "items", "pos", "screen", "opacity")}
     if ajustes_overlay["enabled"]:
         state.overlay.set_enabled(True)
     if win_integration.overlay_supported():

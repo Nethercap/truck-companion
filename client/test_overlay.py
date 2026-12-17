@@ -130,20 +130,24 @@ def test_ajustes_por_defecto_y_validados(monkeypatch):
     monkeypatch.setattr(win_integration, "load_settings", lambda: {})
     assert win_integration.overlay_settings() == {"enabled": False, "corner": "top_center", "size": 100,
                                                   "opacity": 90, "items": overlay.ITEMS_POR_DEFECTO,
-                                                  "hotkey": "ctrl+shift+o", "pos": None}
+                                                  "hotkey": "ctrl+shift+o", "pos": None, "screen": None}
     # El tamano de antes era una letra: se pasa a su por ciento.
     monkeypatch.setattr(win_integration, "load_settings",
                         lambda: {"overlay": True, "overlay_corner": "middle", "overlay_size": "l",
                                  "overlay_items": ["arrival", "inventado", "speed"], "overlay_hotkey": ""})
     assert win_integration.overlay_settings() == {"enabled": True, "corner": "top_center", "size": 130,
                                                   "opacity": 90, "items": ("speed", "arrival"),
-                                                  "hotkey": "", "pos": None}
+                                                  "hotkey": "", "pos": None, "screen": None}
     monkeypatch.setattr(win_integration, "load_settings",
                         lambda: {"overlay_size": 155, "overlay_opacity": 45})
     ajustes = win_integration.overlay_settings()
     assert (ajustes["size"], ajustes["opacity"]) == (155, 45)
     monkeypatch.setattr(win_integration, "load_settings", lambda: {"overlay_hotkey": "ctrl+del"})
     assert win_integration.overlay_settings()["hotkey"] == "ctrl+shift+o"
+    # Cualquier tecla que se pueda usar queda; una letra sola no.
+    for guardada, queda in (("f11", "f11"), ("ctrl+delete", "ctrl+delete"), ("o", "ctrl+shift+o"), (7, "ctrl+shift+o")):
+        monkeypatch.setattr(win_integration, "load_settings", lambda g=guardada: {"overlay_hotkey": g})
+        assert win_integration.overlay_settings()["hotkey"] == queda
     # Arrastrado a mano: "custom" con su proporcion; sin una proporcion que
     # sirva, vuelve a la de siempre.
     monkeypatch.setattr(win_integration, "load_settings",
@@ -154,6 +158,18 @@ def test_ajustes_por_defecto_y_validados(monkeypatch):
                         lambda: {"overlay_corner": "custom", "overlay_pos": [3, "x"]})
     ajustes = win_integration.overlay_settings()
     assert (ajustes["corner"], ajustes["pos"]) == ("top_center", None)
+    # Fuera del juego: pixeles de la pantalla, enteros (a la izquierda del
+    # monitor principal son negativos). La proporcion de antes queda guardada.
+    monkeypatch.setattr(win_integration, "load_settings",
+                        lambda: {"overlay_corner": "screen", "overlay_screen": [-1500, 40],
+                                 "overlay_pos": [0.7, 0.05]})
+    ajustes = win_integration.overlay_settings()
+    assert (ajustes["corner"], ajustes["screen"], ajustes["pos"]) == ("screen", (-1500, 40), (0.7, 0.05))
+    for malo in ([2400.5, 100], [2400], ["x", 1], [True, 3], [10 ** 6, 0], None):
+        monkeypatch.setattr(win_integration, "load_settings",
+                            lambda m=malo: {"overlay_corner": "screen", "overlay_screen": m})
+        ajustes = win_integration.overlay_settings()
+        assert (ajustes["corner"], ajustes["screen"]) == ("top_center", None), malo
     monkeypatch.setattr(win_integration, "overlay_supported", lambda: False)
     assert win_integration.overlay_settings()["enabled"] is False
 
@@ -163,7 +179,8 @@ def test_textos_en_los_ocho_idiomas():
     claves = ["overlay_option", "overlay_position", "overlay_size", "overlay_opacity", "menu_overlay",
               "overlay_remaining", "overlay_arrival", "overlay_arrival_game", "overlay_show",
               "overlay_hotkey", "hotkey_none", "sec_overlay", "overlay_hint", "pos_custom",
-              "overlay_move", "overlay_move_done", "overlay_move_hint", "overlay_compass"]
+              "overlay_move", "overlay_move_done", "overlay_move_hint", "overlay_compass", "pos_screen",
+              "hotkey_press", "hotkey_needs_mod", "hotkey_unsupported"]
     claves += [f"pos_{c}" for c in overlay.CORNERS]
     claves += [f"item_{k}" for k in overlay.ITEMS]
     for lang, textos in i18n._STRINGS.items():
@@ -186,12 +203,46 @@ def test_nav_hud_llega_al_overlay():
 def test_las_teclas_rapidas():
     assert overlay.tecla("ctrl+shift+o") == (overlay.MOD_CONTROL | overlay.MOD_SHIFT, ord("O"))
     assert overlay.tecla("alt+shift+o") == (overlay.MOD_ALT | overlay.MOD_SHIFT, ord("O"))
-    assert overlay.tecla("") is None and overlay.tecla("ctrl+") is None
-    assert overlay.tecla("win+o") is None and overlay.tecla("ctrl+f10") is None
-    # Todas las que se ofrecen se pueden registrar (salvo "ninguna").
-    assert all(overlay.tecla(k) for k in overlay.HOTKEYS if k)
-    assert overlay.DEFAULT_HOTKEY in overlay.HOTKEYS
+    assert overlay.tecla(overlay.DEFAULT_HOTKEY)
+    assert overlay.tecla("") is None and overlay.tecla("ctrl+") is None and overlay.tecla(None) is None
+    assert overlay.tecla("win+o") is None and overlay.tecla("ctrl+ctrl+o") is None
+    assert overlay.tecla("ctrl+ñ") is None and overlay.tecla("f25") is None
+    # Discord 17-12: una tecla F sola. Las F, Pausa y Bloq Despl van solas;
+    # las que escriben o mueven el cursor del chat, con un modificador.
+    assert overlay.tecla("f11") == (0, 0x7A)
+    assert overlay.tecla("ctrl+f10") == (overlay.MOD_CONTROL, 0x79)
+    assert overlay.tecla("F24") == (0, 0x87) and overlay.tecla("pause") == (0, 0x13)
+    assert overlay.tecla("o") is None and overlay.tecla("5") is None
+    assert overlay.tecla("num5") is None and overlay.tecla("pageup") is None
+    assert overlay.tecla("alt+num5") == (overlay.MOD_ALT, 0x65)
+    assert overlay.tecla("shift+pageup") == (overlay.MOD_SHIFT, 0x21)
     assert overlay.nombre_tecla("ctrl+shift+o") == "Ctrl+Shift+O"
+    assert overlay.nombre_tecla("f11") == "F11"
+    assert overlay.nombre_tecla("ctrl+pageup") == "Ctrl+Page Up"
+    assert overlay.nombre_tecla("alt+num5") == "Alt+Num 5"
+
+
+def test_la_tecla_apretada_en_setup():
+    """De la tecla virtual y los modificadores que ve Setup a lo que se
+    guarda, y de vuelta a lo que mira TeclaRapida."""
+    C, A, S = overlay.MOD_CONTROL, overlay.MOD_ALT, overlay.MOD_SHIFT
+    assert overlay.combinacion_de(0x7A, 0) == "f11"
+    assert overlay.combinacion_de(ord("O"), C | S) == "ctrl+shift+o"
+    assert overlay.combinacion_de(ord("O"), S | C | A) == "ctrl+alt+shift+o"
+    assert overlay.combinacion_de(ord("O"), 0) is None       # letra sola
+    assert overlay.combinacion_de(ord("7"), A) == "alt+7"
+    assert overlay.combinacion_de(0x65, C) == "ctrl+num5"
+    assert overlay.combinacion_de(0x09, C) is None            # Tab
+    assert overlay.combinacion_de(0xBA, C) is None            # una tecla de signo
+    for vk in list(range(0x70, 0x88)) + [0x13, 0x91]:
+        for mods in (0, C, A | S):
+            combinacion = overlay.combinacion_de(vk, mods)
+            assert overlay.tecla(combinacion) == (mods, vk)
+    for vk in list(range(0x30, 0x3A)) + list(range(0x41, 0x5B)) + list(range(0x60, 0x6A)) + [0x21, 0x22, 0x23, 0x24, 0x2D, 0x2E]:
+        assert overlay.combinacion_de(vk, 0) is None
+        assert overlay.tecla(overlay.combinacion_de(vk, A)) == (A, vk)
+    # Lo que se ignora mientras se espera no es una tecla que se pueda usar.
+    assert all(overlay.combinacion_de(vk, C) is None for vk in overlay.VK_SOLO_MODIFICADOR)
 
 
 def test_apagar_no_destruye_la_ventana():
@@ -231,6 +282,48 @@ def test_posicion_arrastrada():
     assert overlay.posicion(rect, 400, 100, overlay.CUSTOM, 24, (0.99, 0.99)) == (1620, 1030)
     # Arrastrado afuera: se guarda pegado al borde.
     assert overlay.relativa_de(rect, -500, 5000) == (0.0, 1.0)
+
+
+# El juego a pantalla completa en el monitor principal y otro a la derecha,
+# un poco mas arriba (como en la PC del maintainer).
+MONITORES = [(0, 0, 1920, 1080), (1920, -139, 3840, 1141)]
+
+
+def test_soltado_fuera_del_juego_queda_en_el_otro_monitor():
+    """Discord 17-12: "if you drag it onto the second screen it just snaps
+    back to the game screen"."""
+    juego = MONITORES[0]
+    # Con el centro en el juego, la proporcion de siempre.
+    assert overlay.lugar_al_soltar(juego, (1300, 80, 1700, 180), MONITORES) == {
+        "corner": overlay.CUSTOM, "pos": overlay.relativa_de(juego, 1300, 80)}
+    # Medio afuera, con el centro adentro: sigue siendo del juego.
+    assert overlay.lugar_al_soltar(juego, (1700, 80, 2100, 180), MONITORES)["corner"] == overlay.CUSTOM
+    # En el otro monitor: su lugar en la pantalla.
+    assert overlay.lugar_al_soltar(juego, (2400, 100, 2800, 200), MONITORES) == {
+        "corner": overlay.SCREEN, "screen": (2400, 100)}
+    # Con el centro en el otro monitor y un pedazo afuera: entero adentro.
+    assert overlay.lugar_al_soltar(juego, (1800, -100, 2200, 100), MONITORES) == {
+        "corner": overlay.SCREEN, "screen": (1920, -100)}
+    assert overlay.lugar_al_soltar(juego, (3600, 1000, 4000, 1100), MONITORES) == {
+        "corner": overlay.SCREEN, "screen": (3440, 1000)}
+    # El juego en ventana: al lado de la ventana, en el mismo monitor, tambien.
+    ventana_juego = (400, 200, 1680, 920)
+    assert overlay.lugar_al_soltar(ventana_juego, (20, 500, 320, 560), MONITORES) == {
+        "corner": overlay.SCREEN, "screen": (20, 500)}
+    # Con el centro fuera de todo monitor (arriba del principal, donde el
+    # otro empieza mas alto), al juego como antes.
+    assert overlay.lugar_al_soltar(juego, (1800, -300, 2200, -100), MONITORES)["corner"] == overlay.CUSTOM
+
+
+def test_en_el_otro_monitor_se_queda_adentro():
+    assert overlay.monitor_de((2400, 100), MONITORES) == MONITORES[1]
+    assert overlay.monitor_de((-10, 100), MONITORES) is None      # ese monitor ya no esta
+    assert overlay.monitor_de(None, MONITORES) is None
+    # Crecio (mas cosas, mas grande): se corre para seguir entero adentro.
+    assert overlay.en_monitor(MONITORES[1], (3600, 1000), 400, 200) == (3440, 941)
+    assert overlay.en_monitor(MONITORES[1], (2400, 100), 400, 200) == (2400, 100)
+    # Mas grande que el monitor: pegado arriba a la izquierda.
+    assert overlay.en_monitor(MONITORES[1], (2400, 100), 2500, 2000) == (1920, -139)
 
 
 def test_el_ejemplo_del_modo_mover_respeta_lo_elegido():
@@ -393,6 +486,11 @@ def test_cambiar_el_overlay_guarda_solo_lo_tocado(monkeypatch):
     tray_client.set_overlay_layout(corner=overlay.CUSTOM, pos=[0.1, 0.2])
     assert tray_client.state.overlay_layout["pos"] == (0.1, 0.2)
     assert guardado[-1] == {"corner": "custom", "pos": (0.1, 0.2)}
+    # soltado en otro monitor: lo que manda la ventana al soltar
+    tray_client.state.overlay.al_mover({"corner": overlay.SCREEN, "screen": [2400, 100]})
+    assert tray_client.state.overlay_layout["screen"] == (2400, 100)
+    assert tray_client.state.overlay_layout["pos"] == (0.1, 0.2)
+    assert guardado[-1] == {"corner": "screen", "screen": (2400, 100)}
     # None deja lo que habia y no se guarda
     tray_client.set_overlay_layout(size=None, items=["gear"])
     assert tray_client.state.overlay_layout["size"] == 150 and guardado[-1] == {"items": ("gear",)}
