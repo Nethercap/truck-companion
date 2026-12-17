@@ -1245,7 +1245,7 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   `nav_hud` (`signals`, `navHudSignals`: clase, metros de a 10 y el texto ya traducido; el de
   OBS lo arma de nuevo con `signalsHtml`, que solo acepta las clases que conoce, y el del juego
   dibuja el icono con Tk y escribe el texto, `senales_validas` y `_fila_senales` de
-  `client/overlay.py`, desde el cliente que sigue a la 1.5.52). Con solo el overlay de OBS
+  `client/overlay.py`, desde el cliente 1.5.53). Con solo el overlay de OBS
   abierto tambien se calculan. La guia los nombra en el modo navegacion; la linea del overlay
   del juego se suma a la guia al sacar el cliente. Salen de los `semaphores` de cada prefab (`client/mapbuild/semaforos.py`): un
   semaforo va en la entrada del prefab si hay uno de rumbo parecido adelante (en ATS es el poste
