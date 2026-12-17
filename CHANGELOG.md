@@ -12,6 +12,12 @@ updates on its own and is not versioned here.
 - In-game overlay: under the turn and its lane arrows, the next traffic light and level crossing
   with how far they are, as on the dashboard. The dashboard sends them; the setting that turns
   them off there turns them off here too.
+- In-game overlay: it can go on another monitor. In Setup, press Move and drag it off the game;
+  it stays where you leave it instead of snapping back. It still shows only while the game is in
+  front, and if that monitor is unplugged it goes back to the game.
+- In-game overlay: the shortcut that shows and hides it can be any key. In Setup, click the
+  shortcut and press what you want: an F key on its own, or a letter or number with Ctrl, Alt or
+  Shift. The game sees the key too: F8 and F9 do nothing in ETS2 and ATS by default, F11 does.
 
 ## 1.5.52 (2026-12-15)
 

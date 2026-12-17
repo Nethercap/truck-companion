@@ -1540,6 +1540,56 @@ def test_el_deslizador_de_tamano_sigue_al_overlay_estirado(ventana, monkeypatch)
     assert v.overlay_size_var.get() == 145
     assert guardados.get("overlay_size") == 145
 
+
+def test_el_atajo_se_elige_apretando_la_tecla(ventana, monkeypatch):
+    """Discord 17-12: "bind it to one of the F keys like F11 rather than
+    having to hold multiple keys". Se toca el boton y se aprieta la tecla."""
+    v, guardados = ventana
+    if not hasattr(v, "overlay_hotkey_button"):
+        pytest.skip("el overlay solo se ofrece en Windows")
+    ov = tray_client.overlay
+    tecla_rapida = tray_client.state.overlay_tecla
+    monkeypatch.setattr(tecla_rapida, "actual", "ctrl+shift+o")
+    puestas = []
+    monkeypatch.setattr(tecla_rapida, "poner", lambda c: puestas.append(c) or setattr(tecla_rapida, "actual", c))
+    mods = {"ahora": 0}
+    monkeypatch.setattr(ov, "modificadores_apretados", lambda: mods["ahora"])
+    apretar = lambda vk: v.capture_hotkey(types.SimpleNamespace(keycode=vk))
+    boton = lambda: v.overlay_hotkey_button.cget("text")
+    pista = lambda: v.overlay_hotkey_hint.cget("text")
+    # Sin tocar el boton las teclas siguen al boton (Espacio lo toca).
+    assert apretar(0x7A) is None and puestas == []
+    v.start_hotkey_capture()
+    assert boton() == "..." and pista() == tray_client.T("hotkey_press")
+    # Shift solo (o el de la derecha): falta la tecla, sin aviso de error.
+    for vk in (0x10, 0xA1):
+        assert apretar(vk) == "break" and v.capturando_tecla and pista() == tray_client.T("hotkey_press")
+    # Una letra sola no (el chat de TruckersMP), y Tab no se puede usar.
+    apretar(ord("O"))
+    assert v.capturando_tecla and pista() == tray_client.T("hotkey_needs_mod")
+    apretar(0x09)
+    assert v.capturando_tecla and pista() == tray_client.T("hotkey_unsupported")
+    apretar(0x7A)
+    assert puestas == ["f11"] and guardados.get("overlay_hotkey") == "f11"
+    assert not v.capturando_tecla and boton() == "F11" and pista() == ""
+    # Con Ctrl y Shift abajo.
+    v.start_hotkey_capture()
+    mods["ahora"] = ov.MOD_CONTROL | ov.MOD_SHIFT
+    apretar(ord("H"))
+    assert puestas[-1] == "ctrl+shift+h" and boton() == "Ctrl+Shift+H"
+    # Esc cancela sin cambiar nada; tocar el boton otra vez tambien.
+    mods["ahora"] = 0
+    v.start_hotkey_capture()
+    apretar(0x1B)
+    v.start_hotkey_capture()
+    v.start_hotkey_capture()
+    assert puestas[-1] == "ctrl+shift+h" and boton() == "Ctrl+Shift+H" and not v.capturando_tecla
+    # Retroceso: ninguna.
+    v.start_hotkey_capture()
+    apretar(0x08)
+    assert puestas[-1] == "" and guardados.get("overlay_hotkey") == ""
+    assert boton() == tray_client.T("hotkey_none")
+
 class _LanFalso:
     url = "http://192.168.1.50:27765/app/?local=1"
     error = None
