@@ -980,6 +980,7 @@
   .statLine .statDanger { color: var(--danger); }
   .settingsSelect { width: 100%; max-width: 100%; }
   .settingsHint { font-size: 0.78rem; color: #8a8a8a; margin: 0.3rem 0 0; }
+  .settingsHint.err { color: var(--danger); }
 
   /* ---- Convoy (beta) ---- */
   .betaTag { font-size: 0.6rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; background: #ffb020; color: #1a1002; border-radius: 4px; padding: 1px 5px; vertical-align: middle; }

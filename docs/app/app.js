@@ -503,7 +503,7 @@ function initSettingsUi() {
   document.getElementById('setVoice').checked = voiceOn;
   document.getElementById('setVoiceTiming').value = voiceTiming;
   document.getElementById('setRestWarn').value = String(restWarnMin);
-  loadVoiceCatalog().then(fillVoiceSelect);
+  loadVoiceCatalog().then((cat) => { fillVoiceSelect(); if (cat && voiceOn) loadVoicePack(currentVoice()); });
   document.getElementById('setDarkButtons').checked = darkButtons;
   document.getElementById('setFadeButtons').checked = fadeButtons;
   document.getElementById('setKeepCompass').checked = keepCompass;
@@ -793,6 +793,10 @@ document.getElementById('voiceSpeakHereBtn').addEventListener('click', () => {
   unlockVoice().catch(() => {});
   speakVoice('soon_turn_right');
   renderVoiceDeviceHint();
+});
+// Sin la lista de voces o el paquete (renderVoiceLoadHint): pedirlos de nuevo
+document.getElementById('voiceLoadRetry').addEventListener('click', () => {
+  loadVoiceCatalog().then((cat) => { fillVoiceSelect(); if (cat) loadVoicePack(currentVoice()); });
 });
 document.getElementById('setVoiceName').addEventListener('change', (e) => {
   voiceByLang[currentLang] = e.target.value;
@@ -7077,13 +7081,25 @@ let voiceAudio = null;
 // se carga por red despues, y eso ya no cuenta como gesto.
 const SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 
+// Lo que no cargo y por que (createVoiceLoadState): sin esto, con el catalogo o el
+// paquete sin bajar la guia quedaba muda y la lista de voces vacia, sin decir nada.
+// Lo muestran Ajustes (renderVoiceLoadHint), un aviso al no poder decir una frase y el
+// turn report. Un fallo no queda guardado: la frase siguiente lo vuelve a pedir.
+const voiceLoad = createVoiceLoadState();
+
 function loadVoiceCatalog() {
   if (voiceCatalog) return Promise.resolve(voiceCatalog);
   if (!voiceCatalogLoading) {
     voiceCatalogLoading = fetch('voice/voices.json')
-      .then(r => (r.ok ? r.json() : null))
-      .then(c => { voiceCatalog = c; voiceCatalogLoading = null; return c; })
-      .catch(() => { voiceCatalogLoading = null; return null; });
+      .then(r => (r.ok ? r.json() : Promise.reject(r)))
+      .then(c => {
+        if (!c || !Array.isArray(c.voices) || !c.voices.length) throw new Error('no voices in voices.json');
+        voiceCatalog = c;
+        voiceLoad.ok('catalog');
+        return c;
+      })
+      .catch((e) => { voiceLoad.failed('catalog', voiceLoadDetail(e), Date.now()); return null; })
+      .then((c) => { voiceCatalogLoading = null; renderVoiceLoadHint(); return c; });
   }
   return voiceCatalogLoading;
 }
@@ -7096,11 +7112,35 @@ function loadVoicePack(voice) {
   if (!voice || voice.system) return Promise.resolve(null);
   if (!voicePacks[voice.id]) {
     voicePacks[voice.id] = fetch(`voice/${voice.file}`)
-      .then(r => (r.ok ? r.json() : null))
-      .catch(() => null)
-      .then(p => { if (!p) delete voicePacks[voice.id]; return p; });
+      .then(r => (r.ok ? r.json() : Promise.reject(r)))
+      .then(p => {
+        if (!p || !p.clips) throw new Error(`no clips in ${voice.file}`);
+        voiceLoad.ok(voice.id);
+        return p;
+      })
+      .catch((e) => { voiceLoad.failed(voice.id, voiceLoadDetail(e), Date.now()); delete voicePacks[voice.id]; return null; })
+      .then((p) => { renderVoiceLoadHint(); return p; });
   }
   return voicePacks[voice.id];
+}
+
+function voiceLoadProblem() {
+  const v = currentVoice();
+  return voiceLoad.problem(v && v.id);
+}
+// En Ajustes, debajo de la voz elegida, con "Try again"
+function renderVoiceLoadHint() {
+  const hint = document.getElementById('voiceLoadHint');
+  if (!hint) return;
+  const p = voiceLoadProblem();
+  hint.hidden = !p;
+  if (p) document.getElementById('voiceLoadText').textContent = t('voiceLoadFailed').replace('{error}', p.detail);
+}
+// Una frase que no se pudo decir porque falta el catalogo o el paquete
+function voiceLoadFailedToast() {
+  const p = voiceLoadProblem();
+  if (!p || !voiceLoad.toastDue(Date.now())) return;
+  showToast(t('voiceLoadFailedToast').replace('{error}', p.detail), 'danger wrap', 10000);
 }
 
 function unlockVoice() {
@@ -7108,7 +7148,7 @@ function unlockVoice() {
     if (!voiceAudio) voiceAudio = new Audio();
     voiceAudio.src = SILENT_WAV;
     if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
-    return voiceAudio.play().then(() => { voiceUnlocked = true; });
+    return voiceAudio.play().then(() => { voiceUnlocked = true; voiceGestureOk = true; });
   } catch (e) { return Promise.reject(e); } // sin audio: la guia queda muda
 }
 
@@ -7117,10 +7157,14 @@ function unlockVoice() {
 // iPhone/iPad, y en la PC si nunca se hacia clic en la pagina, el navegador
 // rechazaba cada frase sin decir nada (Discord, 11-10: "it wasn't calling
 // them out at all"). El primer toque, clic o tecla en cualquier parte la
-// habilita; si igual llega una frase bloqueada, un aviso dice que tocar.
+// habilita; si igual llega una frase bloqueada, un aviso dice que tocar, o si
+// ya sono algo con un clic, que permita la reproduccion automatica en el sitio
+// (voiceBlockedNotice).
 let voiceUnlocked = false;
-let voiceBlockedToastAt = 0;
-const VOICE_BLOCKED_TOAST_MS = 120000;
+// unlockVoice se llama solo dentro de un clic, toque o tecla: si su play()
+// salio bien, el navegador deja sonar lo que arranca en un gesto.
+let voiceGestureOk = false;
+let voiceBlockedLast = null; // { key, at } del ultimo aviso
 function unlockVoiceOnGesture() {
   if (voiceUnlocked || !voiceOn) return;
   unlockVoice().catch(() => {});
@@ -7131,10 +7175,10 @@ for (const ev of ['touchend', 'click', 'pointerup', 'keydown']) {
 function voicePlayFailed(err) {
   if (!err || err.name !== 'NotAllowedError') return;
   voiceUnlocked = false;
-  const now = Date.now();
-  if (now - voiceBlockedToastAt < VOICE_BLOCKED_TOAST_MS) return;
-  voiceBlockedToastAt = now;
-  showToast(t('voiceBlockedToast'), 'danger wrap', 8000);
+  const aviso = voiceBlockedNotice(voiceBlockedLast, voiceGestureOk, Date.now());
+  if (!aviso) return;
+  voiceBlockedLast = aviso;
+  showToast(t(aviso.key), 'danger wrap', aviso.key === 'voiceBlockedSiteToast' ? 12000 : 8000);
 }
 
 // De a una frase (voiceQueueAction en pure.js): la que suena y la que
@@ -7157,7 +7201,7 @@ function voiceDone(token) {
 async function speakVoice(key) {
   const catalog = await loadVoiceCatalog();
   const voice = currentVoice();
-  if (!catalog || !voice) return;
+  if (!catalog || !voice) { voiceLoadFailedToast(); return; }
   if (voicePlaying && Date.now() - voicePlaying.at > VOICE_STUCK_MS) voicePlaying = null;
   if (voiceQueueAction(voicePlaying && voicePlaying.key, key) === 'queue') {
     voicePending = { key: voiceQueuePick(voicePending && voicePending.key, key), at: Date.now() };
@@ -7176,7 +7220,8 @@ async function speakVoice(key) {
     return;
   }
   const pack = await loadVoicePack(voice);
-  const src = pack && pack.clips && pack.clips[key];
+  if (!pack) { voiceLoadFailedToast(); return; }
+  const src = pack.clips[key];
   if (!src) return;
   if (!voiceAudio) voiceAudio = new Audio();
   voiceAudio.onended = voiceAudio.onerror = () => voiceDone(token);
@@ -7203,6 +7248,7 @@ function fillVoiceSelect() {
   const chosen = currentVoice();
   if (chosen) sel.value = chosen.id;
   sel.disabled = opciones.length < 2;
+  renderVoiceLoadHint();
 }
 
 function voiceManeuverTick(turn) {
@@ -8726,6 +8772,7 @@ function buildTurnReport() {
       via: waypoints.map(wp => wp.pos).concat(target && Array.isArray(target.via) ? target.via : []),
     },
     gameGps: lastData && lastData.gameGps ? { save: lastData.gameGps, search: gameGpsSave.lastSearch || null } : null,
+    voice: { on: voiceOn, here: voiceHere(), id: (currentVoice() || {}).id || null, problem: voiceLoadProblem() },
     formatTime: (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
   });
 }
