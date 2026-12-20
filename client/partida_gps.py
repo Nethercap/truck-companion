@@ -182,6 +182,16 @@ def leer_gps(ruta: str) -> dict:
 CLAVE_AJUSTE = "read_saves"
 
 
+def estado_del_ajuste(ajustes: dict) -> bool | None:
+    """Lo que va en `readSaves` del client_status: True o False si se contesto,
+    None si todavia no. Con eso la web explica por que no sigue una ruta del
+    GPS del juego sin trabajo (20-12: Setup quedo abierto toda la sesion armando
+    el mapa, la pregunta salio despues de cerrar el juego y nadie supo por que
+    no habia ruta)."""
+    valor = ajustes.get(CLAVE_AJUSTE)
+    return valor if isinstance(valor, bool) else None
+
+
 def para_el_payload(gps: dict | None, game: str | None) -> dict | None:
     """Lo que va en `gameGps` del dato a la web, o None: solo lo de la partida
     del juego que se esta jugando. Campos nuevos son opcionales (una web vieja

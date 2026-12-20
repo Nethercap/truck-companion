@@ -4162,6 +4162,15 @@ test('turnReportGameGpsLine: los waypoints de la partida y los km de cada candid
   const i = lineas.findIndex(l => l.startsWith('Route: '));
   assert.ok(i > 0 && lineas[i + 1].startsWith('Game GPS save: saved h100000'), txt);
   assert.ok(!turnReportText({ game: 'ets2', map: 'ets2', web: 'x', client: null, truck: null, now: 1, items: [], formatTime: hora }).includes('Game GPS'));
+  // Sin partida porque el cliente no la lee (log del 20-12): se dice; un cliente
+  // viejo (undefined) o con el ajuste prendido y sin partida todavia, nada.
+  assert.equal(turnReportGameGpsLine(null, null, hora, false), 'Game GPS save: off in the client');
+  assert.equal(turnReportGameGpsLine(null, null, hora, null), 'Game GPS save: not answered in the client');
+  assert.equal(turnReportGameGpsLine(null, null, hora, undefined), null);
+  assert.equal(turnReportGameGpsLine(null, null, hora, true), null);
+  assert.ok(turnReportGameGpsLine(save, null, hora, false).startsWith('Game GPS save: saved'));
+  assert.ok(turnReportText({ game: 'ats', map: 'ats', web: 'x', client: '1.5.54', truck: [1, 2], now: 1, items: [], formatTime: hora,
+    gameGps: { save: null, search: null, readSaves: false } }).includes('\nGame GPS save: off in the client'));
 });
 
 test('turnReportMapLines y turnReportDlcLine: por que ese mapa y que DLC se evitan (#41, #43)', () => {
@@ -7949,6 +7958,41 @@ test('gameGpsGuessPanelShown: sin modo navegacion, solo parado y con empresas pa
   // Con otra razon (trabajo, waypoint, sin ruta en el juego) no hay nada que ofrecer
   assert.equal(gameGpsGuessPanelShown({ ...base, reason: null }), false);
   assert.equal(gameGpsGuessPanelShown({ ...base, reason: 'none' }), false);
+});
+
+test('clientReadSavesOf: si el cliente lee la partida, sin contestar, o no lo dice', () => {
+  const { clientReadSavesOf } = require('./pure.js');
+  assert.equal(clientReadSavesOf({ readSaves: true }), true);
+  assert.equal(clientReadSavesOf({ readSaves: false }), false);
+  assert.equal(clientReadSavesOf({ readSaves: null }), null);
+  assert.equal(clientReadSavesOf({ readSaves: 'si' }), null);
+  // Un cliente o un relay viejo no lo manda: no se sabe
+  assert.equal(clientReadSavesOf({ status: 'live' }), undefined);
+  assert.equal(clientReadSavesOf(null), undefined);
+  assert.equal(clientReadSavesOf('x'), undefined);
+});
+
+test('createReadSavesHint: prender "seguir el GPS del juego" en Setup (log del 20-12)', () => {
+  const { createReadSavesHint } = require('./pure.js');
+  const h = createReadSavesHint();
+  const base = { reason: 'game_gps', readSaves: false, gameGps: null };
+  // Un pin en el mapa del juego, sin trabajo, y el cliente que no lee la partida
+  assert.equal(h.push(base), true);
+  assert.equal(h.push({ ...base, readSaves: null }), true); // nadie contesto la pregunta
+  // Prendido, o ya con la partida en el dato: lo que sigue es del aviso de F5
+  assert.equal(h.push({ ...base, readSaves: true }), false);
+  assert.equal(h.push({ ...base, gameGps: { savedAt: 1, waypoints: [] } }), false);
+  // Un cliente viejo puede no tener el ajuste
+  assert.equal(h.push({ ...base, readSaves: undefined }), false);
+  // Sin ruta que no se sigue: con trabajo, con destino en la app, sin ruta en el juego
+  for (const reason of [null, 'none', 'event_area', 'graph_loading']) assert.equal(h.push({ ...base, reason }), false, reason);
+  // La X lo calla mientras siga esa ruta, y vuelve con la proxima
+  assert.equal(h.push(base), true);
+  h.close();
+  assert.equal(h.push(base), false);
+  assert.equal(h.push({ ...base, readSaves: null }), false);
+  assert.equal(h.push({ ...base, reason: 'none' }), false);
+  assert.equal(h.push(base), true);
 });
 
 test('gameGpsGuessStep: se busca parado, sigue valiendo al acercarse y se borra si el GPS va a otro lado', () => {

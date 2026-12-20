@@ -1760,6 +1760,29 @@ def test_las_partidas_se_buscan_en_documentos_y_en_steam(monkeypatch, tmp_path):
     assert "vigia_de_partidas()" in inspect.getsource(tray_client.vigilar_partidas)
 
 
+def test_el_estado_dice_si_lee_la_partida(monkeypatch):
+    """readSaves del client_status: la web avisa con una ruta en el GPS del
+    juego que no puede seguir si esta apagado o sin contestar. Contestar lo
+    cambia enseguida y el estado se vuelve a mandar (publish_status lo tiene
+    en la clave)."""
+    import inspect
+    import json
+    import tray_client
+    guardados = {}
+    monkeypatch.setattr(tray_client.win_integration, "load_settings", lambda: dict(guardados))
+    monkeypatch.setattr(tray_client.win_integration, "save_settings", lambda s: guardados.update(s))
+    monkeypatch.setattr(tray_client.state, "leer_partidas", None)
+    assert json.loads(tray_client.status_message())["readSaves"] is None
+    tray_client.guardar_leer_partidas(False)
+    assert json.loads(tray_client.status_message())["readSaves"] is False
+    tray_client.guardar_leer_partidas(True)
+    assert json.loads(tray_client.status_message())["readSaves"] is True
+    assert "state.leer_partidas" in inspect.getsource(tray_client.telemetry_loop)
+    # Al arrancar sale de lo guardado, antes de conectar
+    fuente = inspect.getsource(tray_client.main)
+    assert fuente.index("estado_del_ajuste(") < fuente.index("start_asyncio_thread(")
+
+
 def _cuerpo_del_issue(url):
     import urllib.parse
     return urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["body"][0]

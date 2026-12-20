@@ -28,10 +28,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.0.css" />
-<link rel="stylesheet" href="../dash/dash.css?v=20261220a" />
-<link rel="stylesheet" href="../dash/classic.css?v=20261220a" />
-<link rel="stylesheet" href="../dash/trucks.css?v=20261220a" />
-<link rel="stylesheet" href="app.css?v=20261220a" />
+<link rel="stylesheet" href="../dash/dash.css?v=20261220b" />
+<link rel="stylesheet" href="../dash/classic.css?v=20261220b" />
+<link rel="stylesheet" href="../dash/trucks.css?v=20261220b" />
+<link rel="stylesheet" href="app.css?v=20261220b" />
 <script>
 // Dentro de la app de Android (TWA, android/) no van los links de donar:
 // Play no deja mandar a pagar fuera de su sistema. La primera pagina llega
@@ -527,6 +527,9 @@ if (/[?&]cab=1(&|$)/.test(location.search)) document.documentElement.classList.a
         <!-- El GPS del juego cambio despues de la partida que se lee
              (createGpsSaveHint en pure.js): solo el aviso. -->
         <div id="gpsSaveHint" class="routeSaveHint" role="status" hidden><span data-i18n="gpsSaveHint">Save with F5 to follow your new GPS destination.</span><button id="gpsSaveHintClose" class="routeSaveHintClose" data-i18n-title="close" title="Close">×</button></div>
+        <!-- El GPS del juego tiene una ruta, no hay trabajo y el cliente no lee la
+             partida (createReadSavesHint en pure.js): prenderlo en Setup. -->
+        <div id="readSavesHint" class="routeSaveHint" role="status" hidden><span data-i18n="readSavesHint">To follow your in-game GPS here, open Setup in Truck Dash on your PC and turn on Follow the in-game GPS.</span><button id="readSavesHintClose" class="routeSaveHintClose" data-i18n-title="close" title="Close">×</button></div>
         <!-- Minimizado queda solo la barra de progreso; tocarla lo abre. -->
         <button id="routeExpandBtn" class="routeExpandBtn" data-i18n-title="routeSummaryShow" title="Show the route summary"></button>
         <!-- Ruta borrada a mano: queda esto en vez del resumen, con la salida
@@ -878,16 +881,16 @@ if (/[?&]cab=1(&|$)/.test(location.search)) document.documentElement.classList.a
 <script src="vendor/maplibre-gl-5.24.0.js"></script>
 <script src="vendor/pmtiles-4.5.0.js"></script>
 <script src="vendor/proj4-2.15.0.js"></script>
-<script src="variants.js?v=20261220a"></script>
-<script src="pure.js?v=20261220a"></script>
-<script src="i18n.js?v=20261220a"></script>
-<script src="i18n_en_es.js?v=20261220a"></script>
-<script src="../dash/dash.js?v=20261220a"></script>
-<script src="../dash/classic.js?v=20261220a"></script>
-<script src="../dash/trucks.js?v=20261220a"></script>
-<script src="app.js?v=20261220a"></script>
-<script src="convoy.js?v=20261220a"></script>
-<script src="livemap.js?v=20261220a"></script>
+<script src="variants.js?v=20261220b"></script>
+<script src="pure.js?v=20261220b"></script>
+<script src="i18n.js?v=20261220b"></script>
+<script src="i18n_en_es.js?v=20261220b"></script>
+<script src="../dash/dash.js?v=20261220b"></script>
+<script src="../dash/classic.js?v=20261220b"></script>
+<script src="../dash/trucks.js?v=20261220b"></script>
+<script src="app.js?v=20261220b"></script>
+<script src="convoy.js?v=20261220b"></script>
+<script src="livemap.js?v=20261220b"></script>
 <script>
 // Navegador viejo. MapLibre 5 usa Object.hasOwn y Array.prototype.at sin
 // respaldo (Safari/iOS 15.4, Chrome 93, Firefox 92): sin eso el mapa no carga.

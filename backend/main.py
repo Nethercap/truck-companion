@@ -2600,6 +2600,12 @@ async def ws_client(websocket: WebSocket, code: str):
                                                   "localMapPort": clean_port(payload.get("localMapPort")),
                                                   "overlay": payload.get("overlay") is True,
                                                   "vtc": clean_vtc(payload.get("vtc"))}
+                    # Si lee la partida para seguir el GPS del juego: True,
+                    # False o None (sin contestar). Un cliente viejo no lo
+                    # manda y la clave no va: sin ella la web no avisa nada.
+                    if "readSaves" in payload:
+                        lee = payload.get("readSaves")
+                        session.last_client_status["readSaves"] = lee if isinstance(lee, bool) else None
                 # Mensajes de control (client_status, etc.) no son telemetria:
                 # no deben tocar el flanco de jobDelivered. Antes el primer
                 # client_status de cada conexion dejaba el estado en False y el

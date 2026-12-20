@@ -4988,8 +4988,9 @@ function renderRouteSummary(view) {
   panel.hidden = !view;
   panel.classList.toggle('dismissed', !!(view && view.dismissed));
   panel.classList.toggle('offmap', !!(view && (view.offMap || view.eventArea)));
-  panel.classList.toggle('savehint', !!(view && view.saveHint));
+  panel.classList.toggle('savehint', !!(view && (view.saveHint || view.readSavesHint)));
   document.getElementById('gpsSaveHint').hidden = !(view && gpsSaveHintOn);
+  document.getElementById('readSavesHint').hidden = !(view && view.readSavesHint);
   document.getElementById('mapPanel').classList.toggle('hasRouteSummary', !!view);
   if (view && (view.offMap || view.eventArea)) {
     document.getElementById('routeOffMapText').textContent = view.eventArea
@@ -4998,7 +4999,7 @@ function renderRouteSummary(view) {
     // Adentro de la zona un waypoint no sirve: la ruta vuelve al salir.
     document.getElementById('routeOffMapAdd').hidden = !!view.eventArea;
   }
-  const completo = !!view && !view.dismissed && !view.offMap && !view.eventArea && !view.saveHint;
+  const completo = !!view && !view.dismissed && !view.offMap && !view.eventArea && !view.saveHint && !view.readSavesHint;
   if (!completo && routeChoices) closeRouteChoices();
   keepPanelsClearOfRouteSummary();
   if (!completo) return;
@@ -5063,7 +5064,8 @@ function updateRouteSummary(data) {
     renderRouteSummary(oculta ? { dismissed: true }
       : evento ? { eventArea: evento.name }
       : fuera ? { offMap: fuera, event: aEvento, build: !aEvento && !jobPlaceChecking && offerMapBuild(data.game) }
-      : gpsSaveHintOn ? { saveHint: true } : null);
+      : gpsSaveHintOn ? { saveHint: true }
+      : readSavesHintOn ? { readSavesHint: true } : null);
     return;
   }
   // Con waypoints propios la distancia del juego no cuenta el desvio: se mide
@@ -6754,6 +6756,24 @@ function updateGpsSaveHint(data) {
 document.getElementById('gpsSaveHintClose').addEventListener('click', () => {
   gpsSaveHint.close(Date.now());
   gpsSaveHintOn = false;
+  if (lastData) updateRouteSummary(lastData);
+});
+
+// Prender "seguir el GPS del juego" en Setup (createReadSavesHint en pure.js): otro
+// renglon del resumen, con su X. clientReadSaves es lo que dice el client_status
+// (clientReadSavesOf): undefined hasta que un cliente nuevo lo diga.
+let clientReadSaves;
+const readSavesHint = createReadSavesHint();
+let readSavesHintOn = false;
+function updateReadSavesHint(data) {
+  const antes = readSavesHintOn;
+  readSavesHintOn = !conn.spectator && readSavesHint.push({ reason: noRouteNow, readSaves: clientReadSaves, gameGps: data.gameGps || null });
+  // En el hueco chico del tablero el renglon no entra: una vez, como aviso.
+  if (readSavesHintOn && !antes && document.body.classList.contains('mapDashSmall')) showToast(t('readSavesHint'), 'wrap', 9000);
+}
+document.getElementById('readSavesHintClose').addEventListener('click', () => {
+  readSavesHint.close();
+  readSavesHintOn = false;
   if (lastData) updateRouteSummary(lastData);
 });
 
@@ -8771,7 +8791,7 @@ function buildTurnReport() {
       // Los del GPS del juego (gameGpsSave) despues de los de la app, como en la ruta.
       via: waypoints.map(wp => wp.pos).concat(target && Array.isArray(target.via) ? target.via : []),
     },
-    gameGps: lastData && lastData.gameGps ? { save: lastData.gameGps, search: gameGpsSave.lastSearch || null } : null,
+    gameGps: { save: (lastData && lastData.gameGps) || null, search: (lastData && lastData.gameGps && gameGpsSave.lastSearch) || null, readSaves: clientReadSaves },
     voice: { on: voiceOn, here: voiceHere(), id: (currentVoice() || {}).id || null, problem: voiceLoadProblem() },
     formatTime: (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
   });
@@ -9227,6 +9247,7 @@ document.getElementById('changeCodeBtn').addEventListener('click', () => {
   clearTimeout(reconnectTimer);
   if (ws) { ws.onclose = null; ws.close(); ws = null; }
   conn.socket = 'idle'; conn.clientConnected = null; conn.clientStatus = null; conn.hasTelemetry = false; conn.invalidCode = false; conn.everOpen = false; conn.everValid = false; conn.waitingClient = false;
+  clientReadSaves = undefined; // es del cliente de la sesion de antes
   renderConnectionUi();
   document.getElementById('code').focus();
 });
@@ -9795,6 +9816,7 @@ function handleTelemetry(data) {
   updateGameGpsGuess(data);
   updateGameGpsGuessPanel(data);
   updateGpsSaveHint(data);
+  updateReadSavesHint(data);
   updateRouteSummary(data);
   refreshNavReport();
   checkMissingCompanies(data);
@@ -9862,6 +9884,7 @@ function connectWs(backend, code, options = {}) {
     if (data.type === 'session_state') {
       conn.clientConnected = !!data.client_connected;
       if (data.client_status) conn.clientStatus = data.client_status;
+      if (data.client_status) clientReadSaves = clientReadSavesOf(data.client_status);
       if (conn.local) {
         // Un cliente que le pasa el tilde de compartir al relay manda la
         // clave (null si el relay todavia no dijo nada).
@@ -9889,6 +9912,7 @@ function connectWs(backend, code, options = {}) {
     if (data.type === 'client_status') {
       conn.clientConnected = true;
       conn.clientStatus = data; // incluye .detail si el cliente lo manda
+      clientReadSaves = clientReadSavesOf(data);
       setClientOverlay(data.overlay);
       applyDetectedDlcs(data.mapDlcs);
       applyLocalMaps(data.localMaps, data.localMapPort);

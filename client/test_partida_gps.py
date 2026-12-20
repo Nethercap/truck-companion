@@ -385,3 +385,11 @@ def test_cuando_se_pregunta_la_primera_vez():
     # arrancado con Windows: recien con el juego abierto
     assert pg.hay_que_preguntar({}, False, True, False) is False
     assert pg.hay_que_preguntar({}, False, True, True) is True
+
+
+def test_el_estado_del_ajuste_para_la_web():
+    assert pg.estado_del_ajuste({}) is None
+    assert pg.estado_del_ajuste({"read_saves": True}) is True
+    assert pg.estado_del_ajuste({"read_saves": False}) is False
+    # algo raro en el archivo: como sin contestar
+    assert pg.estado_del_ajuste({"read_saves": "si"}) is None

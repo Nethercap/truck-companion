@@ -181,6 +181,10 @@ class AppState:
         # juego en vivo, o None. Solo con el ajuste prendido (read_saves):
         # vigilar_partidas lo llena y el dato a la web lo lleva en gameGps.
         self.gps_partida: dict | None = None
+        # El ajuste de leer la partida (True, False o None si nadie contesto),
+        # para `readSaves` del client_status: aca y no del disco, porque
+        # publish_status lo mira una vez por segundo.
+        self.leer_partidas: bool | None = None
         # Overlay en el juego (overlay.py): apagado por defecto. La ventana
         # lee la esquina y el tamano de aca, sin ir al disco en cada cuadro.
         self.overlay_data = overlay.OverlayData()
@@ -473,6 +477,7 @@ def guardar_leer_partidas(valor: bool) -> None:
     settings = win_integration.load_settings()
     settings[partida_gps.CLAVE_AJUSTE] = bool(valor)
     win_integration.save_settings(settings)
+    state.leer_partidas = bool(valor)
     if not valor:
         state.gps_partida = None
     logging.info("Leer la partida guardada para el GPS: %s", "si" if valor else "no")
@@ -510,6 +515,16 @@ def preguntar_leer_partidas() -> None:
               relief="flat", padx=14, pady=4).pack(side="right")
     tk.Button(botones, text=T("read_saves_no"), command=lambda: contestar(False), relief="flat",
               padx=14, pady=4).pack(side="right", padx=8)
+
+    # Contestada en Setup mientras esta abierta (Setup la muestra tambien):
+    # se cierra sola, sin volver a guardar.
+    def mirar():
+        if partida_gps.CLAVE_AJUSTE in win_integration.load_settings():
+            root.destroy()
+        else:
+            root.after(2000, mirar)
+
+    root.after(2000, mirar)
     root.mainloop()
 
 
@@ -720,6 +735,14 @@ class SetupWindow:
         self.label(phone_row, T("phone_hint"), fg=MUTED, wraplength=400).pack(side="left", anchor="n")
         self._phone_qr_url = None
         self.render_phone_qr()
+
+        # Seguir el GPS del juego, si nadie contesto: preguntar_leer_partidas
+        # espera a que Setup se cierre, y quien arma el mapa lo deja abierto
+        # toda la sesion (log del 20-12: la pregunta salio media hora despues
+        # de cerrar el juego, y mientras tanto la web no seguia el pin).
+        self.saves_box = None
+        if partida_gps.CLAVE_AJUSTE not in win_integration.load_settings():
+            self.saves_box = self.build_read_saves_question()
 
         # --- Cuenta ---
         # Opcional a proposito: todo el cliente funciona sin vincular nada, y
@@ -1517,6 +1540,36 @@ class SetupWindow:
 
     def toggle_read_saves(self):
         guardar_leer_partidas(bool(self.saves_var.get()))
+        self.drop_read_saves_question()
+
+    def build_read_saves_question(self):
+        """La misma pregunta que preguntar_leer_partidas, en un recuadro arriba
+        de todo. Contestarla (o tocar la casilla de Opciones) la saca."""
+        fondo = "#262b33"
+        caja = tk.Frame(self.body, bg=fondo, padx=12, pady=10,
+                        highlightthickness=1, highlightbackground=ORANGE)
+        caja.pack(fill="x", padx=16, pady=(4, 8))
+        self.label(caja, T("read_saves_title"), bg=fondo,
+                   font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        self.label(caja, T("read_saves_question"), bg=fondo, wraplength=500).pack(anchor="w", pady=(2, 8))
+        botones = tk.Frame(caja, bg=fondo)
+        botones.pack(fill="x")
+        self.saves_yes_btn = self.button(botones, T("read_saves_yes"), lambda: self.answer_read_saves(True),
+                                         primary=True)
+        self.saves_yes_btn.pack(side="right")
+        self.saves_no_btn = self.button(botones, T("read_saves_no"), lambda: self.answer_read_saves(False))
+        self.saves_no_btn.pack(side="right", padx=8)
+        return caja
+
+    def answer_read_saves(self, valor: bool):
+        guardar_leer_partidas(valor)
+        self.saves_var.set(valor)
+        self.drop_read_saves_question()
+
+    def drop_read_saves_question(self):
+        if self.saves_box is not None:
+            self.saves_box.destroy()
+            self.saves_box = None
 
     def toggle_autostart(self):
         if self.autostart_var.get() and win_integration.in_temp_location():
@@ -2208,6 +2261,10 @@ def status_message() -> str:
         # La empresa virtual de la cuenta y en que modo esta, para el chip del
         # tablero; None sin empresa. El cambio vuelve por set_vtc_mode.
         "vtc": state.vtc.actual,
+        # Si lee la partida para seguir el GPS del juego (read_saves): None si
+        # nadie contesto. La web avisa con una ruta en el GPS del juego, sin
+        # trabajo y sin gameGps.
+        "readSaves": state.leer_partidas,
     })
 
 
@@ -2585,7 +2642,7 @@ async def telemetry_loop(cloud: CloudLink, local: local_server.LocalServer):
         key = (state.status, state.status_detail, json.dumps(state.map_mods, sort_keys=True),
                json.dumps(state.active_mods, sort_keys=True), json.dumps(state.map_dlcs, sort_keys=True),
                json.dumps(local_maps_summary(), sort_keys=True), state.overlay.enabled,
-               json.dumps(state.vtc.actual, sort_keys=True))
+               json.dumps(state.vtc.actual, sort_keys=True), state.leer_partidas)
         if key != last_status_sent:
             last_status_sent = key
             msg = status_message()
@@ -2931,6 +2988,7 @@ def main():
 
     # Antes de arrancar el hilo: first_run_done se guarda mas abajo.
     state.lan_en_la_red = local_server.lan_al_arrancar(win_integration.load_settings())
+    state.leer_partidas = partida_gps.estado_del_ajuste(win_integration.load_settings())
     start_asyncio_thread(args.backend, args.code)
     threading.Thread(target=vigilar_partidas, daemon=True).start()
     threading.Thread(target=state.vtc.vigilar, args=(lambda: state.status == "live",), daemon=True).start()

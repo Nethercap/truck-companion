@@ -1606,6 +1606,7 @@ def test_contrato_client_status(client, main):
             "mapMods": {"ats": {"c2c": True}, "ets2": None}, "activeMods": ["Coast to Coast"],
             "mapDlcs": None, "localMaps": None, "localMapPort": 27765, "overlay": True,
             "vtc": {"tag": "KL", "name": "Kappa Logistics", "color": "#3b9eff", "mode": "personal"},
+            "readSaves": False,
         }))
         import time as _time
         _time.sleep(0.1)
@@ -1618,6 +1619,26 @@ def test_contrato_client_status(client, main):
             assert guardado["detail"].startswith("The running game")
             assert "activeMods" not in guardado
             assert guardado["vtc"] == {"tag": "KL", "name": "Kappa Logistics", "color": "#3b9eff", "mode": "personal"}
+
+
+def test_read_saves_de_un_cliente_viejo_no_va(client, main):
+    """Sin la clave la web no sabe si el cliente lee la partida y no avisa;
+    con null (nadie contesto) si. Lo que no es True ni False va como null."""
+    import time as _time
+    for mandado, esperado in (("falta", "falta"), (None, None), (True, True), ("si", None)):
+        code = client.post("/pair/new").json()["code"]
+        status = {"type": "client_status", "status": "live", "game": "ats", "clientVersion": "1.5.54"}
+        if mandado != "falta":
+            status["readSaves"] = mandado
+        with client.websocket_connect(f"/ws/client/{code}") as cliente:
+            cliente.send_text(main.json.dumps(status))
+            _time.sleep(0.1)
+            with client.websocket_connect(f"/ws/live/{code}") as tablero:
+                guardado = main.json.loads(tablero.receive_text())["client_status"]
+        if esperado == "falta":
+            assert "readSaves" not in guardado
+        else:
+            assert guardado["readSaves"] is esperado, mandado
 
 
 def test_clean_vtc_acota_lo_que_dice_el_cliente(main):
