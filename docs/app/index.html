@@ -243,6 +243,7 @@ if (/[?&]cab=1(&|$)/.test(location.search)) document.documentElement.classList.a
         <select id="setVoiceName" class="settingsLinkBtn settingsSelect"></select>
         <button id="setVoiceTest" class="settingsLinkBtn" data-i18n="settingsVoiceTest">Test</button>
       </div>
+      <p id="voiceLoadHint" class="settingsHint err" role="alert" hidden><span id="voiceLoadText"></span> <button id="voiceLoadRetry" class="settingsLinkBtn" data-i18n="voiceLoadRetry">Try again</button></p>
       <label class="voiceRow" for="setVoiceTiming"><span data-i18n="settingsVoiceTiming">Say the turn:</span>
         <select id="setVoiceTiming" class="settingsLinkBtn settingsSelect">
           <option value="early" data-i18n="voiceTimingEarly">Well ahead</option>

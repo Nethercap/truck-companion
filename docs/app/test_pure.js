@@ -1855,6 +1855,64 @@ test('voiceBlockedNotice: tocar la pagina, y si ya se toco, el ajuste del sitio'
   assert.equal(voiceBlockedNotice(null, true, 0).key, 'voiceBlockedSiteToast');
 });
 
+test('createVoiceLoadState: que no cargo de la voz, para Ajustes, el aviso y el reporte', () => {
+  const { createVoiceLoadState, VOICE_LOAD_TOAST_MS } = require('./pure.js');
+  const s = createVoiceLoadState();
+  assert.equal(s.problem('en-kristin'), null);
+  // El paquete de otra voz no es problema de la elegida
+  s.failed('en-joe', 'HTTP 404', 0);
+  assert.equal(s.problem('en-kristin'), null);
+  assert.deepEqual(s.problem('en-joe'), { what: 'en-joe', detail: 'HTTP 404', count: 1 });
+  // Sin catalogo manda el catalogo (no hay voz elegida), y cuenta las veces seguidas
+  s.failed('catalog', 'TypeError: Failed to fetch', 1);
+  s.failed('catalog', 'TypeError: Failed to fetch', 2);
+  assert.deepEqual(s.problem(null), { what: 'catalog', detail: 'TypeError: Failed to fetch', count: 2 });
+  assert.equal(s.problem('en-joe').what, 'catalog');
+  s.ok('catalog');
+  assert.equal(s.problem(null), null);
+  assert.equal(s.problem('en-joe').what, 'en-joe');
+  s.ok('en-joe');
+  s.failed('en-joe', 'HTTP 500', 3);
+  assert.equal(s.problem('en-joe').count, 1);
+  // El aviso: la primera vez, y otra recien a los VOICE_LOAD_TOAST_MS
+  assert.equal(s.toastDue(1000), true);
+  assert.equal(s.toastDue(1000 + VOICE_LOAD_TOAST_MS - 1), false);
+  assert.equal(s.toastDue(1000 + VOICE_LOAD_TOAST_MS), true);
+});
+
+test('voiceLoadDetail: la respuesta, el error de fetch o de JSON, corto', () => {
+  const { voiceLoadDetail, VOICE_LOAD_DETAIL_MAX } = require('./pure.js');
+  assert.equal(voiceLoadDetail({ ok: false, status: 404 }), 'HTTP 404');
+  assert.equal(voiceLoadDetail(new TypeError('Failed to fetch')), 'TypeError: Failed to fetch');
+  assert.equal(voiceLoadDetail(new Error('no voices in voices.json')), 'Error: no voices in voices.json');
+  let json;
+  try { JSON.parse('<html>'); } catch (e) { json = e; }
+  assert.match(voiceLoadDetail(json), /^SyntaxError: /);
+  assert.equal(voiceLoadDetail({ name: 'AbortError' }), 'AbortError');
+  // El motor de la app nativa puede rechazar con un texto
+  assert.equal(voiceLoadDetail('sin red'), 'sin red');
+  assert.equal(voiceLoadDetail(null), 'error');
+  const largo = voiceLoadDetail(new Error('x'.repeat(300)));
+  assert.equal(largo.length, VOICE_LOAD_DETAIL_MAX);
+  assert.ok(largo.endsWith('…'));
+});
+
+test('turnReportVoiceLine: prendida o no, donde habla y lo que no cargo', () => {
+  const { turnReportVoiceLine, turnReportText } = require('./pure.js');
+  assert.equal(turnReportVoiceLine(null), null);
+  assert.equal(turnReportVoiceLine({ on: false, here: true, id: 'en-kristin', problem: null }), 'Voice: off, en-kristin');
+  assert.equal(turnReportVoiceLine({ on: true, here: true, id: 'en-kristin', problem: null }), 'Voice: on, speaks here, en-kristin');
+  assert.equal(turnReportVoiceLine({ on: true, here: false, id: 'en-joe', problem: { what: 'en-joe', detail: 'HTTP 404', count: 1 } }),
+    'Voice: on, speaks on another device or tab, en-joe, the voice did not load (HTTP 404)');
+  assert.equal(turnReportVoiceLine({ on: true, here: true, id: null, problem: { what: 'catalog', detail: 'TypeError: Failed to fetch', count: 3 } }),
+    'Voice: on, speaks here, the voice list did not load (TypeError: Failed to fetch, 3 times)');
+  // En el turn report va despues de la red de calles; sin voice, como antes
+  const base = { game: 'ets2', map: 'ets2', web: '20261220a', client: '1.5.53', truck: [1, 2], now: 0, items: [], formatTime: () => '10:00' };
+  assert.doesNotMatch(turnReportText(base), /Voice:/);
+  const texto = turnReportText({ ...base, voice: { on: true, here: true, id: 'en-kristin', problem: null } });
+  assert.match(texto, /\nVoice: on, speaks here, en-kristin\n/);
+});
+
 // ---- rotondas
 // Grafo dirigido chico: nodos [x, y] (y = norte) y aristas [a, b, dosManos].
 function grafoChico(nodos, aristas) {
