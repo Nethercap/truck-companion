@@ -7108,7 +7108,7 @@ function unlockVoice() {
     if (!voiceAudio) voiceAudio = new Audio();
     voiceAudio.src = SILENT_WAV;
     if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
-    return voiceAudio.play().then(() => { voiceUnlocked = true; });
+    return voiceAudio.play().then(() => { voiceUnlocked = true; voiceGestureOk = true; });
   } catch (e) { return Promise.reject(e); } // sin audio: la guia queda muda
 }
 
@@ -7117,10 +7117,14 @@ function unlockVoice() {
 // iPhone/iPad, y en la PC si nunca se hacia clic en la pagina, el navegador
 // rechazaba cada frase sin decir nada (Discord, 11-10: "it wasn't calling
 // them out at all"). El primer toque, clic o tecla en cualquier parte la
-// habilita; si igual llega una frase bloqueada, un aviso dice que tocar.
+// habilita; si igual llega una frase bloqueada, un aviso dice que tocar, o si
+// ya sono algo con un clic, que permita la reproduccion automatica en el sitio
+// (voiceBlockedNotice).
 let voiceUnlocked = false;
-let voiceBlockedToastAt = 0;
-const VOICE_BLOCKED_TOAST_MS = 120000;
+// unlockVoice se llama solo dentro de un clic, toque o tecla: si su play()
+// salio bien, el navegador deja sonar lo que arranca en un gesto.
+let voiceGestureOk = false;
+let voiceBlockedLast = null; // { key, at } del ultimo aviso
 function unlockVoiceOnGesture() {
   if (voiceUnlocked || !voiceOn) return;
   unlockVoice().catch(() => {});
@@ -7131,10 +7135,10 @@ for (const ev of ['touchend', 'click', 'pointerup', 'keydown']) {
 function voicePlayFailed(err) {
   if (!err || err.name !== 'NotAllowedError') return;
   voiceUnlocked = false;
-  const now = Date.now();
-  if (now - voiceBlockedToastAt < VOICE_BLOCKED_TOAST_MS) return;
-  voiceBlockedToastAt = now;
-  showToast(t('voiceBlockedToast'), 'danger wrap', 8000);
+  const aviso = voiceBlockedNotice(voiceBlockedLast, voiceGestureOk, Date.now());
+  if (!aviso) return;
+  voiceBlockedLast = aviso;
+  showToast(t(aviso.key), 'danger wrap', aviso.key === 'voiceBlockedSiteToast' ? 12000 : 8000);
 }
 
 // De a una frase (voiceQueueAction en pure.js): la que suena y la que

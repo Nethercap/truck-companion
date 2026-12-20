@@ -1838,6 +1838,23 @@ test('voiceElsewhere: el aviso de Ajustes sale si la voz la tiene otro, este pre
   assert.equal(voiceElsewhere(false, tablet, 'tabletgrande'), false);
 });
 
+test('voiceBlockedNotice: tocar la pagina, y si ya se toco, el ajuste del sitio', () => {
+  const { voiceBlockedNotice, VOICE_BLOCKED_TOAST_MS } = require('./pure.js');
+  // Sin nada que haya sonado con un clic: tocar la pagina, y no repetirlo enseguida
+  const primero = voiceBlockedNotice(null, false, 1000);
+  assert.deepEqual(primero, { key: 'voiceBlockedToast', at: 1000 });
+  assert.equal(voiceBlockedNotice(primero, false, 1000 + VOICE_BLOCKED_TOAST_MS - 1), null);
+  assert.deepEqual(voiceBlockedNotice(primero, false, 1000 + VOICE_BLOCKED_TOAST_MS), { key: 'voiceBlockedToast', at: 1000 + VOICE_BLOCKED_TOAST_MS });
+  // Toco, sono el clic y la frase siguiente igual se rechaza (Brave con Autoplay
+  // bloqueado): el del ajuste sale enseguida aunque el otro recien haya salido
+  const sitio = voiceBlockedNotice(primero, true, 5000);
+  assert.deepEqual(sitio, { key: 'voiceBlockedSiteToast', at: 5000 });
+  assert.equal(voiceBlockedNotice(sitio, true, 5000 + VOICE_BLOCKED_TOAST_MS - 1), null);
+  assert.equal(voiceBlockedNotice(sitio, true, 5000 + VOICE_BLOCKED_TOAST_MS).key, 'voiceBlockedSiteToast');
+  // Ya habia sonado con un clic antes del primer rechazo: directo al ajuste
+  assert.equal(voiceBlockedNotice(null, true, 0).key, 'voiceBlockedSiteToast');
+});
+
 // ---- rotondas
 // Grafo dirigido chico: nodos [x, y] (y = norte) y aristas [a, b, dosManos].
 function grafoChico(nodos, aristas) {
