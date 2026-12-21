@@ -1,11 +1,11 @@
 {
-  "checkedAt": "2026-12-15T06:46:33Z",
+  "checkedAt": "2026-12-21T19:08:35Z",
   "mods": {
     "c2c": {
       "ours": "2.24.62.1",
-      "upstream": "2.24.62.0",
-      "status": "ok",
-      "error": null,
+      "upstream": null,
+      "status": "unknown",
+      "error": "HTTPError: HTTP Error 429: Too Many Requests",
       "source": "https://forum.scssoft.com/viewtopic.php?t=202317"
     },
     "promods_canada": {
@@ -45,16 +45,16 @@
     },
     "rusmap": {
       "ours": "2.61",
-      "upstream": "2.62",
-      "status": "outdated",
-      "error": null,
+      "upstream": null,
+      "status": "unknown",
+      "error": "HTTPError: HTTP Error 429: Too Many Requests",
       "source": "https://forum.scssoft.com/viewtopic.php?t=332124"
     },
     "reforma": {
       "ours": "3.0.4.162",
-      "upstream": "3.0.4.162",
-      "status": "ok",
-      "error": null,
+      "upstream": null,
+      "status": "unknown",
+      "error": "HTTPError: HTTP Error 429: Too Many Requests",
       "source": "https://forum.scssoft.com/viewtopic.php?t=316081"
     },
     "roextended": {
