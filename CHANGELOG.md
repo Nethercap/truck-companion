@@ -4,6 +4,16 @@ Changes to the Truck Dash client, newest first. Each release on GitHub
 shows its own section from this file. The web app at trucksim-dash.com
 updates on its own and is not versioned here.
 
+## Unreleased
+
+- Follow the in-game GPS: if you haven't answered whether Truck Dash may read your latest save,
+  Setup now asks at the top. The question used to wait until Setup was closed, so if you left it
+  open while you played (building your map, for example), it only showed up after you quit the
+  game, and the dashboard didn't follow a pin you set on the in-game map.
+- The dashboard now knows whether this setting is on. When the in-game GPS has a route the
+  dashboard can't follow (no job, and the setting is off or unanswered), it tells you where to
+  turn it on.
+
 ## 1.5.53 (2026-12-17)
 
 - Build my map: the map you build also marks the traffic lights and level crossings of each

@@ -1673,3 +1673,39 @@ def test_modo_lan_apagado_con_el_puerto_tomado_lo_dice(ventana, monkeypatch):
     v.render_lan()
     esperado = i18n.T("lan_unavailable", reason=i18n.T("lan_port_busy", port=local_server.HTTP_PORT))
     assert v.lan_url_label.cget("text") == esperado
+
+
+def test_sin_contestar_setup_pregunta_si_seguir_el_gps_del_juego(ventana, monkeypatch):
+    """Con Setup abierto la pregunta suelta espera (hay_que_preguntar), y quien
+    arma el mapa lo deja abierto toda la sesion (log del 20-12): Setup la
+    muestra arriba, y contestarla la guarda y la saca."""
+    v, guardados = ventana
+    monkeypatch.setattr(tray_client.state, "leer_partidas", None)
+    assert v.saves_box is not None and v.saves_box.winfo_exists()
+    v.saves_yes_btn.invoke()
+    assert guardados.get("read_saves") is True
+    assert tray_client.state.leer_partidas is True
+    assert v.saves_var.get() is True
+    assert v.saves_box is None
+
+
+def test_la_casilla_de_opciones_tambien_contesta_la_pregunta(ventana, monkeypatch):
+    v, guardados = ventana
+    monkeypatch.setattr(tray_client.state, "leer_partidas", None)
+    assert v.saves_box is not None
+    v.saves_var.set(False)
+    v.toggle_read_saves()
+    assert guardados.get("read_saves") is False
+    assert v.saves_box is None
+
+
+def test_contestada_setup_no_pregunta(monkeypatch, raiz):
+    monkeypatch.setattr(tk, "Tk", lambda: tk.Toplevel(raiz))
+    monkeypatch.setattr(tray_client.win_integration, "load_settings", lambda: {"read_saves": False})
+    monkeypatch.setattr(plugin_installer, "find_game_installs", lambda: [])
+    v = tray_client.SetupWindow()
+    try:
+        assert v.saves_box is None
+        assert v.saves_var.get() is False
+    finally:
+        v.root.destroy()

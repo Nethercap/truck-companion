@@ -440,6 +440,15 @@ const ESCENARIOS = {
     const lista = m.nav().adivinanzas;
     chequear(lista.length > 0, 'sin empresas a 40 km');
     console.log(`  a 40 km puede ser: ${lista.slice(0, 3).join(' | ')}`);
+    // Un cliente que dice que no lee la partida: en el mismo renglon, prenderlo en Setup
+    // (createReadSavesHint). Sin saberlo (un cliente viejo), nada.
+    chequear(!m.nav().avisoGuardar, `avisa sin saber si el cliente lee la partida: ${m.nav().avisoGuardar}`);
+    await m.paso('mensaje', [JSON.stringify({ type: 'client_status', status: 'live', game: 'ats', clientVersion: '1.5.54', readSaves: false })]);
+    await m.paso('telemetria', [libre({ routeDistanceKm: 40 })], 1000);
+    chequear(/Setup/.test(m.nav().avisoGuardar || ''), `sin el aviso de Setup: ${JSON.stringify(m.nav().avisoGuardar)}`);
+    await m.paso('cerrarAvisoGuardar');
+    await m.paso('telemetria', [libre({ routeDistanceKm: 40 })], 1000);
+    chequear(!m.nav().avisoGuardar, 'la X no cierra el aviso de Setup');
     if (lista.length) {
       await m.paso('elegirAdivinanza', [0]);
       const w = m.nav().waypoints;

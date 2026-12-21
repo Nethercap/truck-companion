@@ -258,8 +258,9 @@ function navegacion() {
     avisoRuta: avisoDeRuta(resumenRuta),
     parada: paradaDelResumen(resumenRuta),
     paradaBus: paradaDeBus(resumenRuta),
-    // El renglon de guardar con F5 (createGpsSaveHint), con su X.
-    avisoGuardar: gpsSaveHintOn ? t('gpsSaveHint') : null,
+    // El renglon de guardar con F5 (createGpsSaveHint), con su X. En el mismo lugar, el de
+    // prender "seguir el GPS del juego" en Setup (createReadSavesHint): nunca van los dos.
+    avisoGuardar: gpsSaveHintOn ? t('gpsSaveHint') : readSavesHintOn ? t('readSavesHint') : null,
     // Ruta en el GPS del juego que la app no puede seguir: las empresas a esa distancia, y un
     // toque pone el waypoint (updateNavPanel en la web).
     adivinanzas: noRouteNow === 'game_gps' && !partes ? gameGpsGuess.list.map((c) => c.label) : [],
@@ -575,7 +576,7 @@ function avisoDeRuta(r) {
 // La proxima parada propia del resumen (#routeStop en la web): el nombre, los km y la llegada
 // (nextStopText) y el boton para saltearla.
 function paradaDelResumen(r) {
-  if (!r || r.dismissed || r.offMap || r.eventArea || r.saveHint || !waypoints.length) return null;
+  if (!r || r.dismissed || r.offMap || r.eventArea || r.saveHint || r.readSavesHint || !waypoints.length) return null;
   const wp = waypoints[0];
   return {
     nombre: t('routeNextStop').replace('{name}', wp.label || `${t('waypoint')} 1`),
@@ -1031,6 +1032,9 @@ var motor = {
     updateDestinationMarker(data);
     updateGameGpsGuess(data);
     updateGpsSaveHint(data);
+    // Prender "seguir el GPS del juego" en Setup: updateReadSavesHint de la web sin su toast
+    // (en el DOM de mentira el hueco chico del tablero siempre "esta").
+    readSavesHintOn = readSavesHint.push({ reason: noRouteNow, readSaves: clientReadSaves, gameGps: data.gameGps || null });
     updateRouteSummary(data);
     checkMissingCompanies(data);
     if (clientOverlayOn || obsOverlayOn) sendNavHud();
@@ -1055,6 +1059,7 @@ var motor = {
     } else if (d.type === 'live_players' || d.type === 'live_share_state') return;
     else if (d.type === 'session_state') {
       if (d.client_status) conn.clientStatus = d.client_status;
+      if (d.client_status) clientReadSaves = clientReadSavesOf(d.client_status);
       // El relay y el codigo de la sesion: plan de ruta, voz y ajustes compartidos.
       if (conn.local) connectLanPlan(d.planRelay);
       setClientOverlay(d.client_status && d.client_status.overlay);
@@ -1063,6 +1068,7 @@ var motor = {
       ajustesCambiaron = true;
     } else if (d.type === 'client_status') {
       conn.clientStatus = d;
+      clientReadSaves = clientReadSavesOf(d);
       setClientOverlay(d.overlay);
       applyDetectedDlcs(d.mapDlcs);
       ajustesCambiaron = true;
@@ -1209,10 +1215,15 @@ var motor = {
     addWaypoint(fromLngLat(lng, lat), [lng, lat], false, null);
   },
   sacarWaypoint(i) { removeWaypoint(i); },
-  /** La X del renglon de guardar con F5 (gpsSaveHintClose). */
+  /** La X del renglon de guardar con F5 (gpsSaveHintClose), o del de Setup (readSavesHintClose). */
   cerrarAvisoGuardar() {
-    gpsSaveHint.close(Date.now());
-    gpsSaveHintOn = false;
+    if (!gpsSaveHintOn && readSavesHintOn) {
+      readSavesHint.close();
+      readSavesHintOn = false;
+    } else {
+      gpsSaveHint.close(Date.now());
+      gpsSaveHintOn = false;
+    }
     if (lastData) updateRouteSummary(lastData);
   },
   /** Una de las empresas a la distancia del GPS del juego: ahi va un waypoint. */
