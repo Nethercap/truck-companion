@@ -3138,10 +3138,33 @@ function updateWaypointRoute(data) {
 // ---------------------------------------------------------------------------
 // Servido desde trucksim-dash.com (o un http.server local de desarrollo) los
 // datos estan al lado; en modo LAN (?local=1) la app la sirve el cliente
-// desde el PC y los POIs se piden al sitio (GitHub Pages manda CORS abierto).
+// desde el PC y los POIs se piden al sitio (GitHub Pages manda CORS abierto),
+// y si no llega, al cliente (poiUrls).
 // Se decide por el parametro y no por el hostname: en LAN la pagina puede
 // ser 127.0.0.1 ("Open here") igual que un servidor de desarrollo.
-const POI_BASE = new URLSearchParams(location.search).get('local') ? 'https://trucksim-dash.com/data' : '../data';
+const POI_LAN = !!new URLSearchParams(location.search).get('local');
+// Lo que se espera al sitio antes de pedirselos al cliente: una red que bloquea
+// el sitio dejando la conexion colgada tardaba minutos en fallar.
+const POI_SITE_TIMEOUT_MS = 20000;
+async function fetchPois(urls) {
+  let error = null;
+  for (let i = 0; i < urls.length; i++) {
+    const last = i === urls.length - 1;
+    const ctrl = last ? null : new AbortController();
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), POI_SITE_TIMEOUT_MS) : null;
+    try {
+      const res = await fetch(urls[i], ctrl ? { signal: ctrl.signal } : undefined);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      error = err;
+      if (!last) console.warn('POIs: no se pudo de', urls[i], err);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+  throw error;
+}
 // El mundo del juego esta comprimido (ATS 1:20, ETS2 1:19) y el juego muestra
 // TODAS las distancias multiplicadas por esa escala (el routeDistance de la
 // telemetria ya viene asi). Todo lo que calculamos nosotros sobre
@@ -3200,9 +3223,7 @@ async function loadPois(variant) {
   poisLoading = (async () => {
     try {
       const propio = GAME_MAPS[variant] && GAME_MAPS[variant].poisUrl;
-      const res = await fetch(propio ? `${propio}?v=${MAP_DATA_VERSION[variant] || ''}` : `${POI_BASE}/pois-${variant}.json`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      pois = await res.json();
+      pois = await fetchPois(propio ? [`${propio}?v=${MAP_DATA_VERSION[variant] || ''}`] : poiUrls(variant, POI_LAN));
       setAtlasData();
     } catch (err) {
       pois = null;

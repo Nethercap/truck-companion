@@ -13,6 +13,12 @@ updates on its own and is not versioned here.
 - The dashboard now knows whether this setting is on. When the in-game GPS has a route the
   dashboard can't follow (no job, and the setting is off or unanswered), it tells you where to
   turn it on.
+- LAN mode works even when this PC can't reach trucksim-dash.com (an antivirus that checks
+  HTTPS, a VPN or a DNS filter can block it). Truck Dash now carries its own copy of the dashboard
+  page and the map's places, and uses it when it can't download a newer one. Before, without an
+  earlier copy, LAN mode didn't start at all. The voices aren't in that copy.
+- If the site can't be reached, LAN mode no longer waits for each file to time out before it
+  starts.
 
 ## 1.5.53 (2026-12-17)
 

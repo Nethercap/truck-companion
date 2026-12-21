@@ -50,6 +50,11 @@ datas = [('assets/icon.png', 'assets')]  # icono de la bandeja (logo real)
 datas.append(('mapbuild/atlas-names-ats.json', 'mapbuild'))
 # Los miradores de ETS2, para las paradas de los trabajos de turismo (Coaches).
 datas.append(('mapbuild/viewpoints-ets2.json', 'mapbuild'))
+# Una copia de la web (docs/) para el modo LAN, por si la PC no llega a
+# trucksim-dash.com: que lleva y cuando se usa, en local_server.copia_del_exe.
+sys.path.insert(0, '.')
+import local_server
+datas += local_server.datos_para_el_exe('../docs')
 if IS_WINDOWS:
     datas.insert(0, ('vendor/truckdash-telemetry.dll', 'vendor'))
 

@@ -1942,6 +1942,169 @@ def test_web_cache_sin_copia_no_anota_copia_vieja(monkeypatch, tmp_path):
     assert local_server.copia_vieja is None
 
 
+def _copia_del_exe(tmp_path, version, extra=()):
+    """Una copia de la web como la que pone TruckDash.spec adentro del .exe."""
+    exe = tmp_path / "exe" / "webcopy"
+    (exe / "app" / "vendor").mkdir(parents=True)
+    (exe / "data").mkdir()
+    (exe / "app" / "index.html").write_bytes(f'<script src="app.js?v={version}"></script>'.encode())
+    (exe / "app" / "app.js").write_bytes(f"app {version}".encode())
+    (exe / "app" / "vendor" / "x-1.0.js").write_bytes(b"lib del exe")
+    (exe / "data" / "pois-ats.json").write_bytes(b'{"del": "exe"}')
+    for rel in extra:
+        (exe / rel).write_bytes(b"extra")
+    return exe
+
+
+def test_lan_sin_sitio_y_sin_copia_usa_la_del_exe(monkeypatch, tmp_path, caplog):
+    """Discord 21-12 (TarahDactleOP): la PC no llegaba a trucksim-dash.com y sin una copia
+    de antes el modo LAN no andaba. Ahora sirve la que trae el .exe. Y no se intentan los
+    otros 40 archivos: sin el sitio fallan igual, y con un bloqueo que deja la conexion
+    colgada eran 15 s cada uno con el modo LAN sin arrancar."""
+    import logging
+    import urllib.error
+    import local_server
+    cache = tmp_path / "cache"
+    monkeypatch.setattr(local_server, "cache_dir", lambda: str(cache))
+    monkeypatch.setattr(local_server, "WEB_FILES", ["app/index.html", "app/app.js", "app/vendor/x-1.0.js"])
+    exe = _copia_del_exe(tmp_path, "20261221a")
+    monkeypatch.setattr(local_server, "copia_del_exe", lambda: str(exe))
+    pedidos = []
+
+    def bloqueado(url, timeout):
+        pedidos.append(url)
+        raise urllib.error.URLError("[SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1010)")
+    monkeypatch.setattr(local_server.red, "abrir", bloqueado)
+    monkeypatch.setattr(local_server, "copia_vieja", None)
+    with caplog.at_level(logging.INFO):
+        assert local_server.refresh_web_cache() is True
+    assert pedidos == [local_server.WEB_ORIGIN + "/app/index.html"]
+    assert (cache / "app" / "app.js").read_bytes() == b"app 20261221a"
+    assert (cache / "app" / "vendor" / "x-1.0.js").read_bytes() == b"lib del exe"
+    # Setup y el tablero dicen que la PC no llega al sitio y con que copia quedo
+    assert local_server.copia_vieja == {"version": "20261221a", "fecha": "2026-12-21",
+                                        "error": "[SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1010)"}
+    assert any("copia de la web que trae el .exe (20261221a)" in r.getMessage() for r in caplog.records)
+    assert any("fallaron 3 archivos" in r.getMessage() for r in caplog.records)  # sin intentarlos
+
+
+def test_un_404_del_sitio_no_corta_los_demas(monkeypatch, tmp_path):
+    """Un 404 es que se llego al sitio: los demas archivos se bajan como siempre."""
+    import io
+    import urllib.error
+    import local_server
+    monkeypatch.setattr(local_server, "cache_dir", lambda: str(tmp_path))
+    monkeypatch.setattr(local_server, "WEB_FILES", ["app/index.html", "app/app.js"])
+    monkeypatch.setattr(local_server, "copia_del_exe", lambda: None)
+
+    def abrir(url, timeout):
+        if url.endswith("index.html"):
+            raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+        return io.BytesIO(b"nuevo")
+    monkeypatch.setattr(local_server.red, "abrir", abrir)
+    local_server.refresh_web_cache()
+    assert (tmp_path / "app" / "app.js").read_bytes() == b"nuevo"
+
+
+@pytest.mark.parametrize("guardada, gana", [
+    ("20261116b", "exe"),     # la guardada es de antes que el .exe
+    ("20261221a", "cache"),   # la misma
+    ("20261225a", "cache"),   # el sitio salio despues del .exe y se llego a bajar
+    (None, "exe"),            # un index.html sin ?v= no se sabe de cuando es
+])
+def test_lan_sin_sitio_se_queda_con_la_copia_mas_nueva(monkeypatch, tmp_path, guardada, gana):
+    import urllib.error
+    import local_server
+    cache = tmp_path / "cache"
+    (cache / "app").mkdir(parents=True)
+    script = f'app.js?v={guardada}' if guardada else "app.js"
+    (cache / "app" / "index.html").write_bytes(f'<script src="{script}"></script>'.encode())
+    (cache / "app" / "app.js").write_bytes(b"app guardada")
+    monkeypatch.setattr(local_server, "cache_dir", lambda: str(cache))
+    monkeypatch.setattr(local_server, "WEB_FILES", ["app/index.html", "app/app.js"])
+    exe = _copia_del_exe(tmp_path, "20261221a")
+    monkeypatch.setattr(local_server, "copia_del_exe", lambda: str(exe))
+
+    def sin_red(url, timeout):
+        raise urllib.error.URLError("timed out")
+    monkeypatch.setattr(local_server.red, "abrir", sin_red)
+    assert local_server.refresh_web_cache() is True
+    app = (cache / "app" / "app.js").read_bytes()
+    assert app == (b"app 20261221a" if gana == "exe" else b"app guardada")
+
+
+def test_version_mas_nueva_de_la_copia():
+    import local_server
+    mas_nueva = local_server._version_mas_nueva
+    assert mas_nueva("20261221a", "20261116b")
+    assert mas_nueva("20261221b", "20261221a")
+    assert mas_nueva("20261221aa", "20261221z")  # despues de la z
+    assert mas_nueva("20261221a", None)
+    assert not mas_nueva("20261221a", "20261221a")
+    assert not mas_nueva(None, "20261221a")
+
+
+def test_pagina_lan_sin_sitio_sirve_lo_que_falta_de_la_copia_del_exe(monkeypatch, tmp_path):
+    """En LAN la app pide los POIs al sitio y, si no llega, al cliente: sin el sitio y sin
+    tenerlos guardados, van los del .exe. Sin ellos no hay ruta a la empresa del trabajo."""
+    import http.client
+    import urllib.error
+    import local_server
+    exe = _copia_del_exe(tmp_path, "20261221a")
+    monkeypatch.setattr(local_server, "copia_del_exe", lambda: str(exe))
+
+    def sin_red(url, timeout):
+        raise urllib.error.URLError("timed out")
+    monkeypatch.setattr(local_server.red, "abrir", sin_red)
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    srv = _pagina_lan(monkeypatch, cache)
+
+    def pedir(path):
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+        c.request("GET", path)
+        r = c.getresponse()
+        return r.status, r.read()
+    try:
+        assert pedir("/data/pois-ats.json") == (200, b'{"del": "exe"}')
+        assert (cache / "data" / "pois-ats.json").exists()
+        assert pedir("/data/pois-ets2.json")[0] == 404  # no esta ni en el .exe
+        assert pedir("/data/../app/index.html")[0] in (400, 404)
+    finally:
+        srv.shutdown()
+
+
+def test_la_copia_del_exe_lleva_la_web_y_los_pois_sin_las_voces():
+    import local_server
+    raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    docs = os.path.join(raiz, "docs")
+    datos = local_server.datos_para_el_exe(docs)
+    llevados = {destino + "/" + os.path.basename(origen) for origen, destino in datos}
+    for origen, destino in datos:
+        assert os.path.isfile(origen), origen
+        assert destino.startswith("webcopy/")
+    sin_voces = {r for r in local_server.WEB_FILES if not r.startswith("app/voice/") or r.endswith("voices.json")}
+    assert {"webcopy/" + r for r in sin_voces} <= llevados
+    assert not any(r.startswith("webcopy/app/voice/") and not r.endswith("voices.json") for r in llevados)
+    pois = {r for r in llevados if r.startswith("webcopy/data/pois-")}
+    assert "webcopy/data/pois-ats.json" in pois and "webcopy/data/pois-ets2.json" in pois
+    assert len(pois) == len([n for n in os.listdir(os.path.join(docs, "data")) if n.startswith("pois-")])
+    # Y el .exe la lleva de verdad
+    spec = open(os.path.join(raiz, "client", "TruckDash.spec"), encoding="utf-8").read()
+    assert "local_server.datos_para_el_exe('../docs')" in spec
+
+
+def test_copia_del_exe_solo_en_el_exe(monkeypatch, tmp_path):
+    import local_server
+    monkeypatch.delattr(local_server.sys, "_MEIPASS", raising=False)
+    assert local_server.copia_del_exe() is None  # desde el codigo
+    monkeypatch.setattr(local_server.sys, "_MEIPASS", str(tmp_path), raising=False)
+    assert local_server.copia_del_exe() is None  # un .exe sin la copia
+    _copia_del_exe(tmp_path, "20261221a")
+    monkeypatch.setattr(local_server.sys, "_MEIPASS", str(tmp_path / "exe"), raising=False)
+    assert local_server.copia_del_exe() == os.path.join(str(tmp_path / "exe"), "webcopy")
+
+
 def test_el_aviso_de_la_copia_vieja_esta_en_todas_las_lenguas():
     import i18n
     for lang, textos in i18n._STRINGS.items():
