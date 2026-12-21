@@ -743,7 +743,7 @@ function urlsDeMapa(id, version) {
     `${base}-lanes.bin${g}&l=${ROUTE_LANES_REV}`,
     `${base}-times.bin${g}&t=${ROUTE_TIMES_REV}`,
     `${base}-prefabs.bin${g}&p=${ROUTE_PREFABS_REV}`,
-    urlAbsoluta(`${POI_BASE}/pois-${id}.json`),
+    urlAbsoluta(poiUrls(id, POI_LAN)[0]),
   ];
 }
 

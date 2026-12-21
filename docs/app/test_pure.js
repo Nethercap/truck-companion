@@ -7012,6 +7012,17 @@ test('navReportRefreshDue: el reporte abierto sigue al dia, salvo mandandolo o c
   assert.equal(navReportRefreshDue({ ...base, selecting: true }), false);
 });
 
+test('poiUrls: en LAN el sitio y despues el cliente (Discord 21-12: una PC sin el sitio)', () => {
+  const { poiUrls, POI_SITE_BASE } = require('./pure.js');
+  assert.deepEqual(poiUrls('ats', false), ['../data/pois-ats.json']);
+  assert.deepEqual(poiUrls('ets2_promods', true),
+    ['https://trucksim-dash.com/data/pois-ets2_promods.json', '../data/pois-ets2_promods.json']);
+  assert.equal(POI_SITE_BASE, 'https://trucksim-dash.com/data');
+  // El cliente los sirve en /data/ (local_server.py, con la copia del .exe si no llega al sitio)
+  const servidor = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'client', 'local_server.py'), 'utf8');
+  assert.match(servidor, /path\.startswith\("\/data\/"\)/);
+});
+
 test('webVersionIn: la version de la web en sw.js y en index.html', () => {
   const { webVersionIn } = require('./pure.js');
   const fs = require('fs'), path = require('path');

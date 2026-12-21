@@ -9,7 +9,8 @@ Dos servidores en el PC:
   - HTTP  (puerto 27765): sirve una copia del web app (index.html, app.js,
     ...) bajada de trucksim-dash.com al arrancar (cache en %LOCALAPPDATA%),
     asi el modo LAN siempre corre la misma version que el sitio sin tener
-    que re-empaquetar el .exe.
+    que re-empaquetar el .exe. Si no se llega al sitio, la guardada o la que
+    trae el .exe, la mas nueva (copia_del_exe).
   - WS    (puerto 27766): broadcast de cada payload de telemetria a los
     viewers conectados + comandos de la botonera (mismo protocolo que el
     backend).
@@ -28,10 +29,13 @@ import json
 import logging
 import os
 import re
+import shutil
 import socket
 import stat
+import sys
 import threading
 import time
+import urllib.error
 from http import HTTPStatus
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -71,6 +75,43 @@ WEB_FILES = [
     # el mapa LAN quedaba sin nombres de ciudades.
 ] + [f"app/vendor/glyphs-open-sans-omt2/{r}.pbf" for r in (
     "0-255", "256-511", "512-767", "768-1023", "1024-1279", "7680-7935", "8192-8447")]
+
+
+# La copia de la web que trae el .exe (TruckDash.spec la arma con datos_para_el_exe):
+# la que usa el modo LAN cuando no puede bajar la del sitio y no tiene guardada una mas
+# nueva. Discord 21-12 (TarahDactleOP): una PC que no llegaba a trucksim-dash.com
+# (SSL_ERROR_RX_RECORD_TOO_LONG en Firefox) y sin una copia de antes no tenia modo LAN.
+# Van tambien los POIs de cada mapa (en LAN la app los pide al sitio y, si no puede, al
+# cliente): sin ellos no hay ruta a la empresa del trabajo. Los paquetes de voz no
+# (4,7 MB, el .exe crecia 3 MB mas): sin ellos en LAN no hay voz, como antes.
+CARPETA_DEL_EXE = "webcopy"
+
+
+def _es_paquete_de_voz(rel: str) -> bool:
+    return rel.startswith("app/voice/") and rel != "app/voice/voices.json"
+
+
+def archivos_del_exe(docs: str) -> list:
+    """Lo que va en la copia del .exe, relativo a docs/."""
+    rels = [r for r in WEB_FILES if not _es_paquete_de_voz(r)]
+    datos = os.path.join(docs, "data")
+    rels += sorted(f"data/{n}" for n in os.listdir(datos) if n.startswith("pois-") and n.endswith(".json"))
+    return rels
+
+
+def datos_para_el_exe(docs: str) -> list:
+    """Los datas de PyInstaller: (archivo de docs/, carpeta adentro del .exe)."""
+    return [(os.path.join(docs, *rel.split("/")), CARPETA_DEL_EXE + "/" + rel.rsplit("/", 1)[0])
+            for rel in archivos_del_exe(docs)]
+
+
+def copia_del_exe() -> str | None:
+    """La carpeta con la copia que trae el .exe, o None (corriendo desde el codigo)."""
+    base = getattr(sys, "_MEIPASS", None)
+    if not base:
+        return None
+    ruta = os.path.join(base, CARPETA_DEL_EXE)
+    return ruta if os.path.isfile(os.path.join(ruta, "app", "index.html")) else None
 
 
 def cache_dir() -> str:
@@ -232,14 +273,69 @@ def _anotar_copia(target: str, error) -> None:
     copia_vieja = dict(datos, error=_error_corto(error)) if datos else None
 
 
+def _version_mas_nueva(a: str | None, b: str | None) -> bool:
+    """Si el ?v= a (fecha y letras, "20261221b") es posterior a b. Sin version, la mas vieja."""
+    def clave(v):
+        m = re.fullmatch(r"(\d{8})([a-z]*)", v or "")
+        return (m.group(1), len(m.group(2)), m.group(2)) if m else ("", 0, "")
+    return clave(a) > clave(b)
+
+
+def _copiar(origen: str, destino: str) -> None:
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
+    if os.path.exists(destino) and not os.access(destino, os.W_OK):
+        os.chmod(destino, os.stat(destino).st_mode | stat.S_IWRITE)  # ver refresh_web_cache
+    shutil.copyfile(origen, destino)
+
+
+def _poner_copia_del_exe(target: str) -> bool:
+    """Sin la web del sitio: pasa a la cache la copia que trae el .exe, si no hay una
+    guardada o la guardada es mas vieja. Entera, para no mezclar dos versiones (sus
+    librerias son las que pide su index.html). True si la puso."""
+    exe = copia_del_exe()
+    del_exe = _datos_de_la_copia(exe) if exe else None
+    if not del_exe:
+        return False
+    guardada = _datos_de_la_copia(target)
+    if guardada and not _version_mas_nueva(del_exe["version"], guardada["version"]):
+        return False
+    try:
+        for rel in WEB_FILES:
+            origen = os.path.join(exe, *rel.split("/"))
+            if os.path.isfile(origen):
+                _copiar(origen, os.path.join(target, *rel.split("/")))
+    except OSError:
+        logging.exception("No se pudo pasar la copia de la web del .exe a la cache")
+        return False
+    logging.info("Modo LAN: se usa la copia de la web que trae el .exe (%s); la guardada era %s",
+                 del_exe["version"], guardada["version"] if guardada else "ninguna")
+    return True
+
+
+def _copiar_del_exe(rel: str, local_path: str) -> bool:
+    """Un archivo que no se pudo bajar y no esta en la cache (los POIs de un mapa, que
+    en LAN la app pide al cliente si no llega al sitio): el de la copia del .exe."""
+    exe = copia_del_exe()
+    origen = os.path.join(exe, *rel.split("/")) if exe and ".." not in rel else None
+    if not origen or not os.path.isfile(origen):
+        return False
+    try:
+        _copiar(origen, local_path)
+    except OSError as exc:
+        logging.warning("No se pudo copiar %s de la copia del .exe: %s", rel, exc)
+        return False
+    return True
+
+
 def refresh_web_cache() -> bool:
     """Baja la ultima version del web app a la cache local. Devuelve True si
-    hay una copia servible (nueva o anterior)."""
+    hay una copia servible (nueva, anterior o la que trae el .exe)."""
     target = cache_dir()
     ok = 0
     solo_lectura = []
     fallaron = []
     error_index = None
+    sin_sitio = None  # no se llego al sitio: los demas archivos ni se intentan
     for rel in WEB_FILES:
         local = os.path.join(target, rel.replace("/", os.sep))
         os.makedirs(os.path.dirname(local), exist_ok=True)
@@ -248,6 +344,9 @@ def refresh_web_cache() -> bool:
         versionado = rel.startswith("app/vendor/") or (rel.startswith("app/voice/") and rel != "app/voice/voices.json")
         if versionado and os.path.exists(local):
             ok += 1
+            continue
+        if sin_sitio is not None:
+            fallaron.append(rel)
             continue
         try:
             with red.abrir(f"{WEB_ORIGIN}/{rel}", timeout=15) as resp:
@@ -267,10 +366,17 @@ def refresh_web_cache() -> bool:
             fallaron.append(rel)
             if rel == "app/index.html":
                 error_index = exc
+                # Sin llegar al sitio (un 404 es que se llego) los otros 40 fallan igual,
+                # y con un bloqueo que deja colgada la conexion eran 15 s cada uno con el
+                # modo LAN sin arrancar. Ademas, bajar algunos y otros no mezcla versiones.
+                if not isinstance(exc, urllib.error.HTTPError):
+                    sin_sitio = exc
     if solo_lectura:
         logging.warning("Web cache: estaban en solo lectura y se pisaron igual: %s", ", ".join(solo_lectura))
     if ok:
         logging.info("Web cache actualizada (%d/%d archivos)", ok, len(WEB_FILES))
+    if error_index is not None:
+        _poner_copia_del_exe(target)
     _anotar_copia(target, error_index)
     if copia_vieja:
         # Los que ya estaban (vendor/, las voces) cuentan en "actualizada": este dice
@@ -297,7 +403,7 @@ class _StaticHandler(http.server.SimpleHTTPRequestHandler):
     """Sirve la web app y los datos (/data/*.json) pidiendolos primero al
     sitio (asi el modo LAN corre siempre la version actual de la web sin
     depender de cuando arranco el cliente) y cayendo a la copia en cache si
-    no hay internet."""
+    no hay internet, o a la que trae el .exe si tampoco esta en la cache."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=cache_dir(), **kwargs)
@@ -430,7 +536,7 @@ class _StaticHandler(http.server.SimpleHTTPRequestHandler):
             local_path = os.path.join(cache_dir(), rel.replace("/", os.sep))
             if _refresh_file(rel, local_path):
                 pass  # cache actualizada
-            elif not os.path.exists(local_path):
+            elif not os.path.exists(local_path) and not _copiar_del_exe(rel, local_path):
                 self.send_error(404, "Not cached and site unreachable")
                 return
         self.path = path
