@@ -9366,3 +9366,25 @@ test('turnReportText y routeChangeReason: la ruta elegida a mano', () => {
   assert.equal(routeChangeReason({ prevKey: 'a', prevTarget: 'd', key: 'a', target: 'd', forced: 'route_choice' }), 'route_choice');
   assert.equal(ROUTE_CHANGE_REASONS.route_choice, 'route chosen by hand');
 });
+
+test('maneuver: con el camion justo encima de un nodo, el giro sigue en su esquina (Turku, reporte #74)', () => {
+  // Una avenida recta hacia el sudoeste con nodos cada 20-48 m y la esquina a
+  // la izquierda al final. Recien pasado un nodo, la posicion del camion queda
+  // en el mismo punto: el rumbo entre los dos daba 0 y el aviso saltaba ahi.
+  const { projectAheadOnRoute, passedRoutePoints } = require('./pure.js');
+  const ruta = [[38200, -56514, 0, 0, 0], [38104, -56443, 0, 1, 1], [38075, -56419, 0, 1, 2], [38060, -56407, 0, 1, 3], [38022, -56377, 0, 1, 4], [38020, -56375, 0, 1, 5], [38017, -56350, 0, 1, 6], [38110, -56227, 0, 0, 7]];
+  const rumbo = (a, b) => (Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI + 360) % 360;
+  const giroCon = (pts, i) => {
+    const { cum, pointAt } = routeMetrics(pts);
+    const iEnd = junctionClusterEnd(pts, cum, i, 50, 100);
+    return detectManeuver({ pts, i, iEnd, cum, pointAt, bearingBetween: rumbo, nodes: null, adjacency: null });
+  };
+  // 2,5 m pasado el nodo de 38075,-56419 y 2,8 m a la derecha de la linea
+  const c = projectAheadOnRoute(ruta, 38071.3, -56419.6);
+  assert.deepEqual(c.point, [38075, -56419], 'la posicion queda encima del nodo');
+  const pts = [...passedRoutePoints([], ruta, c.idx), [...c.point, 0, 0, null], ...ruta.slice(c.idx + 1)];
+  const i = pts.findIndex(p => p[4] === 2);
+  const m = giroCon(pts, i);
+  assert.deepEqual([m.kind, m.direction], ['turn', 'left']);
+  assert.ok(pts[m.at][4] >= 4, `el giro, en la esquina y no en ${pts[m.at]}`);
+});
