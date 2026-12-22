@@ -1,22 +1,22 @@
-const CACHE_NAME = 'truckdash-v388';
+const CACHE_NAME = 'truckdash-v389';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
-  './app.css?v=20261222a',
-  './app.js?v=20261222a',
-  './convoy.js?v=20261222a',
-  './livemap.js?v=20261222a',
-  './variants.js?v=20261222a',
-  './pure.js?v=20261222a',
-  './i18n.js?v=20261222a',
-  './i18n_en_es.js?v=20261222a',
-  '../dash/dash.js?v=20261222a',
-  '../dash/dash.css?v=20261222a',
-  '../dash/classic.js?v=20261222a',
-  '../dash/classic.css?v=20261222a',
-  '../dash/trucks.js?v=20261222a',
-  '../dash/trucks.css?v=20261222a',
+  './app.css?v=20261222b',
+  './app.js?v=20261222b',
+  './convoy.js?v=20261222b',
+  './livemap.js?v=20261222b',
+  './variants.js?v=20261222b',
+  './pure.js?v=20261222b',
+  './i18n.js?v=20261222b',
+  './i18n_en_es.js?v=20261222b',
+  '../dash/dash.js?v=20261222b',
+  '../dash/dash.css?v=20261222b',
+  '../dash/classic.js?v=20261222b',
+  '../dash/classic.css?v=20261222b',
+  '../dash/trucks.js?v=20261222b',
+  '../dash/trucks.css?v=20261222b',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './vendor/maplibre-gl-5.24.0.js',
@@ -46,6 +46,17 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Sin llegar al sitio. El cliente abre la app con ?backend=...&code=..., y con cada
+// version nueva la cache arranca solo con './': esa direccion no estaba y el navegador
+// daba ERR_FAILED teniendo la app guardada (Discord 22-12, algo cortaba
+// trucksim-dash.com). Los parametros los lee la pagina, el HTML es el mismo. Solo para
+// abrir la pagina: en los archivos el ?v= es la version y no se ignora.
+async function fromCache(req) {
+  const exact = await caches.match(req);
+  if (exact || req.mode !== 'navigate') return exact || Response.error();
+  return (await caches.match(req, { ignoreSearch: true })) || Response.error();
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -62,6 +73,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(req))
+      .catch(() => fromCache(req))
   );
 });
