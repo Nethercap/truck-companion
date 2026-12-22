@@ -7023,6 +7023,33 @@ test('poiUrls: en LAN el sitio y despues el cliente (Discord 21-12: una PC sin e
   assert.match(servidor, /path\.startswith\("\/data\/"\)/);
 });
 
+test('sw.js: sin llegar al sitio, la app abre de la copia aunque el link traiga el codigo', async () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, 'sw.js'), 'utf8');
+  const base = 'https://trucksim-dash.com/app/';
+  const guardado = { [base]: 'pagina', [`${base}app.js?v=1`]: 'js' };
+  const oyentes = {};
+  const caches = {
+    match: async (req, op = {}) => {
+      const limpia = (u) => (op.ignoreSearch ? u.split('?')[0] : u);
+      const k = Object.keys(guardado).find((u) => limpia(u) === limpia(req.url));
+      return k && guardado[k];
+    },
+  };
+  const self = { location: { origin: 'https://trucksim-dash.com' }, addEventListener: (n, f) => { oyentes[n] = f; } };
+  const sinRed = async () => { throw new TypeError('Failed to fetch'); };
+  new Function('self', 'caches', 'fetch', 'Response', src)(self, caches, sinRed, { error: () => 'error' });
+  const pedir = (url, mode) => {
+    let r;
+    oyentes.fetch({ request: { url, mode, method: 'GET', headers: new Map() }, respondWith: (p) => { r = p; } });
+    return r;
+  };
+  assert.equal(await pedir(`${base}?backend=wss%3A%2F%2Fx&code=ABCD2345`, 'navigate'), 'pagina');
+  assert.equal(await pedir(`${base}app.js?v=1`, 'no-cors'), 'js');
+  // Otra version de un archivo no se reemplaza por la guardada.
+  assert.equal(await pedir(`${base}app.js?v=2`, 'no-cors'), 'error');
+  assert.equal(await pedir(`${base}otra.html?x=1`, 'navigate'), 'error');
+});
+
 test('webVersionIn: la version de la web en sw.js y en index.html', () => {
   const { webVersionIn } = require('./pure.js');
   const fs = require('fs'), path = require('path');
