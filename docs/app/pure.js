@@ -1655,6 +1655,22 @@ function ringThrough(adjacency, nodeAt, start, from, maxLenM = 350, maxDepth = 2
   return oneWayRing(adjacency, nodeAt, start, from, maxLenM, maxDepth, 400) != null;
 }
 
+// Cuanto dobla la ruta en el punto k (grados, + a la derecha), contra el punto
+// anterior y el siguiente que no esten en el mismo lugar. Recien pasado un nodo,
+// la posicion del camion queda justo encima de el (projectAheadOnRoute, el empate
+// de ROUTE_PROJECT_TIE_M): dos puntos iguales, y el rumbo entre ellos daba 0, el
+// norte. En una avenida recta era el mayor cambio de rumbo del cruce, y el giro
+// de 70 m mas adelante se anunciaba ahi, "turn left" en 0 m, una vez por nodo
+// (Turku, ETS2, 38075,-56419, reporte #74, 22-12).
+function bendAt(pts, k, bearingBetween) {
+  const igual = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01;
+  let p = k - 1, n = k + 1;
+  while (p >= 0 && igual(pts[p], pts[k])) p--;
+  while (n < pts.length && igual(pts[n], pts[k])) n++;
+  if (p < 0 || n >= pts.length) return 0;
+  return normDeg(bearingBetween(pts[k], pts[n]) - bearingBetween(pts[p], pts[k]));
+}
+
 // Maniobra a anunciar en el cruce que empieza en el nodo i de la ruta (y
 // termina en iEnd, ver junctionClusterEnd). Dos casos:
 //  - 'turn': el rumbo cambia mas de turnThreshold grados, medido legM metros
@@ -2056,7 +2072,7 @@ function detectManeuver(ctx) {
     let at = i, bestLocal = -1;
     for (let k = i; k <= r1; k++) {
       if (k < 1 || k + 1 >= pts.length) continue;
-      const local = Math.abs(normDeg(bearingBetween(pts[k], pts[k + 1]) - bearingBetween(pts[k - 1], pts[k])));
+      const local = Math.abs(bendAt(pts, k, bearingBetween));
       if (local > bestLocal) { bestLocal = local; at = k; }
     }
     return { kind: 'turn', direction: delta > 0 ? 'right' : 'left', delta, at, inBearing, outBearing, quiet };
@@ -2405,7 +2421,7 @@ function mismaCruz(ctx, r, gapM, spanM, skip, mismaCruzM = 160, contraMaxDeg = 2
   const { bearingBetween } = ctx;
   let contra = 0;
   for (let k = r.iEnd + 1; k <= j; k++) {
-    const t = normDeg(bearingBetween(pts[k], pts[k + 1]) - bearingBetween(pts[k - 1], pts[k]));
+    const t = bendAt(pts, k, bearingBetween);
     if ((juntos.direction === 'right') !== (t > 0)) contra += Math.abs(t);
   }
   return contra > contraMaxDeg ? r : { iEnd: jEnd, m: { ...juntos, at: r.iEnd } };
