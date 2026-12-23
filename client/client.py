@@ -520,7 +520,13 @@ def running_game_info(hwnd) -> dict | None:
     handle = _kernel32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid.value)
     if not handle:
         return None
+    started_at = None
     try:
+        # FILETIME is in 100 ns units since 1601. Match the log to this
+        # process instance even if Windows reused a previous game's PID.
+        times = [ctypes.c_uint64() for _ in range(4)]
+        if _kernel32.GetProcessTimes(handle, *(ctypes.byref(value) for value in times)):
+            started_at = times[0].value / 10_000_000 - 11_644_473_600
         buf = ctypes.create_unicode_buffer(1024)
         size = ctypes.c_ulong(1024)
         exe_path = buf.value if _kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)) else None
@@ -530,7 +536,8 @@ def running_game_info(hwnd) -> dict | None:
     elevated_guess = (not full) and not _shell32.IsUserAnAdmin()
     if full:
         _kernel32.CloseHandle(full)
-    return {"pid": pid.value, "exe_path": exe_path, "elevated_guess": bool(elevated_guess)}
+    return {"pid": pid.value, "exe_path": exe_path, "elevated_guess": bool(elevated_guess),
+            "started_at": started_at}
 
 
 _CARPETA_DEL_EXE = {"eurotrucks2": "Euro Truck Simulator 2", "amtrucks": "American Truck Simulator"}

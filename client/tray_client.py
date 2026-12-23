@@ -16,13 +16,16 @@ import argparse
 import asyncio
 import json
 import logging
+import math
 import os
 import sys
 import queue
 import threading
+import tempfile
 import time
 import tkinter as tk
 from tkinter import filedialog
+from pathlib import Path
 import urllib.parse
 from urllib.request import Request, urlopen
 
@@ -42,6 +45,7 @@ from PIL import Image, ImageDraw
 
 import client as client_lib
 import discord_presence
+import haulmp_players
 import local_server
 import map_builder
 import overlay
@@ -2635,6 +2639,10 @@ async def telemetry_loop(cloud: CloudLink, local: local_server.LocalServer):
     last_cloud_send = 0.0
     lector_tmp = tmp_players.Lector()
     ultimo_tmp = 0.0
+    haulmp_session = haulmp_players.Session()
+    haulmp_task = None
+    haulmp_server = None
+    haulmp_probe_at = 0.0
 
     async def publish_status():
         nonlocal last_status_sent
@@ -2747,16 +2755,46 @@ async def telemetry_loop(cloud: CloudLink, local: local_server.LocalServer):
                 if jugadores is not None:
                     payload["tmpPlayers"] = client_lib.sin_no_finitos(jugadores)
                     con_tmp = True
+            # HaulMP follows the admitted ETS2 process. The HTTP request runs
+            # off the telemetry loop so a slow map cannot stall the dashboard.
+            con_haulmp = False
+            if now_send >= haulmp_probe_at:
+                haulmp_probe_at = now_send + haulmp_players.INTERVAL
+                running = (client_lib.running_game_info(client_lib.find_game_window())
+                           if sys.platform == "win32" and game == "ets2" else None)
+                log = Path(tempfile.gettempdir()) / f"haulmp-runtime-{running['pid']}.log" if running else None
+                server = haulmp_session.read(log, running.get("started_at") if running else None)
+                if server != haulmp_server:
+                    if haulmp_task is not None:
+                        haulmp_task.cancel()
+                        haulmp_task = None
+                    haulmp_server = server
+                    payload["haulmpPlayers"] = []
+                    con_haulmp = True
+                if haulmp_task is not None and haulmp_task.done():
+                    payload["haulmpPlayers"] = haulmp_task.result()
+                    haulmp_task = None
+                    con_haulmp = True
+                position = payload.get("position") or {}
+                x, z = position.get("x"), position.get("z")
+                if server and haulmp_task is None and all(isinstance(v, (int, float)) and math.isfinite(v) for v in (x, z)):
+                    haulmp_task = asyncio.create_task(asyncio.to_thread(haulmp_players.fetch, server, (x, z)))
             gps_partida = partida_gps.para_el_payload(state.gps_partida, game)
             if gps_partida:
                 payload["gameGps"] = gps_partida
             text = json.dumps(payload)
             if (now_send - last_cloud_send >= client_lib.CLOUD_SEND_INTERVAL_SECONDS
-                    or client_lib.payload_has_event(payload) or con_tmp):
+                    or client_lib.payload_has_event(payload) or con_tmp or con_haulmp):
                 last_cloud_send = now_send
                 await cloud.send(text)
             await local.broadcast(text)
         else:
+            if haulmp_task is not None:
+                haulmp_task.cancel()
+                haulmp_task = None
+            haulmp_server = None
+            haulmp_probe_at = 0.0
+            haulmp_session.reset()
             # Sin frame real del juego: en el menu, o el juego se cerro (la
             # memoria compartida sobrevive mientras tengamos el handle). Si la
             # ventana del juego ya no existe, se cierra el handle para volver
