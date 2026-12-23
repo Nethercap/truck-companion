@@ -305,11 +305,12 @@ function liveShareChoice(saved) {
 // cuando hace falta.
 const TMP_PLAYERS_STALE_MS = 5000;
 const TMP_PLAYERS_MAX = 32;
-function tmpPlayersUpdate(prev, payload, now) {
-  if (payload && Array.isArray(payload.tmpPlayers)) {
+function tmpPlayersUpdate(prev, payload, now, field = 'tmpPlayers', staleMs = TMP_PLAYERS_STALE_MS) {
+  const players = payload?.[field];
+  if (Array.isArray(players)) {
     const list = [];
     const ids = new Set();
-    for (const p of payload.tmpPlayers) {
+    for (const p of players) {
       if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z) || ids.has(p.id)) continue;
       ids.add(p.id);
       list.push({
@@ -324,7 +325,7 @@ function tmpPlayersUpdate(prev, payload, now) {
     }
     return { list, at: now };
   }
-  if (prev && now - prev.at > TMP_PLAYERS_STALE_MS) return null;
+  if (prev && now - prev.at > staleMs) return null;
   return prev;
 }
 

@@ -473,6 +473,9 @@ let hideOtherPlayers = _savedSettings.hideOtherPlayers || false;
 // nada. Solo se ven aca: el relay no los pasa al mapa en vivo ni al convoy.
 let showTmpPlayers = _savedSettings.showTmpPlayers !== false;
 let tmpPlayers = null;
+let haulmpPlayers = null;
+const HAULMP_PLAYERS_STALE_MS = 9000;
+const haulmpPlayerMarkers = new Map();
 const tmpPlayerMarkers = new Map(); // id del jugador en el servidor de TMP -> { marker, arrow, label }
 useImperial = !!_savedSettings.useImperial;
 renderUnitButtons();
@@ -912,6 +915,7 @@ document.getElementById('setLiveHideOthers').addEventListener('change', (e) => {
   hideOtherPlayers = e.target.checked;
   saveSettings();
   if (hideOtherPlayers) updateLivePlayers([]);
+  renderHaulmpPlayers();
 });
 document.getElementById('setTmpPlayers').addEventListener('change', (e) => {
   showTmpPlayers = e.target.checked;
@@ -922,26 +926,31 @@ document.getElementById('setTmpPlayers').addEventListener('change', (e) => {
 // Dibuja los marcadores de "otros jugadores" recibidos del backend - id de
 // sesion (efimero, cambia si se reconecta) en vez de nada personal. Reusa
 // el patron de Marker ya establecido para waypoint/destino.
-function updateLivePlayers(players) {
+function renderHaulmpPlayers() {
+  updateLivePlayers(haulmpPlayers?.list ?? [], haulmpPlayerMarkers);
+}
+
+function updateLivePlayers(players, markers = livePlayerMarkers) {
   const seen = new Set();
   if (map && toLngLat && !hideOtherPlayers) {
     for (const p of players) {
       seen.add(p.id);
       const lngLat = toLngLat(p.x, p.z);
-      let marker = livePlayerMarkers.get(p.id);
+      let marker = markers.get(p.id);
       if (!marker) {
         const el = document.createElement('div');
         el.className = 'otherPlayerMarker';
         el.innerHTML = MARKER_SVG.otherPlayer;
+        if (markers === haulmpPlayerMarkers) el.title = p.name;
         marker = new maplibregl.Marker({ element: el }).setLngLat(lngLat).addTo(map);
-        livePlayerMarkers.set(p.id, marker);
+        markers.set(p.id, marker);
       } else {
         marker.setLngLat(lngLat);
       }
     }
   }
-  for (const [id, marker] of livePlayerMarkers) {
-    if (!seen.has(id)) { marker.remove(); livePlayerMarkers.delete(id); }
+  for (const [id, marker] of markers) {
+    if (!seen.has(id)) { marker.remove(); markers.delete(id); }
   }
 }
 
@@ -979,7 +988,17 @@ function renderTmpPlayers() {
 setInterval(() => {
   const next = tmpPlayersUpdate(tmpPlayers, null, Date.now());
   if (next !== tmpPlayers) { tmpPlayers = next; renderTmpPlayers(); }
+  updateHaulmpPlayers(null);
+
 }, 1000);
+
+function updateHaulmpPlayers(data) {
+  const next = data && data.game !== 'ets2' ? null :
+    tmpPlayersUpdate(haulmpPlayers, data, Date.now(), 'haulmpPlayers', HAULMP_PLAYERS_STALE_MS);
+  if (next === haulmpPlayers) return;
+  haulmpPlayers = next;
+  renderHaulmpPlayers();
+}
 
 const MINI_HUD_CHECKBOXES = {
   setMiniFuelPct: 'fuelPct',
@@ -9832,6 +9851,7 @@ function handleTelemetry(data) {
   if (dashPanel) dashPanel.update(data);
   if (mapDashPanel) mapDashPanel.update(data);
   updateMap(data.position || {}, data.game, data.heading, data);
+  updateHaulmpPlayers(data);
   updateGameGpsSave(data);
   updateDestinationMarker(data);
   updateGameGpsGuess(data);
