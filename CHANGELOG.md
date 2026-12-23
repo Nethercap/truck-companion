@@ -19,6 +19,12 @@ updates on its own and is not versioned here.
   earlier copy, LAN mode didn't start at all. The voices aren't in that copy.
 - If the site can't be reached, LAN mode no longer waits for each file to time out before it
   starts.
+- Discord: closing the game now clears your trip from your Discord profile with the message meant
+  for that. Before, the profile could keep saying you were playing Truck Dash while it ran in the
+  background. Showing your trip is still off unless you tick it in Setup.
+- In-game overlay: "Fuel and rest stops" in Setup is now called "Bar: when to refuel and rest". It
+  marks the stretch of your route where you should stop, not where the stations are; for the
+  distance to those, tick "Nearest fuel and rest".
 
 ## 1.5.53 (2026-12-17)
 
