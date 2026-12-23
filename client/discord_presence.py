@@ -260,7 +260,10 @@ class DiscordPresence:
                     activity = activity_from_telemetry(data, self._started_at)
                 changed = activity != self._last_activity
                 if changed and time.time() - self._last_sent >= MIN_UPDATE_SECONDS:
-                    self._send(activity if activity is not None else {})
+                    # Sin juego va null, que borra la actividad: un objeto vacio es
+                    # una actividad sin datos, y el perfil podia seguir diciendo que
+                    # se jugaba a Truck Dash (Discord 23-12, BenJammin).
+                    self._send(activity)
                     self._last_activity = activity
                     self._last_sent = time.time()
             except OSError as exc:

@@ -712,6 +712,46 @@ def test_discord_frame_encoding():
     assert b'"client_id": "123"' in frame
 
 
+def test_discord_borra_la_actividad_al_cerrar_el_juego(monkeypatch):
+    """Al cerrar el juego va activity null, no un objeto vacio: con {} el
+    perfil podia seguir diciendo que se jugaba a Truck Dash."""
+    import json
+    import struct
+    import discord_presence as dp
+
+    class Canal:
+        def __init__(self):
+            self.tramas = []
+
+        def write(self, trama):
+            self.tramas.append(trama)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(dp, "MIN_UPDATE_SECONDS", 0)
+    presence = dp.DiscordPresence(application_id="123")
+    canal = presence._pipe = Canal()
+    vueltas = []
+
+    def esperar(_segundos):
+        # Primera vuelta con el juego; en la segunda ya se cerro.
+        vueltas.append(1)
+        presence.update(None)
+        if len(vueltas) == 2:
+            presence._stop.set()
+
+    monkeypatch.setattr(presence._stop, "wait", esperar)
+    presence.update({"game": "ats", "cityDst": "Las Vegas"})
+    presence._run()
+
+    enviadas = [json.loads(t[8:])["args"] for t in canal.tramas
+                if struct.unpack("<II", t[:8])[0] == dp.OP_FRAME]
+    assert len(enviadas) == 2
+    assert "Las Vegas" in enviadas[0]["activity"]["details"]
+    assert "activity" in enviadas[1] and enviadas[1]["activity"] is None
+
+
 def test_discord_stays_quiet_without_application_id():
     """Sin ID configurado no se abre ningun hilo ni se toca el pipe."""
     import discord_presence as dp
