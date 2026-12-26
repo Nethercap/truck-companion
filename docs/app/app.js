@@ -3212,6 +3212,7 @@ let pois = null; // { facilities: [[x,z,code]], companies: [[x,z,token,label,cit
 let poisVariant = null;
 let poisLoading = null; // promesa en curso, para no disparar dos fetch del mismo archivo
 let poisError = null;
+let poisFail = { variant: null, failures: 0, at: 0 }; // para volver a pedirlos (poisRetryDue)
 let poiCategory = 'g';
 
 async function loadPois(variant) {
@@ -3224,10 +3225,12 @@ async function loadPois(variant) {
     try {
       const propio = GAME_MAPS[variant] && GAME_MAPS[variant].poisUrl;
       pois = await fetchPois(propio ? [`${propio}?v=${MAP_DATA_VERSION[variant] || ''}`] : poiUrls(variant, POI_LAN));
+      poisFail = { variant, failures: 0, at: 0 };
       setAtlasData();
     } catch (err) {
       pois = null;
       poisError = String(err);
+      poisFail = { variant, failures: (poisFail.variant === variant ? poisFail.failures : 0) + 1, at: Date.now() };
       console.error('No se pudieron cargar los POIs', variant, err);
     } finally {
       poisLoading = null;
@@ -5216,8 +5219,16 @@ function splitRouteForDrawing(routePoints) {
   };
 }
 
+// Los POIs que no bajaron se vuelven a pedir con el juego andando, tambien sin
+// destino: de ellos salen la escala de las ciudades y el lugar de las empresas.
+function retryPois() {
+  if (pois || poisLoading || !poisError || poisVariant !== currentGame || poisFail.variant !== currentGame) return;
+  if (poisRetryDue({ failures: poisFail.failures, failedAt: poisFail.at, now: Date.now() })) loadPois(currentGame);
+}
+
 function updateDestinationMarker(data) {
   if (!map || !toLngLat) return;
+  retryPois();
   const target = resolveRouteTarget(data);
   syncGameViaMarkers(target ? target.via : null);
   if (!target) {
@@ -8799,6 +8810,7 @@ function buildTurnReport() {
     bus: turnReportBusLine(lastData),
     speed: lastData ? { kmh: lastData.speedKmh, limitKmh: lastData.speedLimitKmh } : null,
     graph: { state: routeGraphState, failures: routeGraphFail.failures, error: routeGraphFail.error },
+    places: currentGame ? { ready: !!pois && poisVariant === currentGame, failures: poisFail.variant === currentGame ? poisFail.failures : 0, error: poisError } : null,
     routeKm: {
       app: currentRouteWorldPoints ? gameKmOf(currentRouteWorldPoints) : null,
       appLand: currentRouteWorldPoints ? gameLandKmOf(currentRouteWorldPoints) : null,

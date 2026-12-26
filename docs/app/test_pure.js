@@ -4109,6 +4109,29 @@ test('routeGraphRetryDue: el grafo que no bajo se vuelve a pedir, cada vez mas e
   assert.equal(routeGraphRetryDue({ state: 'failed', failures: 1, failedAt: t0, now: undefined }), false);
 });
 
+test('poisRetryDue: los POIs que no bajaron se vuelven a pedir (reporte #75)', () => {
+  const { poisRetryDue, POIS_RETRY_S } = require('./pure.js');
+  const t0 = 1e12;
+  POIS_RETRY_S.forEach((s, i) => {
+    assert.equal(poisRetryDue({ failures: i + 1, failedAt: t0, now: t0 + s * 1000 - 1 }), false, `antes de ${s}`);
+    assert.equal(poisRetryDue({ failures: i + 1, failedAt: t0, now: t0 + s * 1000 }), true, `a los ${s}`);
+  });
+  const ultimo = POIS_RETRY_S[POIS_RETRY_S.length - 1];
+  assert.equal(poisRetryDue({ failures: 50, failedAt: t0, now: t0 + ultimo * 1000 }), true);
+  assert.equal(poisRetryDue({ failures: 0, failedAt: t0, now: t0 + 3600e3 }), false);
+  assert.equal(poisRetryDue({ failures: 1, failedAt: NaN, now: t0 }), false);
+});
+
+test('turnReportPoisLine: sin POIs el reporte dice que los km van sin escala de ciudad', () => {
+  const { turnReportPoisLine, turnReportText } = require('./pure.js');
+  assert.equal(turnReportPoisLine({ ready: true, failures: 0, error: null }), null);
+  assert.equal(turnReportPoisLine(null), null);
+  assert.equal(turnReportPoisLine({ ready: false, failures: 0, error: null }), 'Places: loading, distances without city scale');
+  assert.equal(turnReportPoisLine({ ready: false, failures: 2, error: 'HTTP 404' }), 'Places: failed 2 times (HTTP 404), distances without city scale');
+  const texto = turnReportText({ game: 'ats', map: 'ats', web: 'x', client: null, truck: null, now: 0, items: [], formatTime: () => '--', places: { ready: false, failures: 1, error: 'sin red' } });
+  assert.match(texto, /\nPlaces: failed \(sin red\)/);
+});
+
 test('turnReportGraphLine: el grafo que no esta listo va al turn report con su error', () => {
   const { turnReportGraphLine, turnReportText } = require('./pure.js');
   assert.equal(turnReportGraphLine({ state: 'failed', failures: 1, error: 'sin red' }), 'Road network: failed (sin red)');
