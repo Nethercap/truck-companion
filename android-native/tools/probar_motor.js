@@ -129,7 +129,7 @@ async function bajarPedazo(url, desde, largo) {
 
 // Un motor recien armado y lo que hace MotorNav.kt alrededor. Con grabar, cada llamada queda
 // en pasos con lo que dio despues: eso es el guion.
-function abrir({ variante = 'ats', lang = 'en', imperial = true, voz = false, grabar = false, almacen = null, zona = null, tasas = null } = {}) {
+function abrir({ variante = 'ats', lang = 'en', imperial = true, voz = false, grabar = false, almacen = null, zona = null, tasas = null, falla = null } = {}) {
   const contexto = vm.createContext({});
   vm.runInContext(PRELUDIO, contexto);
   if (zona) vm.runInContext(`var zonaTelefono = ${JSON.stringify(zona)};`, contexto);
@@ -195,7 +195,7 @@ function abrir({ variante = 'ats', lang = 'en', imperial = true, voz = false, gr
           motor.respuesta(p.id, r.status, r.bytes ? r.bytes.buffer.slice(r.bytes.byteOffset, r.bytes.byteOffset + r.bytes.length) : '');
           continue;
         }
-        const r = await bajar(p.url);
+        const r = falla && falla(p.url) ? { status: 503, bytes: null } : await bajar(p.url);
         const binario = /\.bin(\?|$)/.test(p.url);
         const cuerpo = !r.bytes ? ''
           : binario ? r.bytes.buffer.slice(r.bytes.byteOffset, r.bytes.byteOffset + r.bytes.length)
@@ -959,6 +959,29 @@ const ESCENARIOS = {
     chequear(traida && traida.device === hola.device, `el boton no la trae: ${JSON.stringify(traida)}`);
     await m.paso('mensaje', [JSON.stringify({ type: 'voice_device', device: hola.device, kind: 'phone', os: 'Android', browser: null })]);
     chequear(m.j('voiceHere()') === true && m.nav().vozEnOtro === null, 'vuelta aca, sigue callada o diciendo que esta en otro');
+  },
+
+  // Los POIs que fallan al abrir se vuelven a pedir solos: sin ellos los km de las
+  // ciudades van a 1:20 toda la sesion (reporte #75).
+  async poisQueNoBajan() {
+    let caidos = true, pedidos = 0;
+    const m = await conRuta({ falla: (url) => /\/pois-/.test(url) && ((pedidos += 1), caidos) });
+    const [x, z] = puntosDeRuta(m)[5];
+    const manejar = (ms) => m.paso('telemetria', [dato(m, TRABAJO_DEMO, x, z, RUMBO_INICIO)], ms);
+    await manejar(100);
+    const km = () => m.j('gameKmOf(currentRouteWorldPoints)');
+    const sin = km();
+    chequear(m.j('!pois') && /Places: failed/.test(m.j('buildTurnReport()')), 'el reporte no dice que faltan');
+    const antes = pedidos;
+    await manejar(1000);
+    chequear(pedidos === antes, `los pide en cada dato: ${pedidos - antes}`);
+    caidos = false;
+    await manejar(400000);
+    await manejar(100);
+    chequear(m.j('!!pois'), 'no los volvio a pedir');
+    chequear(km() < sin, `los km no cambian con las areas de ciudad: ${sin} -> ${km()}`);
+    chequear(!/Places:/.test(m.j('buildTurnReport()')), 'el reporte sigue diciendo que faltan');
+    console.log(`  ${sin.toFixed(1)} km sin POIs, ${km().toFixed(1)} con`);
   },
 
   // Lo de Ajustes: se muestra con los textos de la web, se guarda y vuelve al abrir.
