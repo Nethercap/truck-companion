@@ -456,6 +456,34 @@ def vigia_de_partidas() -> partida_gps.Vigia:
     return partida_gps.Vigia(client_lib.documents_folder(), plugin_installer.steam_roots())
 
 
+CLAVE_CARPETAS_DE_DATOS = "game_data_dirs"
+
+
+def cargar_carpetas_de_datos() -> None:
+    """Las carpetas elegidas en Setup (client.documents_for), de los ajustes."""
+    guardadas = win_integration.load_settings().get(CLAVE_CARPETAS_DE_DATOS)
+    client_lib.carpetas_elegidas.clear()
+    if isinstance(guardadas, dict):
+        client_lib.carpetas_elegidas.update({g: r for g, r in guardadas.items()
+                                             if g in client_lib.GAME_DATA_DIRS and isinstance(r, str) and r})
+
+
+def guardar_carpetas_de_datos(nuevas: dict) -> None:
+    """Elegir la de Documentos saca la que estaba: no queda nada guardado."""
+    settings = win_integration.load_settings()
+    guardadas = settings.get(CLAVE_CARPETAS_DE_DATOS)
+    guardadas = dict(guardadas) if isinstance(guardadas, dict) else {}
+    docs = client_lib.documents_folder()
+    for game, raiz in nuevas.items():
+        if plugin_installer.same_dir(raiz, docs):
+            guardadas.pop(game, None)
+        else:
+            guardadas[game] = raiz
+    settings[CLAVE_CARPETAS_DE_DATOS] = guardadas
+    win_integration.save_settings(settings)
+    cargar_carpetas_de_datos()
+
+
 def vigilar_partidas(cada_s: float = 3.0) -> None:
     """Hilo propio: con el ajuste prendido y el juego en vivo, mira la
     partida mas nueva y la relee cuando cambia (partida_gps.Vigia). Solo lee.
@@ -465,6 +493,7 @@ def vigilar_partidas(cada_s: float = 3.0) -> None:
     while True:
         try:
             if leer_partidas_prendido() and state.status == "live" and state.game:
+                vigia.documentos = client_lib.documents_for(state.game)
                 state.gps_partida = vigia.mirar(state.game, time.time())
             else:
                 state.gps_partida = None
@@ -1397,7 +1426,8 @@ class SetupWindow:
                 tuple(g for g in ("ats", "ets2") if needs_map_build(g)),
                 tuple(g for g in ("ats", "ets2") if can_build_map(g)),
                 build.get("game"), build.get("step"), build.get("error"), build.get("running"),
-                tuple(local_map_row(g) for g in ("ats", "ets2")))
+                tuple(local_map_row(g) for g in ("ats", "ets2")),
+                tuple(game_log_path(g) for g in ("ats", "ets2")))
 
     def render_local_map(self):
         sig = self._local_map_signature()
@@ -1473,7 +1503,12 @@ class SetupWindow:
         if filas and not build.get("running"):
             # Los mods se releen solos cada 10 s; esto es para no esperar y
             # para ver que se leyo (sin cambios, la seccion queda igual).
-            self.button(self.local_map_body, T("local_map_reread"), self.reread_mods).pack(anchor="w", pady=(8, 0))
+            fila = tk.Frame(self.local_map_body, bg=BG)
+            fila.pack(fill="x", pady=(8, 0))
+            self.button(fila, T("local_map_reread"), self.reread_mods).pack(side="left")
+            # Tambien con el log encontrado: el de Documentos puede ser de antes
+            # de mudar la carpeta con -homedir.
+            self.button(fila, T("data_dir_choose"), self.choose_data_dir).pack(side="left", padx=8)
         if filas:
             # Sin esto, cambiar un mod (aunque no toque el mapa) deja el mapa
             # armado sin usar hasta armarlo de nuevo (Discord 15-12).
@@ -1506,6 +1541,22 @@ class SetupWindow:
         self._local_map_sig = None
         self.render_local_map()
         self.flash_local_map(T("local_map_reread_done", time=time.strftime("%H:%M:%S")), MUTED)
+
+    def choose_data_dir(self):
+        """La carpeta donde el juego guarda el log, los perfiles y los
+        controles, si no esta en Documentos (-homedir)."""
+        elegida = filedialog.askdirectory(title=T("data_dir_title"))
+        if not elegida:
+            return
+        nuevas = client_lib.carpetas_de_datos_en(elegida)
+        if not nuevas:
+            self.flash_local_map(T("data_dir_invalid"), RED)
+            return
+        guardar_carpetas_de_datos(nuevas)
+        logging.info("Game data folders chosen in Setup: %s", nuevas)
+        self.reread_mods()
+        for game in nuevas:
+            self.flash_local_map(T("data_dir_done", game=GAME_LABELS.get(game, game), path=game_log_path(game)), MUTED)
 
     def build_my_map(self, game):
         if map_builder.game_running():
@@ -2937,6 +2988,7 @@ def main():
     args = parser.parse_args()
     # El idioma elegido en Setup, antes de escribir cualquier texto.
     i18n.set_language(win_integration.load_settings().get("language"))
+    cargar_carpetas_de_datos()
 
     # Modo ayudante: lo lanza la version vieja y lo unico que hace es esperar
     # a que muera, pisarla y arrancar la nueva. Va antes que todo lo demas, y

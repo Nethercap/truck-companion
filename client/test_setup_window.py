@@ -1709,3 +1709,55 @@ def test_contestada_setup_no_pregunta(monkeypatch, raiz):
         assert v.saves_var.get() is False
     finally:
         v.root.destroy()
+
+
+def test_elegir_la_carpeta_de_datos_del_juego(ventana, monkeypatch, tmp_path):
+    """Discord 26-12: con la carpeta del juego en otro disco Setup decia que no
+    encontraba el log y no habia donde cambiarlo."""
+    v, guardados = ventana
+    cl = tray_client.client_lib
+    docs, otra = tmp_path / "Docs", tmp_path / "D"
+    monkeypatch.setattr(cl, "documents_folder", lambda: str(docs))
+    monkeypatch.setattr(cl, "carpetas_elegidas", {})
+    monkeypatch.setattr(tray_client, "refresh_map_mods", lambda force=False: True)
+    for clave, valor in (("mounted_mods", {"ets2": None, "ats": None}), ("local_maps", {}), ("offmap_games", set()),
+                         ("offmap_places", {}), ("map_build", None)):
+        monkeypatch.setattr(tray_client.state, clave, valor)
+    bin_dir = _install(tmp_path, "ETS2", "ets2", exe="eurotrucks2.exe")
+    tray_client.state.installs = [plugin_installer.describe_install("ets2", bin_dir)]
+    v.render_local_map()
+    assert tray_client.local_map_row("ets2") == "no_log"
+    assert tray_client.T("data_dir_choose") in _textos(v.local_map_body)
+
+    elegir = lambda ruta: monkeypatch.setattr(tray_client.filedialog, "askdirectory", lambda **kw: str(ruta))
+    elegir(tmp_path / "ets2")
+    v.choose_data_dir()
+    assert tray_client.CLAVE_CARPETAS_DE_DATOS not in guardados
+    assert tray_client.T("data_dir_invalid") in _textos(v.local_map_body)
+
+    log = otra / "Euro Truck Simulator 2" / "game.log.txt"
+    log.parent.mkdir(parents=True)
+    log.write_text("")
+    elegir(log.parent)
+    v.choose_data_dir()
+    assert guardados[tray_client.CLAVE_CARPETAS_DE_DATOS] == {"ets2": str(otra)}
+    assert tray_client.game_log_path("ets2") == str(log)
+    assert tray_client.local_map_row("ets2") == "no_mods"
+    assert any(str(log) in t for t in _textos(v.local_map_body))
+
+    # Al arrancar se lee de los ajustes; uno roto no rompe nada.
+    cl.carpetas_elegidas.clear()
+    tray_client.cargar_carpetas_de_datos()
+    assert cl.carpetas_elegidas == {"ets2": str(otra)}
+    tray_client.guardar_carpetas_de_datos({"ets2": str(docs)})
+    assert cl.carpetas_elegidas == {}
+    guardados[tray_client.CLAVE_CARPETAS_DE_DATOS] = ["x"]
+    tray_client.cargar_carpetas_de_datos()
+    assert cl.carpetas_elegidas == {}
+
+
+def test_los_textos_de_la_carpeta_de_datos_en_todas_las_lenguas():
+    for lang, textos in i18n._STRINGS.items():
+        assert textos["data_dir_choose"].rstrip("…") in textos["local_map_no_log"], lang
+        assert "{game}" in textos["data_dir_done"] and "{path}" in textos["data_dir_done"], lang
+        assert textos["data_dir_title"] and textos["data_dir_invalid"], lang
