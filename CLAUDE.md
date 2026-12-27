@@ -208,6 +208,10 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   distancia, logros, rutas de transporte especial) no corta el armado: el `viewpoints.sui` de PL
   Rebuilding 3.0.1 lo cortaba (build.log del 15-12), y un album que no se parsea se lee como texto
   (`album-flexible.ts` del parche).
+- La carpeta de datos del juego (game.log.txt, perfiles, controles) puede no estar en Documentos
+  (`-homedir`; Discord 26-12): se elige en Setup (`choose_data_dir`, ajuste `game_data_dirs`, por
+  juego la carpeta que contiene la del juego). Todo lo que lea de ahi pide `documents_for(game)`,
+  no `documents_folder()`: gana la del log mas nuevo, asi una eleccion vieja no queda pegada.
 - Armar de nuevo con los mismos mods ("Build it again" de Setup) no cambia la huella: para
   la web la version de los archivos es `build` del manifest, que el cliente manda en
   `fingerprint` (`local_maps_summary`; los mapas de antes no lo traen). Si cambia con la

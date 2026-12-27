@@ -226,7 +226,7 @@ class Vigia:
         self.raices_steam = list(raices_steam)
         self.ultimo = None      # lo ultimo leido (dict de leer_gps) o None
         self._visto = None      # (game, ruta, fecha) ya procesado
-        self._sin_partidas = set()  # juegos sin ninguna: se anota una vez
+        self._sin_partidas = set()  # (juego, carpeta) sin ninguna: se anota una vez
 
     def mirar(self, game: str, ahora: float) -> dict | None:
         """Lo leido para ese juego (puede ser de antes), o None."""
@@ -235,8 +235,8 @@ class Vigia:
         nueva = partida_mas_nueva(game, self.documentos, self.raices_steam)
         if nueva is None:
             # Sin esto, buscar en el lugar equivocado no dejaba rastro.
-            if game not in self._sin_partidas:
-                self._sin_partidas.add(game)
+            if (game, self.documentos) not in self._sin_partidas:
+                self._sin_partidas.add((game, self.documentos))
                 logging.info("Ninguna partida de %s para leer (en %s y %d carpetas de Steam)", game,
                              os.path.join(self.documentos, CARPETAS_DEL_JUEGO[game]), len(self.raices_steam))
             return None

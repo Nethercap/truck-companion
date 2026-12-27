@@ -177,12 +177,55 @@ _MOD_LINE_RE = re.compile(r"\[mods\] Active (?:local|workshop) mod (?:ID )?(?P<f
 _MODS_HEADER_RE = re.compile(r"\[mods\] Active (\d+) mods")
 
 
-def game_log_paths() -> dict:
+GAME_DATA_DIRS = {"ets2": "Euro Truck Simulator 2", "ats": "American Truck Simulator"}
+
+# {juego: carpeta que contiene la del juego}, las elegidas en Setup: quien abre
+# el juego con -homedir la tiene en otro disco (Discord 26-12). La llena
+# tray_client desde los ajustes; vacia, todo sale de Documentos.
+carpetas_elegidas: dict = {}
+
+
+def _fecha_del_log(raiz: str, game: str) -> float:
+    try:
+        return os.path.getmtime(os.path.join(raiz, GAME_DATA_DIRS[game], "game.log.txt"))
+    except OSError:
+        return 0.0
+
+
+def documents_for(game: str) -> str:
+    """Como documents_folder, para un juego: la carpeta elegida en Setup o
+    Documentos. Gana la del log mas nuevo, que es donde el juego escribe ahora:
+    si se deja de usar -homedir, o el disco no esta, se vuelve solo a Documentos."""
     docs = documents_folder()
-    return {
-        "ets2": os.path.join(docs, "Euro Truck Simulator 2", "game.log.txt"),
-        "ats": os.path.join(docs, "American Truck Simulator", "game.log.txt"),
-    }
+    elegida = carpetas_elegidas.get(game)
+    if (elegida and os.path.isdir(os.path.join(elegida, GAME_DATA_DIRS[game]))
+            and _fecha_del_log(elegida, game) >= _fecha_del_log(docs, game)):
+        return elegida
+    return docs
+
+
+def carpetas_de_datos_en(ruta: str) -> dict:
+    """{juego: carpeta que la contiene} segun lo que se eligio: la carpeta de
+    datos de un juego, la que las contiene, o la "mod" de adentro. La de
+    instalacion se llama igual en Steam, pero no tiene el log ni los perfiles."""
+    ruta = os.path.normpath(ruta)
+    padre = os.path.dirname(ruta)
+    for raiz in (ruta, padre, os.path.dirname(padre)):
+        # Subiendo, solo el juego de la carpeta elegida, no el de al lado.
+        dentro = os.path.normcase(os.path.relpath(ruta, raiz)).split(os.sep)[0]
+        out = {}
+        for game, nombre in GAME_DATA_DIRS.items():
+            if raiz != ruta and dentro != os.path.normcase(nombre):
+                continue
+            if any(os.path.exists(os.path.join(raiz, nombre, x)) for x in ("game.log.txt", "profiles", "steam_profiles")):
+                out[game] = raiz
+        if out:
+            return out
+    return {}
+
+
+def game_log_paths() -> dict:
+    return {g: os.path.join(documents_for(g), nombre, "game.log.txt") for g, nombre in GAME_DATA_DIRS.items()}
 
 
 def parse_active_mods(log_text: str) -> list | None:
@@ -388,11 +431,11 @@ def read_map_mods() -> dict:
 
 
 def find_controls_sii_files(game_dirs=("Euro Truck Simulator 2", "American Truck Simulator")) -> list:
-    docs = documents_folder()
     files = []
     for game_dir in game_dirs:
+        docs = next((documents_for(g) for g, n in GAME_DATA_DIRS.items() if n == game_dir), None) or documents_folder()
         for pattern in ("steam_profiles/*/controls.sii", "profiles/*/controls.sii"):
-            files.extend(glob.glob(os.path.join(docs, game_dir, pattern)))
+            files.extend(glob.glob(os.path.join(glob.escape(docs), game_dir, pattern)))
     # Los backups de perfil tras un update de version (ej. "steam_profiles(1.61.x).bak")
     # no son el perfil activo, hay que descartarlos.
     return [f for f in files if ".bak" not in f.lower()]

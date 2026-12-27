@@ -2297,3 +2297,47 @@ def test_el_destino_fuera_del_mapa_llega_a_la_bandeja(monkeypatch):
     mandar(game="ets2", place=5)
     mandar(game="ets2")
     assert vistos == [("ets2", "Kherson"), ("ats", "x" * client.OFFMAP_PLACE_MAX)]
+
+
+def _datos_del_juego(raiz, nombre, fecha=None):
+    carpeta = raiz / nombre
+    (carpeta / "mod").mkdir(parents=True)
+    (carpeta / "profiles" / "A").mkdir(parents=True)
+    (carpeta / "profiles" / "A" / "controls.sii").write_text("", encoding="utf-8")
+    if fecha:
+        (carpeta / "game.log.txt").write_text("", encoding="utf-8")
+        os.utime(carpeta / "game.log.txt", (fecha, fecha))
+    return carpeta
+
+
+def test_la_carpeta_de_datos_elegida_y_la_vuelta_a_documentos(monkeypatch, tmp_path):
+    """Discord 26-12: con -homedir el log no esta en Documentos. Manda el log mas
+    nuevo: un log viejo en Documentos no tapa la elegida, y al dejar -homedir se
+    vuelve solo."""
+    docs, otra = tmp_path / "Docs", tmp_path / "D [juegos]"
+    nombre = "Euro Truck Simulator 2"
+    monkeypatch.setattr(client, "documents_folder", lambda: str(docs))
+    monkeypatch.setattr(client, "carpetas_elegidas", {"ets2": str(otra)})
+    # El disco no esta: Documentos.
+    assert client.documents_for("ets2") == str(docs)
+    _datos_del_juego(otra, nombre, 2_000_000)
+    _datos_del_juego(docs, nombre, 1_000_000)
+    assert client.game_log_paths()["ets2"] == str(otra / nombre / "game.log.txt")
+    assert client.game_log_paths()["ats"].startswith(str(docs))
+    assert client.find_controls_sii_files() == [str(otra / nombre / "profiles" / "A" / "controls.sii")]
+    os.utime(docs / nombre / "game.log.txt", (3_000_000, 3_000_000))
+    assert client.documents_for("ets2") == str(docs)
+
+
+def test_que_carpeta_de_datos_se_eligio(tmp_path):
+    ets2 = _datos_del_juego(tmp_path, "Euro Truck Simulator 2", 1_000_000)
+    _datos_del_juego(tmp_path, "American Truck Simulator")
+    raiz = str(tmp_path)
+    assert client.carpetas_de_datos_en(raiz) == {"ets2": raiz, "ats": raiz}
+    assert client.carpetas_de_datos_en(str(ets2)) == {"ets2": raiz}
+    assert client.carpetas_de_datos_en(str(ets2 / "mod")) == {"ets2": raiz}
+    # La de instalacion de Steam se llama igual, y otra cualquiera al lado.
+    steam = tmp_path / "common" / "Euro Truck Simulator 2"
+    (steam / "bin").mkdir(parents=True)
+    assert client.carpetas_de_datos_en(str(steam)) == {}
+    assert client.carpetas_de_datos_en(str(tmp_path / "common")) == {}

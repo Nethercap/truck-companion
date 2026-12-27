@@ -25,6 +25,9 @@ updates on its own and is not versioned here.
 - In-game overlay: "Fuel and rest stops" in Setup is now called "Bar: when to refuel and rest". It
   marks the stretch of your route where you should stop, not where the stations are; for the
   distance to those, tick "Nearest fuel and rest".
+- Setup: if your game keeps its folder somewhere other than Documents (the `-homedir` launch
+  option), you can now point Truck Dash to it with "Choose log folder", next to "Re-read mods".
+  Your mods, latest save and controls are then read from there.
 
 ## 1.5.53 (2026-12-17)
 
