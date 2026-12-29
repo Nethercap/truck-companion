@@ -166,6 +166,7 @@ async function cargarVariante(v, cache, H) {
   if (pb) {
     g.edgePrefab = H.pure.decodePrefabsBin(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
     if (H.pure.decodePrefabRoundabouts) g.edgeRoundabout = H.pure.decodePrefabRoundabouts(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
+    if (H.pure.decodePrefabExactTurns) g.exactTurns = H.pure.decodePrefabExactTurns(pb.buffer.slice(pb.byteOffset, pb.byteOffset + pb.byteLength), decoded.n, decoded.ne);
     if (!g.edgePrefab) throw new Error(`el -prefabs.bin de ${v} no es de este grafo`);
   }
   // Los carriles, como loadRouteLanes: con ellos salen los "keep" de seguir

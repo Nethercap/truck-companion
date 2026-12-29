@@ -349,3 +349,12 @@ def test_por_la_punta_si_es_el_unico_camino(tmp_path):
     pasos = pasos_entre(aristas, {nodos[n] for n in ("A", "B", "C", "D", "T")})
     T = nodos["T"]
     assert any(b == T for _a, b in pasos) and any(a == T for a, _b in pasos)
+
+
+def test_write_prefabs_marca_los_giros_exactos_al_final(tmp_path):
+    nodos, aristas = [(0, 0), (1, 0), (2, 0)], [[0, 1, 1, 0], [1, 2, 1, 0]]
+    sin, con = tmp_path / "sin.bin", tmp_path / "con.bin"
+    write_prefabs(nodos, aristas, [9, 0], str(sin), rotondas={9})
+    write_prefabs(nodos, aristas, [9, 0], str(con), rotondas={9}, giros_exactos=True)
+    # lo demas queda igual: la web de antes lee lo mismo
+    assert con.read_bytes() == sin.read_bytes() + b"TDEX" + struct.pack("<I", 2)

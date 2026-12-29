@@ -135,7 +135,7 @@ def write_times(node_list, edges, path):
     return {"aristas": len(edges), "con_decimas": sum(1 for t in tenths if t)}
 
 
-def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None, senales=None):
+def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None, senales=None, giros_exactos=False):
     """De que prefab es cada arista ("TDPF" v1), en un archivo aparte del
     grafo: la web toma como vuelta en U llegar a un nodo por una arista de un
     prefab y salir por otra del mismo (se sale del prefab ahi y se vuelve a
@@ -170,6 +170,9 @@ def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None, senales=Non
         key   u32[n]  arista * 2 + sentido (0 = de a hacia b, 1 = de b hacia a), ordenadas
         clase u8[n] (+pad)  1 = semaforo, 2 = paso a nivel
         frac  u8[n] (+pad)  donde, de 0 (el comienzo de la arista en ese sentido) a 255 (el final)
+      opcional, si giros_exactos (los prefabs tienen solo los giros del juego,
+      relax_turns con sin_calle), siempre al final:
+      'TDEX', u32 nEdges
     """
     por_nodo = {}
     for e, pid in zip(edges, prefab_ids):
@@ -214,6 +217,8 @@ def write_prefabs(node_list, edges, prefab_ids, path, rotondas=None, senales=Non
             f.write(_le(array("I", (k for k, _, _ in filas))).tobytes())
             f.write(_pad4(bytes(c for _, _, c in filas)))
             f.write(_pad4(bytes(fr for _, fr, _ in filas)))
+        if giros_exactos:
+            f.write(b"TDEX" + struct.pack("<I", len(edges)))
     return {"aristas": len(edges), "de_prefab": sum(1 for c in colores if c), "prefabs": len(color),
             "colores": max(color.values(), default=0), "de_rotonda": sum(marcas),
             "semaforos": sum(1 for f in filas if f[2] == 1), "pasos_a_nivel": sum(1 for f in filas if f[2] == 2)}
