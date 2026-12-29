@@ -4,7 +4,7 @@ Changes to the Truck Dash client, newest first. Each release on GitHub
 shows its own section from this file. The web app at trucksim-dash.com
 updates on its own and is not versioned here.
 
-## Unreleased
+## 1.5.54 (2026-12-29)
 
 - Build my map: junctions crossed by tram tracks or hidden roads no longer get turns that the game
   does not have. Rebuild your map to get this.
