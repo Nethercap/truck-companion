@@ -2226,3 +2226,95 @@ def test_el_juego_se_guarda_de_la_telemetria(client, main):
                 break
             main.time.sleep(0.02)
     assert main.sessions[code].last_game == "ats" and main.sessions[code].map_variant is None
+
+
+# --------------------------------------------------------- jugadores HaulMP
+
+def _haulmp_falso(main, monkeypatch):
+    pedidos = []
+
+    def falso(path):
+        pedidos.append(path)
+        if path == "/api/servers":
+            return [{"id": "europe1", "name": "Europe 1", "online": True},
+                    {"id": "events", "name": "Events", "online": False},
+                    {"id": "../x?y", "name": "raro", "online": True}], main.time.time()
+        return {"online": True, "players": [
+            {"id": 7, "name": "Ana", "x": 100.04, "z": 200, "h": 1.5707963, "speed": 74.3, "age": 80, "tr": [[1, 2, 3]]},
+            {"id": 8, "name": "Lejos", "x": 90000, "z": 0, "h": 0, "speed": 0, "age": 80},
+            {"id": 9, "name": "Rota", "x": float("nan"), "z": 0}, None]}, main.time.time() - 2
+    monkeypatch.setattr(main, "_haulmp_get", falso)
+
+    def en_el_acto():
+        main._refresh_haulmp_blocking()
+        main._haulmp_lock.release()
+    monkeypatch.setattr(main, "_haulmp_lanzar", en_el_acto)
+    return pedidos
+
+
+def test_haulmp_la_hora_es_la_de_ellos_con_el_menor_desfase(main):
+    # Nuestro reloj adelanta 100 s; la segunda respuesta tardo 3 s de mas.
+    assert main._haulmp_hora(1_000_000, 1100.0) == 1100.0
+    assert main._haulmp_hora(1_010_000, 1113.0) == 1110.0
+    assert main._haulmp_hora(None, 5.0) == 5.0
+
+
+def test_haulmp_contesta_sin_esperarlos(main, client, monkeypatch):
+    seguir = main.threading.Event()
+    monkeypatch.setattr(main, "_haulmp_get", lambda path: seguir.wait(10) and ([], 0))
+    assert client.get("/haulmp/near?x=0&z=0").json()["servers"] == []
+    assert main._haulmp_lock.locked()
+    seguir.set()
+    for _ in range(100):
+        if not main._haulmp_lock.locked():
+            break
+        main.time.sleep(0.02)
+    assert not main._haulmp_lock.locked()
+
+
+def test_haulmp_da_los_de_cerca_en_grados_de_brujula(main, client, monkeypatch):
+    _haulmp_falso(main, monkeypatch)
+    r = client.get("/haulmp/near?x=0&z=0").json()
+    assert [s["id"] for s in r["servers"]] == ["europe1"]
+    [ana] = r["servers"][0]["players"]
+    # h = +90 grados antihorario: mira al oeste.
+    assert (ana["id"], ana["x"], ana["heading"], ana["speedKmh"]) == ("7", 100.0, 270, 74)
+    # Los 80 ms de ellos mas los 2 s que tardo en bajar.
+    assert 2080 <= ana["age"] < 4000 and "tr" not in ana
+
+
+def test_haulmp_se_pide_una_vez_para_todos(main, client, monkeypatch):
+    """Lo acordado con ellos: una consulta por servidor cada 5 s."""
+    pedidos = _haulmp_falso(main, monkeypatch)
+    for i in range(10):
+        client.get(f"/haulmp/near?x={i}&z=0")
+    assert pedidos == ["/api/servers", "/api/live?server=europe1"]
+    main._haulmp_cache["next_at"] = 0
+    client.get("/haulmp/near?x=0&z=0")
+    assert pedidos[2:] == ["/api/live?server=europe1"]
+
+
+def test_haulmp_caido_espera_y_lo_viejo_vence(main, client, monkeypatch):
+    _haulmp_falso(main, monkeypatch)
+    assert client.get("/haulmp/near?x=0&z=0").json()["servers"]
+    intentos = []
+
+    def roto(path):
+        intentos.append(path)
+        raise OSError("caido")
+    monkeypatch.setattr(main, "_haulmp_get", roto)
+    main._haulmp_cache["next_at"] = 0
+    # Falla: sigue lo ultimo bueno y no se insiste.
+    assert client.get("/haulmp/near?x=0&z=0").json()["servers"]
+    client.get("/haulmp/near?x=0&z=0")
+    assert len(intentos) == 1
+    main._haulmp_cache["feeds"]["europe1"]["at"] -= main.HAULMP_MAX_AGE_SECONDS + 1
+    assert client.get("/haulmp/near?x=0&z=0").json()["servers"] == []
+
+
+def test_haulmp_se_apaga_y_valida(main, client, monkeypatch):
+    pedidos = _haulmp_falso(main, monkeypatch)
+    assert client.get("/haulmp/near?x=nan&z=0").status_code == 422
+    monkeypatch.setattr(main, "HAULMP_ENABLED", False)
+    assert client.get("/haulmp/near?x=0&z=0").json() == {"enabled": False, "servers": []}
+    assert pedidos == []

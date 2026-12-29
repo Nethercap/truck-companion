@@ -9438,3 +9438,48 @@ test('maneuver: con el camion justo encima de un nodo, el giro sigue en su esqui
   assert.deepEqual([m.kind, m.direction], ['turn', 'left']);
   assert.ok(pts[m.at][4] >= 4, `el giro, en la esquina y no en ${pts[m.at]}`);
 });
+
+// Jugadores de HaulMP: el camion propio va al norte a 90 km/h (25 m/s).
+function haulmpManejando() {
+  const { createHaulmpTracker } = require('./pure.js');
+  const h = createHaulmpTracker();
+  for (let t = 0; t <= 20000; t += 250) h.own(1000, 5000 - t * 0.025, t);
+  return h;
+}
+const haulmpYo = (now, age) => ({ id: '7', name: 'Yo', x: 1000, z: 5000 - (now - age) * 0.025, heading: 0, speedKmh: 90, age });
+
+test('HaulMP: se reconoce al propio con datos atrasados, y no se dibuja', () => {
+  const h = haulmpManejando();
+  // 100 m adelante, a la misma velocidad: con el dato atrasado 4 s, justo
+  // donde estaria uno si no se compensara la antiguedad.
+  const otro = (now, age) => ({ ...haulmpYo(now, age), id: '8', name: 'Ana', z: haulmpYo(now, age).z - 100 });
+  const srv = (now) => [{ id: 'europe1', name: 'Europe 1', players: [otro(now, 4000), haulmpYo(now, 4000)] }];
+  assert.equal(h.response(srv(10000), 10000), null, 'una sola coincidencia no alcanza');
+  assert.equal(h.players(10000), null);
+  assert.equal(h.response(srv(15000), 15000).key, 'europe1:7');
+  const lista = h.players(15000);
+  assert.deepEqual(lista.map(p => p.name), ['Ana']);
+  // Adelantado los 4 s del dato: 100 m delante de donde estoy ahora.
+  assert.ok(Math.abs(lista[0].z - (5000 - 15000 * 0.025 - 100)) < 0.01, `z ${lista[0].z}`);
+});
+
+test('HaulMP: jugando solo no aparece nadie, y lo reconocido vence', () => {
+  const { HAULMP_STALE_MS } = require('./pure.js');
+  const h = haulmpManejando();
+  const lejos = (now) => [{ id: 'europe1', players: [{ ...haulmpYo(now, 0), x: 1500 }] }];
+  h.response(lejos(10000), 10000);
+  assert.equal(h.response(lejos(15000), 15000), null);
+  assert.equal(h.players(15000), null);
+  const yo = (now) => [{ id: 'traffic', players: [haulmpYo(now, 1000)] }];
+  h.response(yo(16000), 16000);
+  assert.equal(h.response(yo(20000), 20000).server, 'traffic');
+  assert.deepEqual(h.players(20000), []);
+  assert.equal(h.players(20001 + HAULMP_STALE_MS), null);
+  h.response(yo(20000), 20000); h.reset();
+  assert.equal(h.players(20000), null);
+});
+
+test('HaulMP: una respuesta rara no rompe nada', () => {
+  const h = haulmpManejando();
+  for (const r of [undefined, null, {}, [null], [{ id: 'a' }], [{ id: 'a', players: [null, { x: 'x' }] }]]) assert.equal(h.response(r, 10000), null);
+});
