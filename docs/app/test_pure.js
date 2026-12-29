@@ -3606,8 +3606,104 @@ test('maneuver: al final de una autovia, volver por la calzada contraria no es u
   const m = detectManeuver(ctx);
   assert.ok(!m || (m.kind === 'turn' && m.quiet), JSON.stringify(m));
   // sin mirar a donde va la otra rama, era "keep right" (forkInCurve)
-  const viejo = detectManeuver({ ...ctx, uTurnDeg: 180 });
+  const viejo = detectManeuver({ ...ctx, uTurnDeg: 180, forkTeeDeg: 999 });
   assert.deepEqual([viejo.kind, viejo.direction], ['fork', 'right']);
+});
+
+// Rotondas marcadas por el constructor (roundaboutEdge y prefabColor), en la
+// grilla del juego (y para abajo) y con rumbos del reloj.
+const gridBearing = (p, q) => (Math.atan2(q[0] - p[0], p[1] - q[1]) * 180 / Math.PI + 360) % 360;
+function rotondaMarcada(nodes, edges, prefabs, route, curvas = {}) {
+  const adjacency = new Map(nodes.map((_, i) => [i, []]));
+  const linea = (a, b) => curvas[`${a}-${b}`] || [nodes[a], nodes[b]];
+  for (const [a, b] of edges) { const l = linea(a, b); let m = 0; for (let k = 1; k < l.length; k++) m += Math.hypot(l[k][0] - l[k - 1][0], l[k][1] - l[k - 1][1]); adjacency.get(a).push([b, m]); }
+  const color = (a, b) => 1 + prefabs.findIndex((l) => l.some(([x, y]) => x === a && y === b));
+  const pts = route.map((n) => [...nodes[n], 0, color(route[route.indexOf(n) - 1], n) || color(n, route[route.indexOf(n) + 1]) ? 1 : 0, n]);
+  const { cum } = routeMetrics(pts);
+  return { pts, cum, adjacency, incoming: (i) => [...adjacency].filter(([, l]) => l.some(([m]) => m === i)).map(([x]) => x), nodeAt: (i) => nodes[i],
+    bearingBetween: gridBearing, stubs: new Uint8Array(nodes.length), edgeLine: linea, roundaboutEdge: (a, b) => color(a, b) > 0, prefabColor: color };
+}
+
+test('detectRoundabout: un anillo armado con varios prefabs marcados es una sola rotonda (Munchen)', () => {
+  const { detectRoundabout } = require('./pure.js');
+  // La que cruza un tranvia (ETS2, 4370,14337): se entra por 1, que no es del
+  // anillo y ya abre una salida (2); el anillo es 3..10.
+  const nodes = [[4420, 14286], [4376, 14337], [4346, 14325], [4358, 14343], [4340, 14354], [4332, 14382], [4340, 14410], [4358, 14421], [4376, 14410], [4384, 14382], [4376, 14354],
+    [3900, 14290], [4310, 14350], [3900, 14400], [4330, 14450], [4300, 14800], [4410, 14430], [4800, 14500]];
+  const edges = [[0, 1], [1, 3], [1, 2], [2, 11], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 3], [4, 12], [12, 13], [6, 14], [14, 15], [8, 16], [16, 17]];
+  const prefabs = [[[1, 3], [1, 2], [10, 3]], [[4, 5], [4, 12]], [[6, 7], [6, 14]], [[8, 9]]];
+  const base = rotondaMarcada(nodes, edges, prefabs, [0, 1, 3, 4, 5, 6, 14, 15]);
+  const rb = detectRoundabout({ ...base, i: 1, iEnd: 2 });
+  assert.ok(rb, 'no la reconoce');
+  // salidas: la 2 (antes del anillo), la 12 y la nuestra
+  assert.deepEqual([rb.exit, rb.enter, rb.leave, rb.ccw], [3, 1, 5, true]);
+  // sin la marca de los giros exactos (prefabColor) queda como antes
+  assert.equal(detectRoundabout({ ...base, prefabColor: null, i: 1, iEnd: 2 }), null);
+  // la 12, aunque su calle sea oculta (un toco), se ve y se cuenta
+  const tocos = new Uint8Array(nodes.length); tocos[12] = 1;
+  const oculta = rotondaMarcada(nodes, [...edges.filter(([a]) => a !== 12), [9, 13]], prefabs, [0, 1, 3, 4, 5, 6, 14, 15]);
+  assert.equal(detectRoundabout({ ...oculta, stubs: tocos, i: 1, iEnd: 2 }).exit, 3);
+  // y si la ruta arranca adentro, un pedazo no se anuncia como otra rotonda
+  const adentro = rotondaMarcada(nodes, edges, prefabs, [3, 4, 5, 6, 14, 15]);
+  assert.equal(detectRoundabout({ ...adentro, i: 1, iEnd: 2 }), null);
+});
+
+test('decodePrefabExactTurns: la seccion TDEX, al final del -prefabs.bin', () => {
+  const { decodePrefabsBin, decodePrefabRoundabouts, decodePrefabSignals, decodePrefabExactTurns } = require('./pure.js');
+  const u32 = (x) => [x & 255, (x >> 8) & 255, (x >> 16) & 255, x >>> 24], txt = (t) => [...t].map(ch => ch.charCodeAt(0));
+  const base = [...txt('TDPF'), ...u32(1), ...u32(3), ...u32(5), 1, 0, 2, 2, 0, 0, 0, 0];
+  const rb = [...txt('TDRB'), ...u32(5), 0, 0, 1, 1, 0, 0, 0, 0];
+  const sg = [...txt('TDSG'), ...u32(5), ...u32(1), ...u32(4), 1, 0, 0, 0, 0, 0, 0, 0];
+  const ex = [...txt('TDEX'), ...u32(5)];
+  const buf = (...l) => new Uint8Array(l.flat()).buffer;
+  assert.equal(decodePrefabExactTurns(buf(base, rb, sg, ex), 3, 5), true);
+  assert.equal(decodePrefabExactTurns(buf(base, ex), 3, 5), true);
+  for (const b of [buf(base), buf(base, rb, sg)]) assert.equal(decodePrefabExactTurns(b, 3, 5), false);
+  assert.equal(decodePrefabExactTurns(buf(base, [...txt('TDZZ'), ...u32(5)]), 3, 5), false);
+  assert.equal(decodePrefabExactTurns(buf(base, ex), 4, 5), false); // de otro grafo
+  // lo de antes se lee igual con la seccion nueva
+  const todo = buf(base, rb, sg, ex);
+  assert.deepEqual([...decodePrefabsBin(todo, 3, 5)], [1, 0, 2, 2, 0]);
+  assert.deepEqual([...decodePrefabRoundabouts(todo, 3, 5)], [0, 0, 1, 1, 0]);
+  assert.equal(decodePrefabSignals(todo, 3, 5).n, 1);
+  assert.equal(decodePrefabSignals(buf(base, rb, ex), 3, 5), null);
+});
+
+test('maneuver: dos ramas que arrancan parejas y se abren en escuadra son un giro', () => {
+  // La T de ATS (25710,3889): las curvas del prefab salen casi juntas
+  const pts = [[0, 300, 0, 0, 0], [0, 0, 0, 1, 1], [3, -20, 0, 0, null], [15, -35, 0, 0, null], [40, -42, 0, 0, 2], [400, -42, 0, 0, 3]];
+  const nodes = [[0, 300], [0, 0], [40, -42], [400, -42], [-40, -42], [-400, 40]];
+  const adjacency = new Map([[0, [[1]]], [1, [[2], [4]]], [2, [[3]]], [3, []], [4, [[5]]], [5, []]]);
+  const curvas = { '1-4': [[0, 0], [-3, -20], [-15, -35], [-40, -42]], '1-2': [[0, 0], [3, -20], [15, -35], [40, -42]] };
+  const { cum, pointAt } = routeMetrics(pts);
+  const ctx = { pts, cum, pointAt, bearingBetween: planarBearing, nodes, adjacency, edgeLine: (a, b) => curvas[`${a}-${b}`] || null, i: 1, iEnd: 1 };
+  const m = detectManeuver(ctx);
+  assert.deepEqual([m.kind, m.direction, !!m.quiet], ['turn', 'left', false]);
+  // si la curva del cruce sigue derecho y dobla la calle de despues, no
+  const recta = detectManeuver({ ...ctx, edgeLine: (a, b) => (a === 1 && b === 2 ? [[0, 0], [0, -10], [1, -20]] : ctx.edgeLine(a, b)) });
+  assert.equal(recta.kind, 'fork');
+  const viejo = detectManeuver({ ...ctx, forkTeeDeg: 999 });
+  assert.deepEqual([viejo.kind, viejo.direction], ['fork', 'left']);
+});
+
+test('maneuver: el brazo de enfrente que pasa a otro prefab y se termina avisa la T (-1952,-8092)', () => {
+  // derecho, el nodo 4 es de dos prefabs y del otro lado solo hay un toco (5)
+  const pts = [[0, 300, 0, 0, 0], [0, 0, 0, 1, 1], [5, -15, 0, 0, null], [17, -18, 0, 0, 2], [300, -18, 0, 0, 3]];
+  const nodes = [[0, 300], [0, 0], [17, -18], [300, -18], [0, -35], [0, -71]];
+  const adjacency = new Map([[0, [[1]]], [1, [[2], [4]]], [2, [[3]]], [3, []], [4, [[5], [1]]], [5, [[4]]]]);
+  const color = (a, b) => { const k = [a, b].sort().join(); return { '1,2': 1, '1,4': 1, '4,5': 2 }[k] || 0; };
+  const stubs = new Uint8Array(6); stubs[5] = 1;
+  const { cum, pointAt } = routeMetrics(pts);
+  const ctx = { pts, cum, pointAt, bearingBetween: planarBearing, nodes, adjacency, stubs, prefabColor: color,
+    edgeLine: (a, b) => (a === 1 && b === 2 ? [[0, 0], [5, -15], [17, -18]] : [nodes[a], nodes[b]]), i: 1, iEnd: 1 };
+  const m = detectManeuver(ctx);
+  assert.deepEqual([m.kind, m.direction, m.quiet], ['turn', 'left', false]);
+  // si la ruta sigue derecho en el cruce y dobla despues, no
+  const recta = detectManeuver({ ...ctx, edgeLine: (a, b) => (a === 1 && b === 2 ? [[0, 0], [0, -8], [1, -18]] : ctx.edgeLine(a, b)) });
+  assert.ok(!recta || recta.quiet);
+  // si del otro lado el nodo da a una calle que se termina ahi, no es una T
+  const calle = detectManeuver({ ...ctx, prefabColor: (a, b) => (color(a, b) === 1 ? 1 : 0) });
+  assert.ok(!calle || calle.quiet);
 });
 
 test('junctionManeuver: si la otra mitad del prefab avisa sola, no se junta', () => {

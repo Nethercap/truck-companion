@@ -844,6 +844,18 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   "keep left" que pasan a rotonda en el mismo nodo (Kaliningrad, Valmiera,
   Zenica), dibujadas con las calles ocultas, todas con la salida bien contada;
   ATS igual. "Build my map" los marca desde la proxima version del cliente.
+  Giros exactos (29-12): desde que `relax_turns` no les devuelve giros a los
+  tocos (reporte #81), `write_prefabs` cierra el `-prefabs.bin` con la seccion
+  `TDEX` (`giros_exactos`, `decodePrefabExactTurns`, `routeGraph.exactTurns`).
+  Solo en esos mapas `findUpcomingTurn` pasa `prefabColor` en el ctx, y con el
+  se prenden el anillo armado con varios prefabs marcados (`MARKED_RING`:
+  Munchen 4370,14337, el ovalo de ATS -1050,3263; una sola rotonda, con las
+  salidas de la entrada y los tocos contados) y la T cuyo brazo de enfrente se
+  termina un prefab mas alla (`llevaATocos`). Con los giros de mas la cuenta
+  daba "septima" por la tercera; por eso no se prende con el grafo viejo ni con
+  un mapa armado por un cliente viejo. `generar_prefabs.py` del taller no
+  escribe la seccion: los archivos con ella salen del grafo completo, y
+  `ROUTE_PREFABS_REV` y `ROUTE_GRAPH_V3_REV` suben juntos.
   Sin un nodo de la ruta antes de la entrada (recalculada a pocos metros: la
   ruta arranca en el tramo del camion, `startArcForHeading`, y sin lo
   recorrido) la entrada no se miraba como entrada y la rotonda salia como
