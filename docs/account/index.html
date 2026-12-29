@@ -21,7 +21,7 @@
 <title>Truck Dash — Account</title>
 <link rel="icon" type="image/svg+xml" href="../app/assets/logo.svg" />
 <meta name="theme-color" content="#0d0f12" />
-<link rel="stylesheet" href="account.css?v=20261229c" />
+<link rel="stylesheet" href="account.css?v=20261229d" />
 <script>
 // Dentro de la app de Android (TWA, android/) no van los links de donar:
 // Play no deja mandar a pagar fuera de su sistema. La primera pagina llega
@@ -449,6 +449,38 @@ try { if (document.referrer.indexOf('android-app://com.trucksimdash.app') === 0)
       </div>
     </div>
   </section>
+
+  <!-- ------------------------------------------------ pagina de un viaje -->
+  <!-- /trip/?ID (cargarViaje). Sin sesion tambien, si el viaje se comparte. -->
+  <section id="viewTrip" hidden>
+    <div id="tripMissingBox" hidden>
+      <p class="notice" id="tripMissing"></p>
+      <a class="btn" id="tripSignIn" href="/account/" data-i18n="signInTitle" hidden>Sign in</a>
+    </div>
+    <a class="trip-volver" id="tripBack" href="/account/#logbook" hidden>&larr; <span data-i18n="navLogbook">Logbook</span></a>
+    <div class="trip-cabeza">
+      <div>
+        <h1 id="tripName"></h1>
+        <div class="trip-chips" id="tripChips"></div>
+        <div class="trip-autor" id="tripDriver"></div>
+      </div>
+      <div class="trip-acciones" id="tripActions"></div>
+    </div>
+    <section class="card" id="tripLive" aria-live="polite" hidden></section>
+    <section class="card" id="tripShareCard" hidden>
+      <h2 data-i18n="tripPageShareTitle">Share this trip</h2>
+      <label class="check">
+        <input type="checkbox" id="tripShared" />
+        <span data-i18n="tripPageShareLabel"></span>
+      </label>
+      <p class="muted small" data-i18n="tripPageShareHint"></p>
+    </section>
+    <section class="card" id="tripMapCard" hidden>
+      <div class="trip-mapa" id="tripMap"></div>
+      <div class="detalle-celda" id="tripMapFoot"></div>
+    </section>
+    <div class="trip-grilla" id="tripGrid"></div>
+  </section>
 </main>
 
 <p class="loading" id="loading" data-i18n="loading">Loading...</p>
@@ -456,7 +488,7 @@ try { if (document.referrer.indexOf('android-app://com.trucksimdash.app') === 0)
 
 <!-- Mismo ?v= que docs/app/index.html a proposito: es el mismo archivo,
      asi el navegador lo reusa y los dos se bumpean juntos. -->
-<script src="../app/i18n.js?v=20261229c"></script>
-<script src="account.js?v=20261229c"></script>
+<script src="../app/i18n.js?v=20261229d"></script>
+<script src="account.js?v=20261229d"></script>
 </body>
 </html>

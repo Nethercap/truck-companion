@@ -380,7 +380,7 @@ table.viajes td.num.gris { color: var(--muted); font-size: 0.82rem; }
 @media (min-width: 821px) and (max-width: 940px) {
   table.viajes th:nth-child(3), table.viajes td.camion { display: none; }
 }
-table.viajes .juego-chip { font-size: 0.68rem; color: var(--muted); border: 1px solid var(--line);
+:is(table.viajes, .trip-chips) .juego-chip { font-size: 0.68rem; color: var(--muted); border: 1px solid var(--line);
                            border-radius: 4px; padding: 0 0.3rem; margin-right: 0.4rem; font-weight: 400; }
 table.viajes .chico-gris { display: block; font-size: 0.78rem; color: var(--muted); font-weight: 400; }
 table.viajes td.detalle-celda { padding: 0 0.5rem 0.8rem; background: #1d232b; }
@@ -680,7 +680,7 @@ label.buscar input:focus { outline: 2px solid var(--accent); outline-offset: 1px
 .vincular-pendiente .botones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 /* Trabajo con auto: la misma etiqueta que el juego, en otro color. */
-table.viajes .juego-chip.auto { color: var(--warn); border-color: var(--warn); }
+:is(table.viajes, .trip-chips) .juego-chip.auto { color: var(--warn); border-color: var(--warn); }
 
 /* El nombre de usuario en Ajustes: como texto, no como codigo. */
 .nombre-usuario { font-weight: 600; font-size: 1rem; }
@@ -706,3 +706,53 @@ table.viajes .juego-chip.auto { color: var(--warn); border-color: var(--warn); }
 
 /* App de Android: sin links de donar (ver el script del <head>). */
 .twa [data-donate] { display: none !important; }
+
+/* --- pagina de un viaje (/trip/?ID, cargarViaje) ------------------------- */
+a.ruta-txt, a.ruta-ahora { color: var(--text); text-decoration: none; }
+a.ruta-txt:hover, a.ruta-ahora:hover { text-decoration: underline; }
+.ver-pagina { margin-top: 0.7rem; }
+.trip-volver { display: inline-block; margin-top: 1rem; color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+.trip-volver[hidden] { display: none; }
+.trip-cabeza { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.8rem 1.5rem; }
+.trip-cabeza h1 { margin: 0.8rem 0 0.4rem; font-size: 1.7rem; line-height: 1.2; overflow-wrap: anywhere; }
+.trip-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.trip-autor { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.trip-autor img, .trip-autor .letra { width: 28px; height: 28px; border-radius: 50%; }
+.trip-autor .letra { display: inline-flex; align-items: center; justify-content: center; background: var(--line); text-transform: uppercase; font-size: 0.8rem; }
+.trip-autor .nombre { color: var(--text); font-weight: 600; text-decoration: none; }
+.trip-autor .nombre:hover { text-decoration: underline; }
+.trip-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+.trip-mapa { height: min(55vh, 460px); min-height: 280px; border-radius: 8px; overflow: hidden; background: #1b1e23; }
+.trip-mapa[hidden] { display: none; }
+.trip-grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1rem; }
+.trip-grilla > * { margin: 0; min-width: 0; }
+.trip-grilla > .ancha { grid-column: 1 / -1; }
+.datos { margin: 0; }
+.datos > div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.datos > div:last-child { border-bottom: none; }
+.datos dt { color: var(--muted); font-size: 0.88rem; }
+.datos dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.datos .neto dt, .datos .neto dd { color: var(--text); font-weight: 600; }
+.trip-id { overflow-wrap: anywhere; }
+.trip-dibujo { height: auto; min-height: 0; padding: 1.5rem 0; margin: 0; background: none; }
+.trip-grilla .correccion { margin-top: 0; }
+.trip-grilla .correccion > .linkish { margin-top: 0; }
+.trip-grilla .acciones { margin-top: 0.9rem; }
+/* En el celular el mapa va de borde a borde de la tarjeta. */
+@media (max-width: 560px) {
+  #tripMapCard { padding: 0 0 0.8rem; overflow: hidden; }
+  .trip-mapa { border-radius: 0; }
+  #tripMapFoot { padding: 0 0.8rem; }
+}
+
+.vel-grafico { position: relative; height: 170px; margin: 0.8rem 0 0.4rem 2.4rem; }
+.vel-grafico svg { display: block; width: 100%; height: 100%; overflow: visible; touch-action: pan-y; }
+.vel-grafico .guia { stroke: var(--line); stroke-width: 1; }
+.vel-grafico .vel { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.vel-grafico .eje { position: absolute; right: 100%; margin-right: 0.5rem; transform: translateY(-50%); font-size: 0.72rem; color: var(--muted); }
+.vel-grafico .cursor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--muted); pointer-events: none; }
+.vel-grafico .cartel { position: absolute; top: 0; margin-left: 8px; padding: 0.15rem 0.5rem; border-radius: 6px; background: #0b0d10;
+  border: 1px solid var(--line); font-size: 0.8rem; white-space: nowrap; pointer-events: none; }
+.vel-grafico .cartel.izq { transform: translateX(-100%); margin-left: -8px; }
+.vel-grafico [hidden] { display: none; }
+.vel-puntas { display: flex; justify-content: space-between; gap: 1rem; margin-left: 2.4rem; }

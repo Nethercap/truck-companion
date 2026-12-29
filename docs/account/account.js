@@ -17,7 +17,10 @@
   // redirige aca). Es esta misma pantalla en solo lectura, sin entrar, asi
   // muestra exactamente lo mismo que ve la persona en su cuenta.
   const PERFIL = (PARAMS.get('u') || '').trim();
-  const modoPublico = !!PERFIL;
+  // Pagina de un viaje: /account/?trip=ID (la direccion corta es /trip/?ID).
+  // Los links viejos de la actividad, ?u=nombre&trip=ID, abren lo mismo.
+  const VIAJE = (PARAMS.get('trip') || '').trim();
+  const modoPublico = !!PERFIL && !VIAJE;
 
   // Vincular la PC desde el link que abre el cliente: /account/?link=CODIGO.
   // Se guarda en la sesion del navegador porque, si hay que entrar primero,
@@ -356,6 +359,28 @@
       tripFerries: 'Ferries',
       tripDamage: 'Damage',
       tripRemove: "Delete trip",
+      tripPageOpen: "Open trip page",
+      tripPageCopy: "Copy link",
+      tripPageImage: "Save image",
+      tripPageUpdated: (r) => 'Updated ' + r,
+      tripPageJob: "Job",
+      tripPageFrom: "From",
+      tripPageTo: "To",
+      tripPageWeight: "Cargo weight",
+      tripPageTracked: "Tracked",
+      tripPageTimes: "Times",
+      tripPageStarted: "Started",
+      tripPageWheel: "At the wheel (game clock)",
+      tripPageAsleep: "Asleep (game clock)",
+      tripPageTotal: "Total (game clock)",
+      tripPageMoney: "Money",
+      tripPageConsumption: "Consumption",
+      tripPageSpeedChart: "Speed along the route",
+      tripPageShareTitle: "Share this trip",
+      tripPageShareLabel: "Anyone with the link can see this trip",
+      tripPageShareHint: "They see your username, the route and when you drove it, and where you are while the trip is in progress. Never your note. You can turn it off at any time.",
+      tripPageNotFound: "This trip does not exist, or it is not shared with you.",
+      tripPageId: "Trip ID",
       tripShare: 'Share',
       tripShareSaved: 'Image saved: share it wherever you like.',
       startTitle: 'Get started',
@@ -777,6 +802,28 @@
       tripFerries: 'Ferries',
       tripDamage: 'Daño',
       tripRemove: "Borrar viaje",
+      tripPageOpen: "Ver la pagina del viaje",
+      tripPageCopy: "Copiar link",
+      tripPageImage: "Guardar imagen",
+      tripPageUpdated: (r) => 'Actualizado ' + r,
+      tripPageJob: "Trabajo",
+      tripPageFrom: "Desde",
+      tripPageTo: "Hasta",
+      tripPageWeight: "Peso de la carga",
+      tripPageTracked: "Rastreado",
+      tripPageTimes: "Tiempos",
+      tripPageStarted: "Empezo",
+      tripPageWheel: "Al volante (reloj del juego)",
+      tripPageAsleep: "Durmiendo (reloj del juego)",
+      tripPageTotal: "Total (reloj del juego)",
+      tripPageMoney: "Plata",
+      tripPageConsumption: "Consumo",
+      tripPageSpeedChart: "Velocidad a lo largo del recorrido",
+      tripPageShareTitle: "Compartir este viaje",
+      tripPageShareLabel: "Cualquiera con el link puede ver este viaje",
+      tripPageShareHint: "Ven tu nombre de usuario, el recorrido y cuando lo manejaste, y por donde vas mientras esta en curso. Tu nota, nunca. Lo podes apagar cuando quieras.",
+      tripPageNotFound: "Este viaje no existe, o no esta compartido con vos.",
+      tripPageId: "ID del viaje",
       tripShare: 'Compartir',
       tripShareSaved: 'Imagen guardada: compartila donde quieras.',
       startTitle: 'Primeros pasos',
@@ -978,7 +1025,7 @@
   }
 
   function mostrarVista(cual) {
-    ['viewSignIn', 'viewUsername', 'viewAccount'].forEach((v) => {
+    ['viewSignIn', 'viewUsername', 'viewAccount', 'viewTrip'].forEach((v) => {
       $(v).hidden = v !== cual;
     });
     $('loading').hidden = true;
@@ -1507,6 +1554,7 @@
 
   // ------------------------------------------------------------ arranque
   async function cargar() {
+    if (VIAJE) { cargarViaje(); return; }
     if (modoPublico) { cargarPublico(); return; }
     $('supportLine').hidden = false;
     const prov = await pedir('/auth/providers');
@@ -1538,15 +1586,16 @@
     pedir('/follow').then((r) => { if (r.ok) pintarBadge((r.datos.requests || []).length); });
   }
 
-  // Vino de la pagina de una VTC a entrar (irAEntrar de vtc.js): de vuelta
-  // ahi. Solo a /vtc/, solo un rato, y no si estaba vinculando la PC.
+  // Vino de la pagina de una VTC (irAEntrar de vtc.js) o de un viaje a entrar:
+  // de vuelta ahi. Solo a esas dos, solo un rato, y no si estaba vinculando la PC.
   function volverAVtc() {
     let guardado = null;
     try {
       guardado = JSON.parse(sessionStorage.getItem('truckdash_volver'));
       sessionStorage.removeItem('truckdash_volver');
     } catch (e) {}
-    if (!guardado || linkPendiente() || typeof guardado.a !== 'string' || guardado.a.indexOf('/vtc/') !== 0) return false;
+    if (!guardado || linkPendiente() || typeof guardado.a !== 'string'
+        || !['/vtc/', '/trip/'].some((p) => guardado.a.indexOf(p) === 0)) return false;
     if (Date.now() - guardado.cuando > 30 * 60 * 1000) return false;
     location.replace(guardado.a);
     return true;
@@ -1611,6 +1660,7 @@
       pintarBotonesDeEntrada();
       if (usuario && usuario.username) pintarCuenta();
       else if (modoPublico) pintarPublico();
+      else if (VIAJE) pintarViaje();
     });
   }
 
@@ -2145,6 +2195,7 @@
       } catch (e) {}
       if (usuario && usuario.username) pintarCuenta();
       else if (modoPublico) pintarPublico();
+      else if (VIAJE) pintarViaje();
     });
   }
 
@@ -2509,8 +2560,9 @@
     const v = ok ? datos.trip : null;
     $('cardDriving').hidden = !v;
     if (!v) return;
-    const ruta = document.createElement('div');
-    ruta.className = 'ruta-ahora';
+    const ruta = document.createElement('a');
+    ruta.className = 'ruta-ahora a-viaje';
+    ruta.href = linkDeViaje(v.id);
     ruta.textContent = [v.city_src, v.city_dst].filter(Boolean).join(' \u2192 ') || t('tripUnnamed');
     caja.appendChild(ruta);
     sumar(caja, renglon([v.cargo, masa(v.cargo_mass), [v.truck_brand, v.truck_name].filter(Boolean).join(' ')]));
@@ -2751,7 +2803,6 @@
           $('profileLive').appendChild(tarjetaVivo(mio.datos.status));
           $('cardProfileLive').hidden = false;
         }
-        if (perfilCompleto && PARAMS.get('trip')) abrirViajeCompartido(PARAMS.get('trip'));
         if (!perfilCompleto) {
           $('cardRecent').hidden = true;
           $('privateLocked').textContent = t('privateLocked', mio.datos.user.username);
@@ -2775,23 +2826,6 @@
     pintarPublico();
     pintarSeguirPerfil();
     mostrarVista('viewAccount');
-  }
-
-  // Desde la actividad de "Siguiendo": el perfil se abre con ese viaje
-  // desplegado, aunque no este entre los ultimos.
-  async function abrirViajeCompartido(id) {
-    let v = recientes.find((x) => x.id === id);
-    if (!v) {
-      const { ok, datos } = await pedir('/follow/trip/' + encodeURIComponent(id));
-      if (!ok) return;
-      v = datos.trip;
-      v._detalle = datos.trip;
-      recientes.unshift(v);
-    }
-    v._abierto = false;
-    await alternarDetalle(v, pintarRecientes);
-    $('cardRecent').hidden = false;
-    $('cardRecent').scrollIntoView({ block: 'start' });
   }
 
   // El boton Seguir del perfil de otro, segun la relacion.
@@ -3025,11 +3059,11 @@
     eventos.forEach((e) => {
       const li = document.createElement('li');
       li.appendChild(avatarDe(e.user));
-      // Entregas, inicios y cancelados llevan al viaje, abierto en su perfil.
+      // Entregas, inicios y cancelados llevan a la pagina del viaje.
       const texto = document.createElement(e.trip_id ? 'a' : 'span');
       if (e.trip_id) {
         texto.className = 'a-viaje';
-        texto.href = '/account/?u=' + encodeURIComponent(e.user.username) + '&trip=' + encodeURIComponent(e.trip_id);
+        texto.href = linkDeViaje(e.trip_id);
       }
       const nombre = e.user.username;
       let frase = '';
@@ -3665,6 +3699,22 @@
     };
   }
 
+  // Las del mapa de todo lo manejado y el de la pagina de un viaje.
+  function opcionesMapa(contenedor, juego) {
+    return {
+      container: contenedor, style: estiloMapa(juego), center: juego === 'ats' ? [-105, 39] : [10, 50], zoom: 4,
+      // Los tiles del juego empiezan en el zoom 4: mas lejos el mapa queda
+      // vacio (pasaba en el celular, con toda Europa en 330 px de ancho)
+      minZoom: 4,
+      attributionControl: false, transformRequest: glifosLocales,
+      // En el celular, un dedo hace scroll de la pagina y dos mueven el mapa
+      cooperativeGestures: true, dragRotate: false, pitchWithRotate: false,
+      // Para poder guardar la imagen del mapa (resumen del ano). Desde
+      // MapLibre 5 va adentro de canvasContextAttributes: suelto se ignora.
+      canvasContextAttributes: { preserveDrawingBuffer: true },
+    };
+  }
+
   function glifosLocales(url, tipo) {
     if (tipo !== 'Glyphs') return undefined;
     const m = /\/font\/([^/]+)\/(\d+-\d+)\.pbf/.exec(url);
@@ -3740,18 +3790,7 @@
       if (mapaMl) mapaMl.remove();
       mapaListo = false;
       mapaJuegoCargado = juego;
-      mapaMl = new maplibregl.Map({
-        container: 'mapCanvas', style: estiloMapa(juego), center: juego === 'ats' ? [-105, 39] : [10, 50], zoom: 4,
-        // Los tiles del juego empiezan en el zoom 4: mas lejos el mapa queda
-        // vacio (pasaba en el celular, con toda Europa en 330 px de ancho)
-        minZoom: 4,
-        attributionControl: false, transformRequest: glifosLocales,
-        // En el celular, un dedo hace scroll de la pagina y dos mueven el mapa
-        cooperativeGestures: true, dragRotate: false, pitchWithRotate: false,
-        // Para poder guardar la imagen del mapa (resumen del ano). Desde
-        // MapLibre 5 va adentro de canvasContextAttributes: suelto se ignora.
-        canvasContextAttributes: { preserveDrawingBuffer: true },
-      });
+      mapaMl = new maplibregl.Map(opcionesMapa('mapCanvas', juego));
       mapaMl.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
       const cargado = new Promise((ok) => mapaMl.once('load', ok));
       await cargado;
@@ -3925,7 +3964,16 @@
       }
       // Las ciudades no se parten ("Las / Vegas"): las etiquetas bajan.
       // Sin ciudades (viaje sin terminar), la carga o "Viaje", en gris.
-      const nombre = document.createElement('span');
+      // El nombre lleva a la pagina del viaje; tocar el resto de la fila lo
+      // despliega aca. En un perfil publico, solo si ese viaje se comparte.
+      const sePuedeAbrir = !modoPublico || perfilCompleto;
+      const conPagina = sePuedeAbrir || v.shared;
+      const nombre = document.createElement(conPagina ? 'a' : 'span');
+      if (conPagina) {
+        nombre.href = linkDeViaje(v.id);
+        nombre.addEventListener('click', (e) => e.stopPropagation());
+        nombre.addEventListener('keydown', (e) => e.stopPropagation());
+      }
       const ciudades = [v.city_src, v.city_dst].filter(Boolean).join(' → ');
       nombre.className = ciudades ? 'ruta-txt' : 'ruta-txt sin-ciudades';
       nombre.textContent = ciudades || v.cargo || t('tripUnnamed');
@@ -3953,7 +4001,7 @@
       // En el perfil publico no se abre el detalle: el recorrido es por
       // donde pasaste, y un perfil publico no lo da punto a punto. Si lo
       // sigo (aceptado), si: aceptar es dar ese permiso.
-      if (!modoPublico || perfilCompleto) {
+      if (sePuedeAbrir) {
         const abrir = () => alternarDetalle(v, repintar);
         fila.addEventListener('click', abrir);
         fila.addEventListener('keydown', (e) => {
@@ -3983,6 +4031,11 @@
           v.ferries ? t('tripFerries') + ' ' + plata(v.ferries, v.currency) : null,
           v.damage_delta ? t('tripDamage') + ' +' + numero(v.damage_delta, 1) + ' %' : null
         ]));
+        const verPagina = document.createElement('a');
+        verPagina.className = 'btn chico ver-pagina';
+        verPagina.href = linkDeViaje(v.id);
+        verPagina.textContent = t('tripPageOpen');
+        td.appendChild(verPagina);
         // Recien con el detalle: mientras llega, la tabla se redibuja y un
         // campo de nota a medio escribir se perdia.
         // Corregir, la nota y borrar son del dueno del viaje.
@@ -4070,8 +4123,9 @@
     if (v._detalle) Object.assign(v._detalle, datos.trip);
     Object.assign(v, datos.trip);
     repintar();
-    pintarRecientes();
     avisar(t('savedOk'), 'ok');
+    if (VIAJE) return;   // en la pagina del viaje no hay tablas ni resumen
+    pintarRecientes();
     // Cambiar el estado mueve los numeros (entregas, paises): se piden de nuevo.
     if (cambios.status) { traerResumen(); traerActivo(); traerLogros(); }
   }
@@ -4119,6 +4173,7 @@
         avisar(t(datos.error || 'error'), 'bad');
         return;
       }
+      if (VIAJE) { location.href = '/account/#logbook'; return; }
       // Puede estar en las dos tablas a la vez: sale de las dos, y el
       // resumen se vuelve a pedir porque contaba a este viaje.
       viajes = viajes.filter((v) => v.id !== viaje.id);
@@ -4295,7 +4350,9 @@
     ctx.font = fuente(500, 28);
     ctx.fillStyle = '#9aa4b2';
     const cuando = v.delivered_at || v.started_at;
-    const pie = [usuario && usuario.username ? '@' + usuario.username : null, cuando ? fecha(cuando) : null]
+    // En la pagina de un viaje, quien lo manejo: puede no ser quien la mira.
+    const deQuien = v._duenio || usuario;
+    const pie = [deQuien && deQuien.username ? '@' + deQuien.username : null, cuando ? fecha(cuando) : null]
       .filter(Boolean).join(' · ');
     ctx.fillText(pie, M, TARJETA_H - 60);
     ctx.font = fuente(700, 30);
@@ -4387,6 +4444,455 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillText(nombre, x, y);
     });
+  }
+
+  // ----------------------------------------------------- pagina de un viaje
+  // Cada viaje tiene su direccion, /trip/?ID, con todo lo que se sabe de el
+  // en una grilla: el mapa del juego con el recorrido, la velocidad a lo
+  // largo, los tiempos, la plata y el camion. Quien la puede ver lo decide la
+  // API (/trip-page/{id}): el dueno, a quien acepto como seguidor, y
+  // cualquiera con el link si el dueno prendio compartir ese viaje. En un
+  // viaje en curso es la pagina de estado: se actualiza sola.
+  const VIAJE_CADA_MS = 60000;   // el cliente manda un checkpoint cada 2 min
+  let viajeMapa = null;          // { mapa, cargado }
+  let viajePagina = null;        // lo ultimo que contesto la API
+  let viajeReloj = null;
+
+  function linkDeViaje(id) {
+    const api = API === API_POR_DEFECTO ? '' : '&api=' + encodeURIComponent(API);
+    return '/trip/?' + encodeURIComponent(id) + api;
+  }
+
+  function hacer(tag, clase, texto) {
+    const e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+
+  async function cargarViaje() {
+    document.documentElement.classList.add('viaje');
+    // La direccion que se copia de la barra es la corta. Misma profundidad
+    // que /account/, asi que los archivos relativos siguen andando.
+    try { history.replaceState(null, '', linkDeViaje(VIAJE)); } catch (e) {}
+    let r;
+    try { r = await pedir('/trip-page/' + encodeURIComponent(VIAJE)); } catch (e) { r = { ok: false, status: 0 }; }
+    if (!r.ok) {
+      const falta = r.status === 404;
+      $('tripMissing').setAttribute('data-i18n', falta ? 'tripPageNotFound' : 'offline');
+      $('tripMissing').textContent = t(falta ? 'tripPageNotFound' : 'offline');
+      $('tripMissingBox').hidden = false;
+      $('tripSignIn').hidden = !falta;
+      mostrarVista('viewTrip');
+      return;
+    }
+    viajePagina = r.datos;
+    mostrarVista('viewTrip');
+    pintarViaje();
+    if (viajePagina.trip.status === 'in_progress') {
+      viajeReloj = setInterval(refrescarViaje, VIAJE_CADA_MS);
+      document.addEventListener('visibilitychange', refrescarViaje);
+    }
+  }
+
+  async function refrescarViaje() {
+    if (document.hidden || !viajePagina) return;
+    let r;
+    try { r = await pedir('/trip-page/' + encodeURIComponent(VIAJE)); } catch (e) { return; }
+    if (!r.ok) {
+      // Dejo de compartirse, o se borro. Un corte de red, en cambio, no saca
+      // lo que ya se esta viendo.
+      if (r.status === 404) location.reload();
+      return;
+    }
+    // Lo que se estaba escribiendo en la nota no se pierde: vive en el viaje.
+    const { _borradorNota, _notaAbierta } = viajePagina.trip;
+    viajePagina = r.datos;
+    Object.assign(viajePagina.trip, { _borradorNota, _notaAbierta });
+    if (viajePagina.trip.status !== 'in_progress') {
+      clearInterval(viajeReloj);
+      document.removeEventListener('visibilitychange', refrescarViaje);
+    }
+    const escribiendo = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
+    if (!escribiendo) pintarViaje();
+  }
+
+  // Tarjeta de la grilla: titulo y pares rotulo/valor. Sin ningun valor no
+  // hay tarjeta: un viaje viejo o cortado no muestra una pila de guiones.
+  function tarjetaDatos(clave, filas, extra) {
+    const con = filas.filter(([, valor]) => valor != null && valor !== '');
+    if (!con.length && !extra) return null;
+    const caja = hacer('section', 'card');
+    caja.appendChild(hacer('h2', null, t(clave)));
+    if (con.length) {
+      const dl = hacer('dl', 'datos');
+      con.forEach(([rotulo, valor, clase]) => {
+        const fila = hacer('div', clase);
+        fila.appendChild(hacer('dt', null, t(rotulo)));
+        fila.appendChild(hacer('dd', null, valor));
+        dl.appendChild(fila);
+      });
+      caja.appendChild(dl);
+    }
+    sumar(caja, extra);
+    return caja;
+  }
+
+  function pintarViaje() {
+    if (!viajePagina) return;
+    const { trip: v, user: quien, access } = viajePagina;
+    const mio = access === 'owner';
+    v._detalle = v;       // la tarjeta para compartir lee el recorrido de ahi
+    v._duenio = quien;
+    const nombre = [v.city_src, v.city_dst].filter(Boolean).join(' → ') || v.cargo || t('tripUnnamed');
+    document.title = nombre + ' — Truck Dash';
+    $('tripBack').hidden = !mio;
+    $('tripName').textContent = nombre;
+
+    const chips = $('tripChips');
+    chips.textContent = '';
+    chips.append(hacer('span', 'juego-chip', (v.game || '').toUpperCase()));
+    if (v.job_kind === 'car' || v.job_kind === 'bus') {
+      chips.append(hacer('span', 'juego-chip auto', t(v.job_kind === 'bus' ? 'jobKindBus' : 'jobKindCar')));
+    }
+    // En curso no es lo mismo que manejando: lo dice la API (hubo noticias en
+    // los ultimos minutos).
+    const estado = v.status === 'in_progress' && !viajePagina.driving
+      ? etiqueta('gris', t('filterInProgress')) : etiquetaDeEstado(v);
+    if (v.status === 'delivered') chips.append(etiqueta('ontime', t('statsDelivered')));
+    if (estado) chips.append(estado);
+    if (v.modded) chips.append(etiqueta('gris', t('tripModded')));
+
+    const autor = $('tripDriver');
+    autor.textContent = '';
+    if (quien) autor.append(avatarDe(quien), linkAPerfil(quien));
+    autor.append(hacer('span', 'muted small', fechaHora(v.delivered_at || v.started_at)));
+
+    pintarAccionesViaje(v, mio);
+    pintarAvanceViaje(v);
+    pintarMapaViaje(v);
+    pintarGrillaViaje(v, mio);
+  }
+
+  function pintarAccionesViaje(v, mio) {
+    const acciones = $('tripActions');
+    acciones.textContent = '';
+    if (mio || viajePagina.access === 'link') {
+      const copiar = hacer('button', 'btn chico', t('tripPageCopy'));
+      copiar.disabled = mio && !v.shared;
+      copiar.addEventListener('click', async () => {
+        const link = location.origin + linkDeViaje(v.id);
+        try { await navigator.clipboard.writeText(link); avisar(t('linkCopied'), 'ok'); } catch (e) { avisar(link, 'ok'); }
+      });
+      acciones.append(copiar);
+    }
+    const imagen = botonCompartir(v);
+    imagen.textContent = t('tripPageImage');
+    acciones.append(imagen);
+    $('tripShareCard').hidden = !mio;
+    $('tripShared').checked = !!v.shared;
+  }
+
+  async function cambiarCompartido() {
+    const casilla = $('tripShared');
+    casilla.disabled = true;
+    let r;
+    try {
+      r = await pedir('/trips/' + viajePagina.trip.id, { method: 'PATCH', body: { shared: casilla.checked } });
+    } catch (e) { r = { ok: false, datos: {} }; }
+    casilla.disabled = false;
+    if (!r.ok) {
+      casilla.checked = !casilla.checked;  // no se guardo
+      avisar(t(r.datos.error || 'error'), 'bad');
+      return;
+    }
+    viajePagina.trip.shared = r.datos.trip.shared;
+    pintarAccionesViaje(viajePagina.trip, true);
+    avisar(t('savedOk'), 'ok');
+  }
+
+  // En curso: si esta manejando, cuanto lleva y cuando se supo.
+  function pintarAvanceViaje(v) {
+    const caja = $('tripLive');
+    caja.hidden = v.status !== 'in_progress';
+    caja.textContent = '';
+    if (caja.hidden) return;
+    caja.append(hacer('h2', null, t(viajePagina.driving ? 'drivingNow' : 'filterInProgress')));
+    const hecho = v.distance_tracked_km || 0, total = v.distance_planned_km || 0;
+    if (total) {
+      const barra = hacer('div', 'barrita');
+      const lleno = hacer('i');
+      lleno.style.width = Math.min(100, hecho / total * 100).toFixed(1) + '%';
+      barra.append(lleno);
+      caja.append(barra);
+    }
+    sumar(caja, renglon([total ? t('drivingProgress', distancia(hecho), distancia(total)) : null,
+                         t('drivingStarted', hace(v.started_at)), t('tripPageUpdated', hace(viajePagina.last_seen))]));
+  }
+
+  function pintarGrillaViaje(v, mio) {
+    const grilla = $('tripGrid');
+    grilla.textContent = '';
+    const poner = (nodo, ancha) => {
+      if (!nodo) return;
+      if (ancha) nodo.classList.add('ancha');
+      grilla.append(nodo);
+    };
+    const cobrado = v.status === 'delivered';
+    const pago = (monto) => (monto ? plata(monto, v.currency) : null);
+    const gasto = (monto) => (monto ? '−' + plata(monto, v.currency) : null);
+    const lugar = (ciudad, empresa) => [ciudad, empresa].filter(Boolean).join(' · ');
+
+    poner(graficoVelocidad(v), true);
+    poner(tarjetaDatos('tripPageJob', [
+      ['tripPageFrom', lugar(v.city_src, v.company_src)],
+      ['tripPageTo', lugar(v.city_dst, v.company_dst)],
+      ['tripCargo', v.cargo],
+      ['tripPageWeight', v.cargo_mass ? masa(v.cargo_mass) : null],
+      [etiquetaDeVehiculo(v), [v.truck_brand, v.truck_name].filter(Boolean).join(' ')],
+    ]));
+    poner(tarjetaDatos('colDistance', [
+      ['tripPlanned', v.distance_planned_km ? distancia(v.distance_planned_km) : null],
+      ['tripGameDistance', v.distance_game_km ? distancia(v.distance_game_km) : null],
+      ['tripPageTracked', v.distance_tracked_km ? distancia(v.distance_tracked_km) : null],
+      ['tripAvgSpeed', v.avg_speed ? velocidad(v.avg_speed) : null],
+      ['statsTopSpeed', v.max_speed ? velocidad(v.max_speed) : null],
+    ], v.trimmed ? renglon([t('tripTrimmed')]) : null));
+    poner(tarjetaDatos('tripPageTimes', [
+      ['tripPageStarted', fechaHora(v.started_at)],
+      ['statsDelivered', v.delivered_at && cobrado ? fechaHora(v.delivered_at) : null],
+      ['colTime', v.real_hours ? duracion(v.real_hours) : null],
+      ['tripPageWheel', v.game_hours ? duracion(v.game_hours) : null],
+      ['tripPageAsleep', v.sleep_hours ? duracion(v.sleep_hours) : null],
+      ['tripPageTotal', v.total_game_hours ? (v.total_game_hours_approx ? '≈ ' : '') + duracion(v.total_game_hours) : null],
+    ]));
+    // La plata: lo cobrado menos lo que costo. Sin entregar no hay neto: el
+    // pago es lo ofrecido y todavia no es de nadie.
+    const costos = (v.tolls || 0) + (v.fines || 0) + (v.ferries || 0);
+    poner(tarjetaDatos('tripPageMoney', [
+      [cobrado ? 'colPay' : 'tripOffered', pago(v.revenue)],
+      ['tripTolls', gasto(v.tolls)],
+      ['tripFerries', gasto(v.ferries)],
+      ['tripFines', gasto(v.fines)],
+      ['tripPenalty', gasto(v.cancel_penalty)],
+      ['statsNet', cobrado && v.revenue && costos ? plata(v.revenue - costos, v.currency) : null, 'neto'],
+    ]));
+    // El consumo con los km que se midieron: el combustible es el de esos.
+    const km = v.distance_tracked_km;
+    poner(tarjetaDatos(etiquetaDeVehiculo(v), [
+      ['tripFuel', v.fuel_used ? volumen(v.fuel_used) : null],
+      ['tripPageConsumption', v.fuel_used && km >= 10 ? consumo(v.fuel_used / km * 100) : null],
+      ['tripDamage', v.damage_delta != null ? '+' + numero(v.damage_delta, 1) + ' %' : null],
+    ]));
+    if ((v.countries || []).length) {
+      poner(tarjetaDatos('statsCountries', [], listaDePaises(v.countries)));
+    }
+    const paradas = listaDeParadas(v.bus_stops);
+    if (paradas) {
+      const caja = hacer('section', 'card');
+      caja.append(paradas);
+      poner(caja, true);
+    }
+    const avisos = [];
+    if (v.status === 'abandoned') avisos.push(t('tripAbandonedHelp'));
+    if (v.vtc && cobrado) {
+      avisos.push(t(v.vtc_counts ? 'tripVtc' : 'tripVtcNo'));
+      if (v.vtc_review_reason) avisos.push(t('tripVtcReason', v.vtc_review_reason));
+    }
+    avisos.forEach((texto) => poner(hacer('p', 'notice', texto), true));
+    if (mio) {
+      const caja = hacer('section', 'card');
+      caja.append(panelCorreccion(v, pintarViaje));
+      const borrar = hacer('div', 'acciones');
+      borrar.append(botonBorrar(v));
+      caja.append(borrar);
+      poner(caja, true);
+    }
+    poner(hacer('p', 'muted small trip-id', t('tripPageId') + ' ' + v.id), true);
+  }
+
+  // El mapa del juego con el recorrido encima, del color de la velocidad. Sin
+  // WebGL, sin los archivos del mapa, en un mapa aparte (Grand Utopia) o si el
+  // viaje no entra en la pantalla con el zoom mas lejano que tienen los tiles
+  // (de punta a punta de Europa en un celular), el dibujo de siempre.
+  async function pintarMapaViaje(v) {
+    const segmentos = cortarSaltos(v.route || []);
+    const caja = $('tripMap');
+    const pie = $('tripMapFoot');
+    pie.textContent = '';
+    $('tripMapCard').hidden = false;
+    if (segmentos.reduce((n, s) => n + s.length, 0) < 2) {
+      caja.hidden = true;
+      sumar(pie, renglon([t('tripNoRoute')]));
+      return;
+    }
+    const tope = topeDeVelocidad(segmentos);
+    if (tope) pie.append(leyendaDeVelocidad(tope));
+    if (segmentos.length > 1) sumar(pie, renglon([t('tripRouteGaps')]));
+    const mods = (v.map_variant || '').split('+');
+    const aparte = mods.includes('grand_utopia') && !mods.includes('eu_grand_utopia');
+    try {
+      if (aparte || !hayWebgl()) throw new Error('sin mapa');
+      if (!viajeMapa) {
+        // En la variable antes de esperar: dos repintados seguidos no arman
+        // dos mapas.
+        viajeMapa = crearMapaViaje(v.game);
+        viajeMapa.catch(() => {});
+      }
+      const mapa = await viajeMapa;
+      if (viajePagina.trip !== v) return;  // llego otro estado mientras cargaba
+      dibujarEnMapa(mapa, v, segmentos, tope);
+    } catch (e) {
+      if (viajePagina.trip !== v) return;
+      const dibujo = dibujarRecorrido(v.route);
+      caja.textContent = '';
+      caja.className = 'detalle trip-mapa trip-dibujo';
+      if (dibujo) caja.append(conNombres(dibujo, [v.city_src, v.status === 'delivered' ? v.city_dst : null]));
+    }
+  }
+
+  async function crearMapaViaje(juego) {
+    await cargarLibsMapa();
+    // La proyeccion de la pagina de las VTC: la misma cuenta que la app.
+    if (typeof VtcMapa === 'undefined') await cargarScript('../vtc/mapa.js');
+    const mapa = new maplibregl.Map(opcionesMapa('tripMap', juego));
+    mapa.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    await new Promise((ok) => mapa.once('load', ok));
+    const vacio = { type: 'FeatureCollection', features: [] };
+    ['tramos', 'huecos', 'puntas', 'aqui'].forEach((id) => mapa.addSource(id, { type: 'geojson', data: vacio }));
+    const ancho = ['interpolate', ['linear'], ['zoom'], 4, 3, 10, 6];
+    const redondo = { 'line-cap': 'round', 'line-join': 'round' };
+    mapa.addLayer({ id: 'huecos', type: 'line', source: 'huecos',
+      paint: { 'line-color': '#9aa4b2', 'line-width': 2, 'line-dasharray': [2, 2] } }, 'country-label');
+    mapa.addLayer({ id: 'tramos', type: 'line', source: 'tramos', layout: redondo,
+      paint: { 'line-color': ['get', 'c'], 'line-width': ancho } }, 'country-label');
+    mapa.addLayer({ id: 'puntas', type: 'circle', source: 'puntas',
+      paint: { 'circle-color': ['get', 'c'], 'circle-radius': 6, 'circle-stroke-color': '#0b0d10', 'circle-stroke-width': 2 } });
+    mapa.addLayer({ id: 'aqui', type: 'circle', source: 'aqui',
+      paint: { 'circle-color': '#ffffff', 'circle-radius': 7, 'circle-stroke-color': '#3b9eff', 'circle-stroke-width': 3 } });
+    return mapa;
+  }
+
+  function dibujarEnMapa(mapa, v, segmentos, tope) {
+    const lineas = segmentos.map((seg) => seg.map((p) => VtcMapa.aLngLat(v.game, p[0], p[1])));
+    const tramo = (coordinates, c) => ({ type: 'Feature', properties: { c }, geometry: { type: 'LineString', coordinates } });
+    const punto = (coordinates, c) => ({ type: 'Feature', properties: { c }, geometry: { type: 'Point', coordinates } });
+    const capa = (features) => ({ type: 'FeatureCollection', features });
+    const tramos = [], huecos = [];
+    segmentos.forEach((seg, i) => {
+      const linea = lineas[i];
+      if (tope && seg.every((p) => p.length > 2)) {
+        for (let k = 1; k < seg.length; k++) {
+          tramos.push(tramo([linea[k - 1], linea[k]], colorDeVelocidad((seg[k - 1][2] + seg[k][2]) / 2, tope)));
+        }
+      } else if (linea.length > 1) tramos.push(tramo(linea, '#3b9eff'));
+      if (i) huecos.push(tramo([lineas[i - 1][lineas[i - 1].length - 1], linea[0]], '#9aa4b2'));
+    });
+    const puntos = lineas.flat();
+    mapa.getSource('tramos').setData(capa(tramos));
+    mapa.getSource('huecos').setData(capa(huecos));
+    mapa.getSource('puntas').setData(capa([punto(puntos[0], '#ffffff'), punto(puntos[puntos.length - 1], '#ff8a3d')]));
+    // Se encuadra una vez: despues, el mapa es de quien lo mira.
+    if (mapa._encuadrado) return;
+    const caja = puntos.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])],
+      [Infinity, Infinity, -Infinity, -Infinity]);
+    const limites = [[caja[0], caja[1]], [caja[2], caja[3]]];
+    // cameraForBounds no baja del zoom minimo: se saca un momento para saber
+    // cual haria falta.
+    const minimo = mapa.getMinZoom();
+    const margen = mapa.getContainer().clientWidth < 500 ? 14 : 50;
+    mapa.setMinZoom(0);
+    const camara = mapa.cameraForBounds(limites, { padding: margen, maxZoom: 10 });
+    mapa.setMinZoom(minimo);
+    if (camara && camara.zoom < minimo) {
+      mapa.remove();
+      viajeMapa = Promise.reject(new Error('no entra'));
+      viajeMapa.catch(() => {});
+      throw new Error('no entra');
+    }
+    mapa._encuadrado = true;
+    mapa.fitBounds(limites, { padding: margen, maxZoom: 10, duration: 0 });
+  }
+
+  // El punto del grafico, tambien en el mapa.
+  function marcarEnMapa(v, p) {
+    if (!viajeMapa) return;
+    viajeMapa.then((mapa) => {
+      mapa.getSource('aqui').setData({ type: 'FeatureCollection', features: p ? [{ type: 'Feature', properties: {},
+        geometry: { type: 'Point', coordinates: VtcMapa.aLngLat(v.game, p[0], p[1]) } }] : [] });
+    }).catch(() => {});
+  }
+
+  // La velocidad a lo largo del recorrido. Los puntos no traen hora, asi que
+  // el eje es la distancia; el mapa del juego esta a escala y no igual en
+  // ciudad que en ruta, por eso los km del cartel son aproximados.
+  function graficoVelocidad(v) {
+    const puntos = [];
+    let largo = 0;
+    cortarSaltos(v.route || []).forEach((seg) => seg.forEach((p, k) => {
+      if (k) largo += Math.hypot(p[0] - seg[k - 1][0], p[1] - seg[k - 1][1]);
+      if (p.length > 2) puntos.push({ d: largo, v: p[2], p, corte: k === 0 });
+    }));
+    if (puntos.length < 3 || !largo) return null;
+    const W = 1000, H = 200;
+    const enUnidad = (kmh) => (imperial() ? kmh * 0.621371 : kmh);
+    const maximo = Math.max(...puntos.map((x) => enUnidad(x.v)));
+    const paso = maximo > 100 ? 50 : 25;
+    const techo = Math.max(paso, Math.ceil(maximo / paso) * paso);
+    const X = (x) => x.d / largo * W, Y = (x) => H - enUnidad(x.v) / techo * H;
+
+    const caja = hacer('section', 'card');
+    caja.append(hacer('h2', null, t('tripPageSpeedChart')));
+    const lienzo = hacer('div', 'vel-grafico');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', [t('tripPageSpeedChart'),
+      v.avg_speed ? t('tripAvgSpeed') + ' ' + velocidad(v.avg_speed) : null,
+      v.max_speed ? t('statsTopSpeed') + ' ' + velocidad(v.max_speed) : null].filter(Boolean).join(', '));
+    for (let y = 0; y <= techo; y += paso) {
+      const guia = document.createElementNS(SVG_NS, 'line');
+      guia.setAttribute('class', 'guia');
+      guia.setAttribute('x1', 0); guia.setAttribute('x2', W);
+      guia.setAttribute('y1', H - y / techo * H); guia.setAttribute('y2', H - y / techo * H);
+      guia.setAttribute('vector-effect', 'non-scaling-stroke');
+      svg.append(guia);
+      const rotulo = hacer('span', 'eje', numero(y));
+      rotulo.style.top = (100 - y / techo * 100) + '%';
+      lienzo.append(rotulo);
+    }
+    const traza = document.createElementNS(SVG_NS, 'path');
+    traza.setAttribute('class', 'vel');
+    traza.setAttribute('vector-effect', 'non-scaling-stroke');
+    traza.setAttribute('d', puntos.map((x) => (x.corte ? 'M' : 'L') + X(x).toFixed(1) + ' ' + Y(x).toFixed(1)).join(''));
+    svg.append(traza);
+    const cursor = hacer('i', 'cursor');
+    const cartel = hacer('div', 'cartel');
+    cursor.hidden = cartel.hidden = true;
+    lienzo.append(svg, cursor, cartel);
+    const kmTotal = v.distance_tracked_km || 0;
+    svg.addEventListener('pointermove', (e) => {
+      const r = svg.getBoundingClientRect();
+      const d = (e.clientX - r.left) / r.width * largo;
+      const cerca = puntos.reduce((a, b) => (Math.abs(b.d - d) < Math.abs(a.d - d) ? b : a));
+      const f = cerca.d / largo;
+      cursor.hidden = cartel.hidden = false;
+      cursor.style.left = cartel.style.left = (f * 100) + '%';
+      cartel.classList.toggle('izq', f > 0.6);
+      cartel.textContent = velocidad(cerca.v) + (kmTotal ? ' · ≈ ' + distancia(kmTotal * f) : '');
+      marcarEnMapa(v, cerca.p);
+    });
+    svg.addEventListener('pointerleave', () => {
+      cursor.hidden = cartel.hidden = true;
+      marcarEnMapa(v, null);
+    });
+    caja.append(lienzo);
+    const puntas = hacer('div', 'vel-puntas muted small');
+    puntas.append(hacer('span', null, v.city_src || ''), hacer('span', null, imperial() ? 'mph' : 'km/h'),
+                  hacer('span', null, (v.status === 'delivered' && v.city_dst) || ''));
+    caja.append(puntas);
+    return caja;
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -4793,6 +5299,13 @@
     $('emailCancelLink').addEventListener('click', cancelarVinculoMail);
     $('btnChangeUsername').addEventListener('click', () => pedirNombre(usuario.username));
     $('publicToggle').addEventListener('change', cambiarPrivacidad);
+    $('tripShared').addEventListener('change', cambiarCompartido);
+    $('tripSignIn').addEventListener('click', () => {
+      // Con volverAVtc: despues de entrar vuelve a este viaje.
+      try {
+        sessionStorage.setItem('truckdash_volver', JSON.stringify({ a: linkDeViaje(VIAJE), cuando: Date.now() }));
+      } catch (e) {}
+    });
     $('btnSignOut').addEventListener('click', cerrarSesion);
     $('btnSignOutAll').addEventListener('click', cerrarTodas);
     $('deviceForm').addEventListener('submit', vincularDispositivo);

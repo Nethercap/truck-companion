@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Trip - Truck Dash</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="icon" type="image/svg+xml" href="../app/assets/logo.svg" />
+<!-- La vista previa del link en Discord y demas: no corren JS, asi que es la
+     misma para todos los viajes. -->
+<meta property="og:site_name" content="Truck Dash" />
+<meta property="og:title" content="A trip on Truck Dash" />
+<meta property="og:description" content="Route, speed, times and pay of a job in Euro Truck Simulator 2 or American Truck Simulator." />
+<meta property="og:image" content="https://trucksim-dash.com/assets/cuentas-landing.webp" />
+<meta name="twitter:card" content="summary_large_image" />
+<!-- Direccion propia de cada viaje: trucksim-dash.com/trip/?ID. Como /u/, la
+     dibuja la pantalla de cuenta (/account/?trip=), que despues vuelve a
+     poner esta direccion en la barra. -->
+<script>
+  (function () {
+    var partes = location.search.replace(/^\?/, '').split('&');
+    var id = '';
+    try { id = decodeURIComponent(partes[0]); } catch (e) { id = partes[0]; }
+    var resto = partes.slice(1).join('&');
+    location.replace('/account/?trip=' + encodeURIComponent(id) + (resto ? '&' + resto : ''));
+  })();
+</script>
+</head>
+<body></body>
+</html>
