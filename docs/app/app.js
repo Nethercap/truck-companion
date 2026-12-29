@@ -7458,9 +7458,9 @@ const TRIM_WINDOW_M = 400;
 const ROUTE_REDRAW_MS = 1000;
 let routeRedrawMs = ROUTE_REDRAW_MS; // sin JIT es lo que mas pesa: la app nativa lo sube (conduccion.js)
 let routeDrawnAt = 0;
-function trimRouteBehindTruck(x, z) {
+function trimRouteBehindTruck(x, z, headingDeg = null) {
   if (!currentRouteWorldPoints || currentRouteWorldPoints.length < 2 || !map.getSource('route')) return;
-  const cerca = projectAheadOnRoute(currentRouteWorldPoints, x, z, TRIM_WINDOW_M);
+  const cerca = projectAheadOnRoute(currentRouteWorldPoints, x, z, TRIM_WINDOW_M, headingDeg);
   if (!cerca) return;
   const { idx: bestIdx, point: bestPoint, dist: bestDist } = cerca;
   if (bestDist > GPS_HINT_OFF_ROUTE_M) offRouteAt = Date.now(); // para el aviso de F5
@@ -7720,6 +7720,42 @@ async function checkJobPlace(data, place) {
   }
 }
 
+// ProMods en TruckersMP con un cliente que no lo ve (createRoadFit en pure.js): si
+// el camion anda por donde el mapa cargado no tiene calles, se mira el grafo de
+// ProMods y, si las tiene, se cambia a ese. Vale mientras no cambie la deteccion,
+// como el mapa de un trabajo (jobMap). Si despues tampoco calza, se vuelve y no se
+// prueba mas en esta pagina.
+const roadFit = createRoadFit();
+let roadFitMap = null; // el mapa con el que se juntaron los puntos
+let roadFitDone = false;
+let roadFitTries = 0; // cada una baja el grafo: a la tercera que no calza no se insiste
+async function checkRoadFit(x, z, game, speedKmh) {
+  if (roadFitDone || !modsAuto || localMaps[game] || conn.demo || conn.spectator || !routeGraph) return;
+  const otro = roadFitVariant(game, detectedMods && detectedMods[game], MAP_DATA_VERSION);
+  if (!otro || !GAME_MAPS[otro]) return;
+  if (roadFitMap !== currentGame) { roadFitMap = currentGame; roadFit.reset(); }
+  const cerca = (px, pz) => { const c = arcsNearPoint(routeGraph, px, pz, null, { maxDistM: ROAD_FIT.offM })[0]; return c ? c.dist : Infinity; };
+  if (!roadFit.push(x, z, speedKmh, cerca)) return;
+  roadFitDone = true;
+  const enOtro = currentGame === otro;
+  if (enOtro) { if (jobMap && jobMap.byRoads) jobMap = null; return; }
+  const puntos = roadFit.points(), primary = resolveModVariant(game);
+  try {
+    const res = await fetch(`${GAME_MAPS[otro].assetsDir}/route-graph-${otro}-v3.bin?v=${MAP_DATA_VERSION[otro]}&g=${ROUTE_GRAPH_V3_REV}`, { priority: 'low' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const calza = roadFitMatches(graphRoadDistances(decodeRouteGraphBin(await res.arrayBuffer()), puntos));
+    roadFitDone = !calza && ++roadFitTries >= 3;
+    roadFit.reset();
+    if (!calza || resolveModVariant(game) !== primary) return;
+    jobMap = { game, primary, variant: otro, byRoads: true }; // updateMap lo carga en el proximo dato
+    showToast(t('roadFitSwitched').replace('{map}', GAME_MAPS[otro].label), 'info', 10000);
+  } catch (err) {
+    console.warn('no se pudo mirar el grafo de ' + otro, err);
+    roadFitDone = ++roadFitTries >= 3;
+    roadFit.reset(); // con otros 600 m sin calle se prueba de nuevo
+  }
+}
+
 function resolveModVariant(game) {
   const g = game || 'ats';
   // Armado en la PC para los mods activos: se armo justo porque el de R2 no
@@ -7909,6 +7945,7 @@ function updateMap(position, game, gameHeadingDeg, sample = null) {
       ws.send(JSON.stringify({ type: 'offmap', game: lastData.game }));
     }
   }
+  checkRoadFit(position.x, position.z, game, here.speedKmh);
   checkWaypointReached(position.x, position.z);
   checkGameGpsViaReached(position.x, position.z);
   updateCurrentRoad(position.x, position.z);
@@ -8003,7 +8040,7 @@ function updateMap(position, game, gameHeadingDeg, sample = null) {
     }
   }
 
-  trimRouteBehindTruck(position.x, position.z);
+  trimRouteBehindTruck(position.x, position.z, gameHeadingDeg);
 }
 
 function formatSeconds(totalSeconds) {
@@ -8783,7 +8820,7 @@ function turnReportMapChoice(game) {
     detected: detectedMods && detectedMods[game] ? detectedMods[game] : null,
     manual: manual && manual !== 'none' ? manual : null,
     version: version && version !== 'latest' ? version : null,
-    jobMap: jobMap && jobMap.game === game ? jobMap.variant : null,
+    jobMap: jobMap && jobMap.game === game ? jobMap.variant : null, jobMapByRoads: !!(jobMap && jobMap.byRoads),
     names: detectedModNames && Array.isArray(detectedModNames[game]) ? detectedModNames[game] : null,
   };
 }

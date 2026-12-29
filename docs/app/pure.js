@@ -4910,7 +4910,7 @@ function turnReportMapLines(m) {
   else como = `manual, ${m.manual || 'base'}`;
   const extra = [];
   if (m.version) extra.push(`game version ${m.version}`);
-  if (m.jobMap) extra.push(`switched to ${m.jobMap} for this job`);
+  if (m.jobMap) extra.push(m.jobMapByRoads ? `switched to ${m.jobMap}, the truck is on its roads` : `switched to ${m.jobMap} for this job`);
   const lineas = [`Map choice: ${como}${extra.length ? `; ${extra.join('; ')}` : ''}`];
   const nombres = Array.isArray(m.names) ? m.names.filter((n) => typeof n === 'string' && n) : null;
   if (nombres && nombres.length) {
@@ -5456,8 +5456,18 @@ function facilityCodesFor(category, drivingCar) {
 // indicaciones eran las del regreso (reporte del 16-10, ATS + C2C). Gana el
 // tramo mas temprano de los que estan a menos de ROUTE_PROJECT_TIE_M del mas
 // cercano: la vuelta recien cuando el camion de verdad esta en ella.
+//
+// headingDeg: el rumbo del camion (el del juego), o null. En un lazo corto la
+// ruta se cruza a si misma adentro de la ventana, y arriba del cruce lo mas
+// cercano es el tramo de despues del lazo: la linea perdia el lazo entero antes
+// de recorrerlo (reporte #78, 26-12, ProMods cerca de Tallin: 360 m de lazo, el
+// camion al oeste y la ruta ya al sur). Si el tramo que gana va para otro lado
+// que el camion y uno de antes, a menos de ROUTE_CROSS_LANE_M, va como el, es ese.
 const ROUTE_PROJECT_TIE_M = 1;
-function projectAheadOnRoute(points, x, z, baseWindowM = 400) {
+const ROUTE_CROSS_LANE_M = 15; // el camion en el carril de afuera de una autopista
+const ROUTE_CROSS_DEG = 60;
+const ROUTE_CROSS_MIN_M = 60; // de ruta entre los dos: menos es una esquina, no un cruce
+function projectAheadOnRoute(points, x, z, baseWindowM = 400, headingDeg = null) {
   if (!points || points.length < 2) return null;
   const moved = Math.hypot(x - points[0][0], z - points[0][1]);
   const windowM = baseWindowM + 2 * moved;
@@ -5470,15 +5480,25 @@ function projectAheadOnRoute(points, x, z, baseWindowM = 400) {
     const [bx, bz] = points[i + 1];
     const dx = bx - ax, dz = bz - az;
     const lenSq = dx * dx + dz * dz;
-    along += Math.sqrt(lenSq);
+    const len = Math.sqrt(lenSq);
+    along += len;
     let t = lenSq > 0 ? ((x - ax) * dx + (z - az) * dz) / lenSq : 0;
     t = Math.max(0, Math.min(1, t));
     const px = ax + t * dx, pz = az + t * dz;
     const dist = Math.hypot(x - px, z - pz);
-    seen.push({ idx: i, point: [px, pz], dist });
+    seen.push({ idx: i, point: [px, pz], dist, at: along - len * (1 - t), dx, dz });
     if (dist < minDist) minDist = dist;
   }
-  return seen.find(s => s.dist <= minDist + ROUTE_PROJECT_TIE_M);
+  let best = seen.find(s => s.dist <= minDist + ROUTE_PROJECT_TIE_M);
+  if (Number.isFinite(headingDeg) && best.idx > 0) {
+    const vaComoElCamion = (s) => (s.dx || s.dz)
+      && Math.abs(((Math.atan2(s.dx, -s.dz) * 180 / Math.PI - headingDeg + 540) % 360 + 360) % 360 - 180) <= ROUTE_CROSS_DEG;
+    if (!vaComoElCamion(best)) {
+      const antes = seen.filter(s => best.at - s.at > ROUTE_CROSS_MIN_M && s.dist <= ROUTE_CROSS_LANE_M && vaComoElCamion(s));
+      if (antes.length) best = antes.reduce((a, b) => (b.dist < a.dist ? b : a));
+    }
+  }
+  return { idx: best.idx, point: best.point, dist: best.dist };
 }
 
 // El total contra el que se mide la barra de progreso del resumen de ruta.
@@ -5653,6 +5673,74 @@ function alternateModVariants(game, det, published) {
   if (det.roextended) lista.push('ets2_promods_roex');
   if (det.rusmap && det.promods) lista.push('ets2_promods_rusmap');
   return lista.filter((v) => published && published[v]);
+}
+
+// En TruckersMP el log del juego no trae la lista de mods, asi que un cliente de
+// antes de la 1.5.54 no ve ProMods en su servidor y la web cargaba el mapa de
+// TruckersMP: en Munich el camion iba a 200 m de cualquier calle nuestra y la ruta
+// se recalculaba sin parar (reportes #82 y #83, 29-12). Lo que lo dice es por
+// donde anda: createRoadFit junta un punto cada stepM manejando y avisa (push
+// devuelve true) cuando minOff de los ultimos keep quedan a mas de offM de toda
+// calle del mapa cargado. Ahi se mira si el de ProMods los tiene
+// (roadFitMatches). distanceTo(x, z): metros a la calle mas cercana; se llama
+// solo por punto nuevo.
+const ROAD_FIT = { stepM: 100, keep: 12, offM: 60, minOff: 6, minKmh: 30, nearM: 25, nearShare: 0.8 };
+function createRoadFit(o = ROAD_FIT) {
+  let puntos = [];
+  return {
+    push(x, z, speedKmh, distanceTo) {
+      if (!Number.isFinite(x) || !Number.isFinite(z) || !(Math.abs(speedKmh) >= o.minKmh)) return false;
+      const ultimo = puntos[puntos.length - 1];
+      const movido = ultimo ? Math.hypot(x - ultimo.x, z - ultimo.z) : Infinity;
+      if (movido < o.stepM) return false;
+      if (ultimo && movido > o.stepM * 10) puntos = []; // un ferry o un viaje rapido
+      puntos.push({ x, z, off: distanceTo(x, z) > o.offM });
+      if (puntos.length > o.keep) puntos.shift();
+      return puntos.filter(p => p.off).length >= o.minOff;
+    },
+    points: () => puntos.map(p => [p.x, p.z]),
+    reset() { puntos = []; },
+  };
+}
+
+// Si un mapa tiene calles por donde anduvo el camion: distances, metros de cada
+// punto a la calle mas cercana de ese mapa (graphRoadDistances).
+function roadFitMatches(distances, o = ROAD_FIT) {
+  return !!distances && distances.length > 0 && distances.filter(d => d <= o.nearM).length >= distances.length * o.nearShare;
+}
+
+// Los mapas que puede tener quien juega con esa deteccion sin que el cliente lo
+// sepa: ProMods en TruckersMP.
+function roadFitVariant(game, det, published) {
+  return game === 'ets2' && det && det.truckersmp && !det.promods && published && published.ets2_promods ? 'ets2_promods' : null;
+}
+
+// Metros de cada punto a la calle mas cercana de un grafo recien decodificado
+// (decodeRouteGraphBin), sin armarlo: es para mirar un mapa que no se esta usando.
+function graphRoadDistances(d, points) {
+  const LEJOS = 3000; // ninguna arista de calle es tan larga
+  const out = points.map(() => Infinity);
+  if (!points.length) return out;
+  const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+  const x0 = Math.min(...xs) - LEJOS, x1 = Math.max(...xs) + LEJOS, z0 = Math.min(...zs) - LEJOS, z1 = Math.max(...zs) + LEJOS;
+  for (let e = 0; e < d.ne; e++) {
+    const a = d.edgeA[e], ax = d.nodes[2 * a], az = d.nodes[2 * a + 1];
+    if (ax < x0 || ax > x1 || az < z0 || az > z1 || (d.edgeF[e] & 1)) continue; // 1: ferry o tren
+    const b = d.edgeB[e];
+    let px = ax, pz = az;
+    for (let m = d.midOff[e]; m <= d.midOff[e + 1]; m++) {
+      const fin = m === d.midOff[e + 1];
+      const qx = fin ? d.nodes[2 * b] : d.midXY[2 * m], qz = fin ? d.nodes[2 * b + 1] : d.midXY[2 * m + 1];
+      const dx = qx - px, dz = qz - pz, l2 = dx * dx + dz * dz;
+      for (let k = 0; k < points.length; k++) {
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((xs[k] - px) * dx + (zs[k] - pz) * dz) / l2)) : 0;
+        const dist = Math.hypot(xs[k] - px - dx * t, zs[k] - pz - dz * t);
+        if (dist < out[k]) out[k] = dist;
+      }
+      px = qx; pz = qz;
+    }
+  }
+  return out;
 }
 
 // De los mapas candidatos ([{ variant, cities }], en orden de preferencia), el
@@ -9866,6 +9954,6 @@ function convoyDriverUrl(href, pairing, convoy) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { vtcOf, vtcChipView, createVtcModeRequest, VTC_MODE_TIMEOUT_MS, vtcJobKey, createVtcJobNotice, vtcEventOf, vtcEventPlaceLabel, vtcEventView, VTC_EVENT_TOAST_MS, createBusyGate, BUSY_GATE_FACTOR, createOffRouteRetry, OFF_ROUTE_RETRY_M, alternateModVariants, variantForJobPlace, localMapRebuilt, canOfferMapBuild, navReportRefreshDue, NAV_REPORT_REFRESH_MS, poiUrls, POI_SITE_BASE, webVersionIn, webVersionNewer, webUpdateAction, PAIRING_CODE_KEY, normalPairingCode, pairingCodeToSave, savedPairingCode, storedPairingCode, convoyLinkStart, convoyNotFoundAction, convoyDriverUrl, gameGpsKmMatches, gameGpsCandidates, gameGpsGuessList, gameGpsPlaces, gameGpsSaveCandidates, gameGpsSaveJobCandidates, GAME_GPS_SAVE_SAME_M, gameGpsSaveMatches, gameGpsSavePick, createGameGpsSaveArrival, GAME_GPS_SAVE_FRESH_M, gameGpsSaveStale, GAME_GPS_KM_PER_WORLD_M, createGameGpsViaCheck, gameGpsViaTails, GAME_GPS_VIA_RECHECK_TICKS, GAME_GPS_VIA_RECHECK_MS, GAME_GPS_SAVE_TOL_KM, GAME_GPS_SAVE_TOL_FRAC, gameGpsGuessStep, gameGpsGuessPanelShown, clientReadSavesOf, createReadSavesHint, GAME_GPS_GUESS_MAX_KM, GAME_GPS_GUESS_MAX, turnReportJobLine, turnReportBusLine, TURN_REPORT_BUS_CHARS, companyForJob, companyRouteEnd, COMPANY_ENTRY_MAX_M, routeEndPoint, approxNoticeKey, turnReportMapLines, turnReportDlcLine, TURN_REPORT_MODS_CHARS, nearStopCandidates, createNearStopPick, createNearStops, roadShieldPoints, citiesOnLand, basemapFitsCities, BASEMAP_MIN_LAND_SHARE, basemapForVariant, BASEMAP_PROMODS, compassView, layoutResizeCornerPx, turnPassed, stoppedRouteLead, snapRouteStartToNode, ROUTE_START_SNAP_M, recalcRouteStart, recalcOnRoute, STOPPED_LEAD_MAX_M, STOPPED_LEAD_BACK_M, CAB_WINDOW_SIZE, cabModeFromSearch, CAB_MAP_HEIGHT, CAB_SIZE_MIN, CAB_SIZE_MAX, CAB_SIZE_DEFAULT, cabSizeSetting, cabMapScale, cabSizeStep, cabViewUrl, turnIconShape, turnIconHtml, turnTextWithoutArrow, routeIdentity, routeDismissed, plainWaypoints, createTrailerPickupWatch, trailerPickupJobKey, TRAILER_PICKUP_MARKET_RE, offMapJobPlace, GAME_EVENT_AREAS, GAME_EVENT_AREA_MARGIN_M, gameEventAreaAt, gameEventCity, hasJobDestination, jobPanelFields, busJobOf, busStopPlace, busStopList, busRouteTarget, busPassengersOnBoard, busNextStopLine, createBusJobMemory, busDeliveryStops, ringCcw, sweepCcw, decodeTimesBin, voiceIsUrgent, voiceQueueAction, voiceQueuePick, longestStraightFrac, RING_MAX_STRAIGHT, ovalRing, straightRuns, OVAL_RING, compactIslandM, COMPACT_MIN_ISLAND_M, startArcForHeading, START_ARC_TIE_M, START_ARC_STUB_M, START_ARC_MAX_ALTS, arcsNearPoint, waypointArcs, waypointPassesBy, busStopArcs, busStopRoadPoint, BUS_STOP_ARC_M, BUS_STOP_ARC_TIE_M, routeReachability, slowNodes, yardNodes, stopEndNodes, STOP_SLOW_KMH, STOP_SLOW_NODE_M, STOP_SLOW_TIE_M, STOP_SIDE_SWITCH_M, WAYPOINT_ARC_M, WAYPOINT_ARC_TIE_M, routeEdgeCost, ROUTE_TIE_S_PER_M, ROUTE_SHORT_M_PER_S, routeUTurnCost, ROUTE_UTURN_PENALTY_S, ROUTE_UTURN_PENALTY_M, ROUTE_GAME_MATCH, routeGameAgreement, routeGameMayDiffer, routeSharedFrac, pickRouteLikeGame, ROUTE_GAME_FERRY, routeFerryLegs, routeFerryGameMeters, routeGameFerryShorter, routeGameFerryLonger, routeFerrySearch, followGameRoute, followGameBusRoute, FERRY_GAME_MATCH_M, ferryGameKm, routeFerryDefKm, busRemainingLegs, busGameFerryAction, routeAlternatives, dropRouteDetours, ROUTE_CHOICE, routeChoiceList, routeChoiceCurrent, ROUTE_CHOICE_FACTORS, routeChoicePenal, ROUTE_CHOICE_LABEL, routeChoiceLabels, routeChoiceDelta, ROUTE_DETOUR_MAX_M, dropRampDetours, ROUTE_RAMP_DETOUR_MAX_S, ROUTE_RAMP_STRAIGHT_M, ROUTE_RAMP_STRAIGHT_TOL_DEG, dropSideStreetShortcuts, ROUTE_MAIN_ROAD_KMH, ROUTE_SIDE_STREET_MAX_S, ROUTE_SIDE_STREET_MAX_M, ROUTE_SIDE_STREET_STRAIGHT_DEG, offRouteBranch, OFF_BRANCH_BACK_M, OFF_BRANCH_FOLLOW_M, OFF_BRANCH_MIN_M, OFF_BRANCH_RATIO, OFF_BRANCH_MAX_DEG, LANE_PATHS, laneHudRecord, lanesHtml, laneKeepSide, everyExitKeepSide, LANE_DROP_BIT, routeArcDirections, isUTurnArc, routeUTurnTest, prefabStubs, ferryPortStubs, FERRY_PORT_LINK_M, uTurnShortcuts, UTURN_SHORTCUT_TOL_M, UTURN_SHORTCUT_MIN_DEG, findArcRoute, UTURN_MIN_DEG, LANE_ARROW_BITS, decodeLanesBin, lanesForEdge, laneGuidance, laneTurnMatches, turnInstructionText, gameArrivalClock, CLOCK_FORMATS, clockFormatSetting, clockIs12h, formatClockHM, gameClockText, OBS_ITEMS, obsOverlayItems, navHudHeadingRoad, NAV_HUD_ROAD_MAX, formatGear, pipWindowSize, pipSavedSize, pipRequestSize, PIP_SIZE_MIN, PIP_SIZE_MAX, createFrameRace, turnIdentity, createTurnLog, TURN_LOG_MAX, createRouteChangeLog, ROUTE_CHANGES_MAX, ROUTE_CHANGE_MERGE_MS, ROUTE_CHANGE_REASONS, routeChangeReason, turnReportText, turnReportSpeedLine, TURN_REPORT_VIA_MAX, NAV_REPORT_KINDS, NAV_REPORT_DESC_MAX, NAV_REPORT_URL, navReportBody, navReportLooksEmpty, navReportCanSend, navReportCredentials, navReportOutcome, NAV_REPORTS_KEY, NAV_REPORTS_MAX, NAV_REPORTS_DAYS, NAV_REPORT_STATUS_URL, NAV_REPORT_CHECK_MS, navReportsParse, navReportsAdd, navReportsAfterStatus, focusTrapTarget, createTurnAnnouncer, routeProgressTotal, waypointRouteKey, stopInsertIndex, waypointReached, WAYPOINT_ROUTE_END_M, WAYPOINT_STOPPED_M, WAYPOINT_NODE_WINDOW_M, WAYPOINT_SNAP_M, waypointEta, routeTimeAhead, ROUTE_TIME_DEFAULT_KMH, waypointLegMeters, waypointLegEtas, CITY_SCALE, CITY_GAP_M, CITY_MARGIN_M, createCityScale, layoutAnchor, layoutCss, trimRouteBehind, passedRoutePoints, miniDialReadings, gaugeAngle, gaugeScaleMax, truckDashLamps, truckGaugeScales, MAP_DASH_MODES, MAP_DASH_STYLES, mapDashSetting, mapDashHosts, mapDashLimitOnMap, mapHoleCompact, MAP_HOLE_COMPACT_W, MAP_HOLE_COMPACT_H, createRestWatch, jobLooksFresh, jobDeadlineSeconds, JOB_DEADLINE_MAX_SECONDS, createStatusAlerts, REST_WARN_OPTIONS, REST_WARN_DEFAULT, restWarnSetting, restWarnLabel, createStopSuggestion, regionLabel, cityChoiceLabels, citiesMatchingInput, poiRelative, stopsAlongRoute, pickFuelStop, createRefuelWatch, restMinutesOf, REST_MINUTES_MAX, restReachMeters, REST_REACH_KMH, gameRouteSeconds, settingsChangedKeys, createMissingCompanyWatch, foldText, useOwnRemaining, truckSizeSetting, TRUCK_SIZE_DEFAULT, deliverySummary, formatGameMinutes, holdDetectedMods, correctProModsFlags, ACTIVE_MOD_NAMES_MAX, CAR_BRANDS, isDrivingCar, facilityCodesFor, projectAheadOnRoute, storedWaypoints, routePlanOffers, routePlanAction, syncAction, routePrefsOf, sameRoutePrefs, samePlanList, deviceInfo, voiceSpeaksHere, voiceElsewhere, voiceBlockedNotice, VOICE_BLOCKED_TOAST_MS, createVoiceLoadState, VOICE_LOAD_TOAST_MS, voiceLoadDetail, VOICE_LOAD_DETAIL_MAX, turnReportVoiceLine, DLC_GUARDS, DLC_LIST, dlcGameOf, GAME_VERSION_VARIANTS, gameVersionSetting, gameVersionVariant, sharedMapVariant, gameVersionTag, normalizeDlcOff, dlcBlockedGuards, effectiveDlcOff, mapBoundsFromCities, insideMapBounds, positionAtOrigin, truckJumped, TRUCK_JUMP_MIN_M, TRUCK_JUMP_MAX_GAP_S, parseWsJson, createRecentManeuvers, RECENT_MANEUVERS_MAX, createVoiceGuide, voiceManeuverKey, VOICE_TIMINGS, VOICE_TIMING_DEFAULT, voiceTimingSetting, sideExitToward, forkDecoyExit, otherBranchesAt, laneFromOnRamp, quietLanesAhead, pickVoice, voiceChoices, createFatigue, REST_INTERVAL_MINUTES, spreadEdgeShift, routeDrawShift, dropShortExcursions, taperShortSteps, cleanRouteForDrawing, COMPANY_ICON_PREFIX, companyIconToken, companyIconUrls, navZoomSetting, NAV_ZOOM_DEFAULT, NAV_ZOOM_MIN, NAV_ZOOM_MAX, NAV_AUTO_ZOOM, navAutoZoomOffset, createNavAutoZoom, navAutoZoomOf, navPaddingTop, NAV_TRUCK_CLEAR_PX, nextStopText, ferryAhead, landAround, mvtPoints, tilesCovering, tilePointLngLat, ets2InGb, ets2PickSide, worldNear, pickFerryPort, FERRY_PORT_MAX_M, ferryPortName, FERRY_CITY_MAX_M, FERRY_DISTANCE_MIN_M, GPS_SAVE_HINT, gpsChangeExplained, createGpsSaveHint, routeHasLine, ROAD_LAYER_TYPES, roadLayerFilter, roadLineWidth, ROAD_WIDTH_GAME_M, ROAD_WIDTH_SHARE, layoutScaleFor, LAYOUT_SCALE_MIN, LAYOUT_SCALE_MAX, geoBearingDeg, gridHeadingToGeo, smoothLineCoords, roundTurnDistanceMeters, formatTurnDistance, formatTurnDistanceImperial, liveShareControls, liveShareChoice, tmpPlayersUpdate, TMP_PLAYERS_STALE_MS, TMP_PLAYERS_MAX, connectionViewFor, routeMetrics, junctionClusterEnd, junctionManeuver, turnAfterFork, ringThrough, leadsAway, routeNodesAhead, branchLeadsAway, oneWayRing, extraTurningDeg, ringOutline, roundish, detectRoundabout, detectManeuver, continuesTurn, stabilizeManeuver, createFuelTracker, gameClockFromMinutes, createTimeScale, createPaceEta, createSessionStats, decodePrefabsBin, decodePrefabRoundabouts, SIGNAL_KINDS, decodePrefabSignals, signalsForEdge, routeSignalsAhead, NAV_SIGNAL_RANGE, NAV_SIGNAL_MAX_M, signalAheadRangeM, NAV_SIGNAL_SAME_SLACK_M, createSignalWatch, signalAheadText, SIGNAL_ICONS, signalsHtml, NAV_SIGNAL_HUD_MAX, navHudSignals,
+  module.exports = { vtcOf, vtcChipView, createVtcModeRequest, VTC_MODE_TIMEOUT_MS, vtcJobKey, createVtcJobNotice, vtcEventOf, vtcEventPlaceLabel, vtcEventView, VTC_EVENT_TOAST_MS, createBusyGate, BUSY_GATE_FACTOR, createOffRouteRetry, OFF_ROUTE_RETRY_M, alternateModVariants, variantForJobPlace, ROAD_FIT, createRoadFit, roadFitMatches, roadFitVariant, graphRoadDistances, localMapRebuilt, canOfferMapBuild, navReportRefreshDue, NAV_REPORT_REFRESH_MS, poiUrls, POI_SITE_BASE, webVersionIn, webVersionNewer, webUpdateAction, PAIRING_CODE_KEY, normalPairingCode, pairingCodeToSave, savedPairingCode, storedPairingCode, convoyLinkStart, convoyNotFoundAction, convoyDriverUrl, gameGpsKmMatches, gameGpsCandidates, gameGpsGuessList, gameGpsPlaces, gameGpsSaveCandidates, gameGpsSaveJobCandidates, GAME_GPS_SAVE_SAME_M, gameGpsSaveMatches, gameGpsSavePick, createGameGpsSaveArrival, GAME_GPS_SAVE_FRESH_M, gameGpsSaveStale, GAME_GPS_KM_PER_WORLD_M, createGameGpsViaCheck, gameGpsViaTails, GAME_GPS_VIA_RECHECK_TICKS, GAME_GPS_VIA_RECHECK_MS, GAME_GPS_SAVE_TOL_KM, GAME_GPS_SAVE_TOL_FRAC, gameGpsGuessStep, gameGpsGuessPanelShown, clientReadSavesOf, createReadSavesHint, GAME_GPS_GUESS_MAX_KM, GAME_GPS_GUESS_MAX, turnReportJobLine, turnReportBusLine, TURN_REPORT_BUS_CHARS, companyForJob, companyRouteEnd, COMPANY_ENTRY_MAX_M, routeEndPoint, approxNoticeKey, turnReportMapLines, turnReportDlcLine, TURN_REPORT_MODS_CHARS, nearStopCandidates, createNearStopPick, createNearStops, roadShieldPoints, citiesOnLand, basemapFitsCities, BASEMAP_MIN_LAND_SHARE, basemapForVariant, BASEMAP_PROMODS, compassView, layoutResizeCornerPx, turnPassed, stoppedRouteLead, snapRouteStartToNode, ROUTE_START_SNAP_M, recalcRouteStart, recalcOnRoute, STOPPED_LEAD_MAX_M, STOPPED_LEAD_BACK_M, CAB_WINDOW_SIZE, cabModeFromSearch, CAB_MAP_HEIGHT, CAB_SIZE_MIN, CAB_SIZE_MAX, CAB_SIZE_DEFAULT, cabSizeSetting, cabMapScale, cabSizeStep, cabViewUrl, turnIconShape, turnIconHtml, turnTextWithoutArrow, routeIdentity, routeDismissed, plainWaypoints, createTrailerPickupWatch, trailerPickupJobKey, TRAILER_PICKUP_MARKET_RE, offMapJobPlace, GAME_EVENT_AREAS, GAME_EVENT_AREA_MARGIN_M, gameEventAreaAt, gameEventCity, hasJobDestination, jobPanelFields, busJobOf, busStopPlace, busStopList, busRouteTarget, busPassengersOnBoard, busNextStopLine, createBusJobMemory, busDeliveryStops, ringCcw, sweepCcw, decodeTimesBin, voiceIsUrgent, voiceQueueAction, voiceQueuePick, longestStraightFrac, RING_MAX_STRAIGHT, ovalRing, straightRuns, OVAL_RING, compactIslandM, COMPACT_MIN_ISLAND_M, startArcForHeading, START_ARC_TIE_M, START_ARC_STUB_M, START_ARC_MAX_ALTS, arcsNearPoint, waypointArcs, waypointPassesBy, busStopArcs, busStopRoadPoint, BUS_STOP_ARC_M, BUS_STOP_ARC_TIE_M, routeReachability, slowNodes, yardNodes, stopEndNodes, STOP_SLOW_KMH, STOP_SLOW_NODE_M, STOP_SLOW_TIE_M, STOP_SIDE_SWITCH_M, WAYPOINT_ARC_M, WAYPOINT_ARC_TIE_M, routeEdgeCost, ROUTE_TIE_S_PER_M, ROUTE_SHORT_M_PER_S, routeUTurnCost, ROUTE_UTURN_PENALTY_S, ROUTE_UTURN_PENALTY_M, ROUTE_GAME_MATCH, routeGameAgreement, routeGameMayDiffer, routeSharedFrac, pickRouteLikeGame, ROUTE_GAME_FERRY, routeFerryLegs, routeFerryGameMeters, routeGameFerryShorter, routeGameFerryLonger, routeFerrySearch, followGameRoute, followGameBusRoute, FERRY_GAME_MATCH_M, ferryGameKm, routeFerryDefKm, busRemainingLegs, busGameFerryAction, routeAlternatives, dropRouteDetours, ROUTE_CHOICE, routeChoiceList, routeChoiceCurrent, ROUTE_CHOICE_FACTORS, routeChoicePenal, ROUTE_CHOICE_LABEL, routeChoiceLabels, routeChoiceDelta, ROUTE_DETOUR_MAX_M, dropRampDetours, ROUTE_RAMP_DETOUR_MAX_S, ROUTE_RAMP_STRAIGHT_M, ROUTE_RAMP_STRAIGHT_TOL_DEG, dropSideStreetShortcuts, ROUTE_MAIN_ROAD_KMH, ROUTE_SIDE_STREET_MAX_S, ROUTE_SIDE_STREET_MAX_M, ROUTE_SIDE_STREET_STRAIGHT_DEG, offRouteBranch, OFF_BRANCH_BACK_M, OFF_BRANCH_FOLLOW_M, OFF_BRANCH_MIN_M, OFF_BRANCH_RATIO, OFF_BRANCH_MAX_DEG, LANE_PATHS, laneHudRecord, lanesHtml, laneKeepSide, everyExitKeepSide, LANE_DROP_BIT, routeArcDirections, isUTurnArc, routeUTurnTest, prefabStubs, ferryPortStubs, FERRY_PORT_LINK_M, uTurnShortcuts, UTURN_SHORTCUT_TOL_M, UTURN_SHORTCUT_MIN_DEG, findArcRoute, UTURN_MIN_DEG, LANE_ARROW_BITS, decodeLanesBin, lanesForEdge, laneGuidance, laneTurnMatches, turnInstructionText, gameArrivalClock, CLOCK_FORMATS, clockFormatSetting, clockIs12h, formatClockHM, gameClockText, OBS_ITEMS, obsOverlayItems, navHudHeadingRoad, NAV_HUD_ROAD_MAX, formatGear, pipWindowSize, pipSavedSize, pipRequestSize, PIP_SIZE_MIN, PIP_SIZE_MAX, createFrameRace, turnIdentity, createTurnLog, TURN_LOG_MAX, createRouteChangeLog, ROUTE_CHANGES_MAX, ROUTE_CHANGE_MERGE_MS, ROUTE_CHANGE_REASONS, routeChangeReason, turnReportText, turnReportSpeedLine, TURN_REPORT_VIA_MAX, NAV_REPORT_KINDS, NAV_REPORT_DESC_MAX, NAV_REPORT_URL, navReportBody, navReportLooksEmpty, navReportCanSend, navReportCredentials, navReportOutcome, NAV_REPORTS_KEY, NAV_REPORTS_MAX, NAV_REPORTS_DAYS, NAV_REPORT_STATUS_URL, NAV_REPORT_CHECK_MS, navReportsParse, navReportsAdd, navReportsAfterStatus, focusTrapTarget, createTurnAnnouncer, routeProgressTotal, waypointRouteKey, stopInsertIndex, waypointReached, WAYPOINT_ROUTE_END_M, WAYPOINT_STOPPED_M, WAYPOINT_NODE_WINDOW_M, WAYPOINT_SNAP_M, waypointEta, routeTimeAhead, ROUTE_TIME_DEFAULT_KMH, waypointLegMeters, waypointLegEtas, CITY_SCALE, CITY_GAP_M, CITY_MARGIN_M, createCityScale, layoutAnchor, layoutCss, trimRouteBehind, passedRoutePoints, miniDialReadings, gaugeAngle, gaugeScaleMax, truckDashLamps, truckGaugeScales, MAP_DASH_MODES, MAP_DASH_STYLES, mapDashSetting, mapDashHosts, mapDashLimitOnMap, mapHoleCompact, MAP_HOLE_COMPACT_W, MAP_HOLE_COMPACT_H, createRestWatch, jobLooksFresh, jobDeadlineSeconds, JOB_DEADLINE_MAX_SECONDS, createStatusAlerts, REST_WARN_OPTIONS, REST_WARN_DEFAULT, restWarnSetting, restWarnLabel, createStopSuggestion, regionLabel, cityChoiceLabels, citiesMatchingInput, poiRelative, stopsAlongRoute, pickFuelStop, createRefuelWatch, restMinutesOf, REST_MINUTES_MAX, restReachMeters, REST_REACH_KMH, gameRouteSeconds, settingsChangedKeys, createMissingCompanyWatch, foldText, useOwnRemaining, truckSizeSetting, TRUCK_SIZE_DEFAULT, deliverySummary, formatGameMinutes, holdDetectedMods, correctProModsFlags, ACTIVE_MOD_NAMES_MAX, CAR_BRANDS, isDrivingCar, facilityCodesFor, projectAheadOnRoute, storedWaypoints, routePlanOffers, routePlanAction, syncAction, routePrefsOf, sameRoutePrefs, samePlanList, deviceInfo, voiceSpeaksHere, voiceElsewhere, voiceBlockedNotice, VOICE_BLOCKED_TOAST_MS, createVoiceLoadState, VOICE_LOAD_TOAST_MS, voiceLoadDetail, VOICE_LOAD_DETAIL_MAX, turnReportVoiceLine, DLC_GUARDS, DLC_LIST, dlcGameOf, GAME_VERSION_VARIANTS, gameVersionSetting, gameVersionVariant, sharedMapVariant, gameVersionTag, normalizeDlcOff, dlcBlockedGuards, effectiveDlcOff, mapBoundsFromCities, insideMapBounds, positionAtOrigin, truckJumped, TRUCK_JUMP_MIN_M, TRUCK_JUMP_MAX_GAP_S, parseWsJson, createRecentManeuvers, RECENT_MANEUVERS_MAX, createVoiceGuide, voiceManeuverKey, VOICE_TIMINGS, VOICE_TIMING_DEFAULT, voiceTimingSetting, sideExitToward, forkDecoyExit, otherBranchesAt, laneFromOnRamp, quietLanesAhead, pickVoice, voiceChoices, createFatigue, REST_INTERVAL_MINUTES, spreadEdgeShift, routeDrawShift, dropShortExcursions, taperShortSteps, cleanRouteForDrawing, COMPANY_ICON_PREFIX, companyIconToken, companyIconUrls, navZoomSetting, NAV_ZOOM_DEFAULT, NAV_ZOOM_MIN, NAV_ZOOM_MAX, NAV_AUTO_ZOOM, navAutoZoomOffset, createNavAutoZoom, navAutoZoomOf, navPaddingTop, NAV_TRUCK_CLEAR_PX, nextStopText, ferryAhead, landAround, mvtPoints, tilesCovering, tilePointLngLat, ets2InGb, ets2PickSide, worldNear, pickFerryPort, FERRY_PORT_MAX_M, ferryPortName, FERRY_CITY_MAX_M, FERRY_DISTANCE_MIN_M, GPS_SAVE_HINT, gpsChangeExplained, createGpsSaveHint, routeHasLine, ROAD_LAYER_TYPES, roadLayerFilter, roadLineWidth, ROAD_WIDTH_GAME_M, ROAD_WIDTH_SHARE, layoutScaleFor, LAYOUT_SCALE_MIN, LAYOUT_SCALE_MAX, geoBearingDeg, gridHeadingToGeo, smoothLineCoords, roundTurnDistanceMeters, formatTurnDistance, formatTurnDistanceImperial, liveShareControls, liveShareChoice, tmpPlayersUpdate, TMP_PLAYERS_STALE_MS, TMP_PLAYERS_MAX, connectionViewFor, routeMetrics, junctionClusterEnd, junctionManeuver, turnAfterFork, ringThrough, leadsAway, routeNodesAhead, branchLeadsAway, oneWayRing, extraTurningDeg, ringOutline, roundish, detectRoundabout, detectManeuver, continuesTurn, stabilizeManeuver, createFuelTracker, gameClockFromMinutes, createTimeScale, createPaceEta, createSessionStats, decodePrefabsBin, decodePrefabRoundabouts, SIGNAL_KINDS, decodePrefabSignals, signalsForEdge, routeSignalsAhead, NAV_SIGNAL_RANGE, NAV_SIGNAL_MAX_M, signalAheadRangeM, NAV_SIGNAL_SAME_SLACK_M, createSignalWatch, signalAheadText, SIGNAL_ICONS, signalsHtml, NAV_SIGNAL_HUD_MAX, navHudSignals,
     createDemoTelemetry, DEMO_ROUTE, demoPathUsable, formatInt, formatDec, formatCargoMass, nextCityAlongRoute, groupSignsByPoint, buildPointGrid, nearestInGrid, roadSignForTurn, ROAD_SIGN_FORK_NEAR_M, exitSignTest, createScreenKeeper, noRouteReason, gameRouteDistanceText, routeGraphRetryDue, ROUTE_GRAPH_LATE_RETRY_S, poisRetryDue, POIS_RETRY_S, turnReportPoisLine, turnReportGraphLine, turnReportGameGpsLine };
 }
