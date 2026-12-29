@@ -136,8 +136,8 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
   `-prefabs.bin` (de que prefab es cada arista, `decodePrefabsBin`, desde el
   22-10; los de antes no lo tienen). Si se regenera el grafo, se regeneran y
   suben los cinco juntos (`rebuild_graphs_only.py` del taller) y se sube
-  `ROUTE_GRAPH_V3_REV` en `app.js` (8 desde el 24-11, con `ROUTE_PREFABS_REV`
-  en 3 desde el 16-12, con las rotondas y los semaforos), no `mapDataVersion` (haria bajar de nuevo los tiles): un grafo del constructor de hoy sin su `-prefabs.bin` deja otra vez
+  `ROUTE_GRAPH_V3_REV` en `app.js` (9 desde el 29-12, con `ROUTE_PREFABS_REV`
+  en 4: sin giros de mas y con la marca `TDEX`, 20 variantes; ats_161 no tiene parse y sigue con los de antes), no `mapDataVersion` (haria bajar de nuevo los tiles): un grafo del constructor de hoy sin su `-prefabs.bin` deja otra vez
   la vuelta de Kiel (ver el ruteo). Los prefabs sin navCurves que lista el
   log del constructor (unidos todos contra todos, sin contramano) son
   patios, estaciones y talleres de dos nodos, y 15 `cross_temp` de ProMods.
