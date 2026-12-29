@@ -12,6 +12,7 @@ mientras dure la sesion del proceso. No se persiste nada en DB todavia.
 
 import asyncio
 import base64
+import gzip
 import hashlib
 import hmac
 import json
@@ -25,6 +26,7 @@ import threading
 import time
 import urllib.request
 from collections import defaultdict, deque
+from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
 
 import boto3
@@ -1630,6 +1632,161 @@ def tmp_events(response: Response, game: Optional[str] = None):
         secciones = {k: [e for e in v if e["game"] == g] for k, v in secciones.items()}
     return {"events": secciones, "fetched_at": datos["fetched_at"],
             "source": "https://truckersmp.com"}
+
+
+# ------------------------------------------------------------ jugadores HaulMP
+
+# Los jugadores de HaulMP cerca del camion, para el mapa de la app. HaulMP no
+# tiene API publicada: es el feed de su mapa en vivo (map.haulmp.com), usado
+# con el OK de su equipo (Discord, 29-12-2026). Se pide desde ACA porque no
+# manda CORS y porque es lo acordado: una consulta por servidor cada
+# HAULMP_TTL_SECONDS para todos, y ninguna si nadie lo tiene prendido.
+# HAULMP_ENABLED=0 en Railway lo apaga sin tocar codigo, si nos piden parar.
+HAULMP_URL = "https://map.haulmp.com"
+HAULMP_TTL_SECONDS = 5
+HAULMP_SERVERS_TTL_SECONDS = 60
+HAULMP_TIMEOUT = 5
+# Tras un error se espera esto antes de volver a pedirles.
+HAULMP_BACKOFF_SECONDS = 30
+# Mas viejo que esto no se muestra: estarian en cualquier otro lado.
+HAULMP_MAX_AGE_SECONDS = 20
+HAULMP_RADIUS_M = 3000
+HAULMP_NEAR_MAX = 40
+HAULMP_ENABLED = os.environ.get("HAULMP_ENABLED", "1") != "0"
+_HAULMP_SERVER_RE = re.compile(r"^[a-z0-9_-]{1,32}$")
+_haulmp_lock = threading.Lock()
+_haulmp_cache: dict = {"servers": [], "servers_at": 0.0, "feeds": {}, "next_at": 0.0}
+
+
+def _haulmp_get(path: str) -> tuple:
+    """(datos, cuando). La hora es la de la cabecera: son 270 KB, y contar
+    desde el final de la bajada corria a cada camion lo que tardo en llegar."""
+    req = urllib.request.Request(
+        HAULMP_URL + path,
+        headers={"User-Agent": "TruckDash/1.0 (+https://trucksim-dash.com)",
+                 "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(req, timeout=HAULMP_TIMEOUT) as resp:
+        cuando = time.time()
+        crudo = resp.read()
+        if resp.headers.get("Content-Encoding") == "gzip":
+            crudo = gzip.decompress(crudo)
+    return json.loads(crudo), cuando
+
+
+def _haulmp_num(valor) -> Optional[float]:
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or not math.isfinite(valor):
+        return None
+    return float(valor)
+
+
+def _haulmp_jugador(crudo) -> Optional[dict]:
+    if not isinstance(crudo, dict):
+        return None
+    ident, x, z = crudo.get("id"), _haulmp_num(crudo.get("x")), _haulmp_num(crudo.get("z"))
+    if isinstance(ident, bool) or not isinstance(ident, (int, str)) or x is None or z is None:
+        return None
+    nombre = crudo.get("name")
+    return {
+        "id": str(ident)[:32],
+        "name": nombre[:64] if isinstance(nombre, str) else "",
+        "x": round(x, 1),
+        "z": round(z, 1),
+        # Ellos: radianes antihorario desde el norte (medido con dos muestras,
+        # 29-12). La web espera grados de brujula, como con TruckersMP.
+        "heading": round((360.0 - math.degrees(_haulmp_num(crudo.get("h")) or 0.0)) % 360.0) % 360,
+        "speedKmh": max(0, round(_haulmp_num(crudo.get("speed")) or 0.0)),
+        "age": max(0, round(_haulmp_num(crudo.get("age")) or 0.0)),
+    }
+
+
+# Cuanto adelanta nuestro reloj al de ellos, segun cada respuesta: incluye lo
+# que tardo en llegar, asi que el menor es el bueno. Con la hora de llegada
+# sola, los camiones quedaban corridos 29 m de mediana y mas de 100 en el peor
+# caso (medido el 29-12), y la web no se reconocia.
+_haulmp_desfases: deque = deque(maxlen=60)
+
+
+def _haulmp_hora(server_time, cuando: float) -> float:
+    ms = _haulmp_num(server_time)
+    if ms is None:
+        return cuando
+    _haulmp_desfases.append(cuando - ms / 1000)
+    return ms / 1000 + min(_haulmp_desfases)
+
+
+def _haulmp_lanzar():
+    """Aparte, para no colgar el request: a veces tardan 10 s. Suelta el lock."""
+    def correr():
+        try:
+            _refresh_haulmp_blocking()
+        finally:
+            _haulmp_lock.release()
+    threading.Thread(target=correr, daemon=True).start()
+
+
+def _refresh_haulmp_blocking():
+    """Se llama con _haulmp_lock tomado: de a un pedido por vez."""
+    now = time.time()
+    c = _haulmp_cache
+    try:
+        if now - c["servers_at"] > HAULMP_SERVERS_TTL_SECONDS:
+            c["servers"] = [
+                {"id": s["id"], "name": str(s.get("name") or s["id"])[:40]}
+                for s in _haulmp_get("/api/servers")[0]
+                if isinstance(s, dict) and s.get("online") and isinstance(s.get("id"), str)
+                and _HAULMP_SERVER_RE.match(s["id"])][:8]
+            c["servers_at"] = now
+        feeds = {}
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            respuestas = list(pool.map(lambda s: _haulmp_get("/api/live?server=" + s["id"]), c["servers"]))
+        for s, (datos, cuando) in zip(c["servers"], respuestas):
+            if datos.get("online") is not True:
+                continue
+            feeds[s["id"]] = {
+                "name": s["name"], "at": _haulmp_hora(datos.get("serverTime"), cuando),
+                "players": [p for p in map(_haulmp_jugador, datos.get("players") or []) if p]}
+        c["feeds"] = feeds
+        # Desde que termino: si ellos tardan, se les pide menos, no mas.
+        c["next_at"] = time.time() + HAULMP_TTL_SECONDS
+    except Exception as exc:
+        logging.warning(f"haulmp: {exc}")
+        c["next_at"] = time.time() + HAULMP_BACKOFF_SECONDS
+
+
+def _haulmp_cerca(feeds: dict, x: float, z: float, now: float) -> list:
+    salida = []
+    for ident, feed in feeds.items():
+        if now - feed["at"] > HAULMP_MAX_AGE_SECONDS:
+            continue
+        cerca = []
+        for p in feed["players"]:
+            d = math.hypot(p["x"] - x, p["z"] - z)
+            if d <= HAULMP_RADIUS_M:
+                cerca.append((d, p))
+        cerca.sort(key=lambda par: par[0])
+        extra = round((now - feed["at"]) * 1000)
+        if cerca:
+            salida.append({"id": ident, "name": feed["name"], "players": [
+                {**p, "age": p["age"] + extra} for _, p in cerca[:HAULMP_NEAR_MAX]]})
+    return salida
+
+
+@app.get("/haulmp/near")
+def haulmp_near(x: float, z: float, response: Response):
+    """Los jugadores de cada servidor de HaulMP a HAULMP_RADIUS_M del punto.
+    Quien de ellos es el que pregunta lo decide la web (haulmpTrack)."""
+    response.headers["Cache-Control"] = "no-store"
+    if not (math.isfinite(x) and math.isfinite(z)):
+        raise HTTPException(status_code=422, detail="bad position")
+    if not HAULMP_ENABLED:
+        return {"enabled": False, "servers": []}
+    # Si otro ya esta pidiendo, se contesta con lo que hay.
+    if time.time() >= _haulmp_cache["next_at"] and _haulmp_lock.acquire(blocking=False):
+        if time.time() >= _haulmp_cache["next_at"]:
+            _haulmp_lanzar()
+        else:
+            _haulmp_lock.release()
+    return {"enabled": True, "servers": _haulmp_cerca(_haulmp_cache["feeds"], x, z, time.time())}
 
 
 @app.on_event("startup")

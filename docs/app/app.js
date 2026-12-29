@@ -103,7 +103,7 @@ function loadSettings() {
   return {};
 }
 function currentSettings() {
-  return { miniHud: miniHudSettings, routeColor, atsMod, atsVersion, ets2Version, ets2Mod, liveShareEnabled, hideOtherPlayers, useImperial, routeProfile, modsAuto, nav3d, currency: currencyPref, customButtons, liteMode, liteNoRouting, realBase, darkButtons, fadeButtons, keepCompass, mapDash, btnLayout, layoutGrid, navZoom, navZoomAuto, truckSize, clockFormat, routeSummaryMin, voiceOn, voiceByLang, voiceTiming, liveShareRoute, dlcOff, dlcAuto, navEveryExit, navSignals, restWarnMin, showTmpPlayers };
+  return { miniHud: miniHudSettings, routeColor, atsMod, atsVersion, ets2Version, ets2Mod, liveShareEnabled, hideOtherPlayers, useImperial, routeProfile, modsAuto, nav3d, currency: currencyPref, customButtons, liteMode, liteNoRouting, realBase, darkButtons, fadeButtons, keepCompass, mapDash, btnLayout, layoutGrid, navZoom, navZoomAuto, truckSize, clockFormat, routeSummaryMin, voiceOn, voiceByLang, voiceTiming, liveShareRoute, dlcOff, dlcAuto, navEveryExit, navSignals, restWarnMin, showTmpPlayers, showHaulmpPlayers };
 }
 // Solo se escribe lo que cambio ESTA pestana desde que cargo (o desde que
 // guardo por ultima vez): escribir todo lo que tiene en memoria hacia que una
@@ -473,6 +473,11 @@ let hideOtherPlayers = _savedSettings.hideOtherPlayers || false;
 // nada. Solo se ven aca: el relay no los pasa al mapa en vivo ni al convoy.
 let showTmpPlayers = _savedSettings.showTmpPlayers !== false;
 let tmpPlayers = null;
+// Jugadores de HaulMP (createHaulmpTracker en pure.js). Apagado por defecto:
+// prenderlo manda la posicion del camion al relay, tambien en modo LAN.
+let showHaulmpPlayers = _savedSettings.showHaulmpPlayers === true;
+const haulmp = createHaulmpTracker();
+let haulmpDrawn = false;
 const tmpPlayerMarkers = new Map(); // id del jugador en el servidor de TMP -> { marker, arrow, label }
 useImperial = !!_savedSettings.useImperial;
 renderUnitButtons();
@@ -495,6 +500,7 @@ function initSettingsUi() {
   document.getElementById('setLiveShare').checked = liveShareEnabled;
   document.getElementById('setLiveShareRoute').checked = liveShareRoute;
   document.getElementById('setTmpPlayers').checked = showTmpPlayers;
+  document.getElementById('setHaulmpPlayers').checked = showHaulmpPlayers;
   renderLiveShareControls();
   document.getElementById('setNavZoom').value = navZoom;
   document.getElementById('setNavZoomAuto').checked = navZoomAuto;
@@ -918,6 +924,13 @@ document.getElementById('setTmpPlayers').addEventListener('change', (e) => {
   saveSettings();
   renderTmpPlayers();
 });
+document.getElementById('setHaulmpPlayers').addEventListener('change', (e) => {
+  showHaulmpPlayers = e.target.checked;
+  saveSettings();
+  haulmp.reset();
+  renderTmpPlayers();
+  pollHaulmp();
+});
 
 // Dibuja los marcadores de "otros jugadores" recibidos del backend - id de
 // sesion (efimero, cambia si se reconecta) en vez de nada personal. Reusa
@@ -945,14 +958,17 @@ function updateLivePlayers(players) {
   }
 }
 
-// Los jugadores de TruckersMP: flecha con el rumbo y el nombre, como los
+// Los jugadores de TruckersMP y de HaulMP: flecha con el rumbo y el nombre, como los
 // companeros del convoy pero en el gris de los otros jugadores. Se redibuja
 // cuando llega otra lista, cuando vence y al girar el mapa.
 function renderTmpPlayers() {
   const seen = new Set();
-  if (map && toLngLat && showTmpPlayers && tmpPlayers) {
+  const haulmpList = showHaulmpPlayers ? haulmp.players(Date.now()) : null;
+  haulmpDrawn = !!haulmpList;
+  const list = [...(showTmpPlayers && tmpPlayers ? tmpPlayers.list : []), ...(haulmpList || [])];
+  if (map && toLngLat && list.length) {
     const bearing = map.getBearing();
-    for (const p of tmpPlayers.list) {
+    for (const p of list) {
       seen.add(p.id);
       const lngLat = toLngLat(p.x, p.z);
       let entry = tmpPlayerMarkers.get(p.id);
@@ -978,8 +994,27 @@ function renderTmpPlayers() {
 // Vencen solos aunque no llegue mas telemetria (el juego se cerro).
 setInterval(() => {
   const next = tmpPlayersUpdate(tmpPlayers, null, Date.now());
-  if (next !== tmpPlayers) { tmpPlayers = next; renderTmpPlayers(); }
+  const changed = next !== tmpPlayers;
+  tmpPlayers = next;
+  // Los de HaulMP avanzan entre respuesta y respuesta; una vez mas al vencer.
+  if (changed || haulmpDrawn || (showHaulmpPlayers && haulmp.players(Date.now()))) renderTmpPlayers();
 }, 1000);
+
+// Pregunta al relay solo con la opcion prendida, ETS2 andando y la pestana a
+// la vista. El punto va redondeado a 100 m: alcanza para saber quien esta cerca.
+let haulmpBusy = false;
+async function pollHaulmp() {
+  const own = haulmp.lastOwn();
+  if (!showHaulmpPlayers || haulmpBusy || document.hidden || !own || Date.now() - own.t > 5000) return;
+  haulmpBusy = true;
+  try {
+    const base = document.getElementById('backendUrl').value.trim().replace(/^ws/, 'http').replace(/\/$/, '');
+    const r = await fetch(`${base}/haulmp/near?x=${Math.round(own.x / 100) * 100}&z=${Math.round(own.z / 100) * 100}`, { signal: AbortSignal.timeout(20000) });
+    if (r.ok) { haulmp.response((await r.json()).servers, Date.now()); renderTmpPlayers(); }
+  } catch (e) { /* sin red: los que habia vencen solos */ }
+  haulmpBusy = false;
+}
+setInterval(pollHaulmp, HAULMP_POLL_MS);
 
 const MINI_HUD_CHECKBOXES = {
   setMiniFuelPct: 'fuelPct',
@@ -9878,6 +9913,10 @@ function handleTelemetry(data) {
   updateHud(data);
   const tmpNext = tmpPlayersUpdate(tmpPlayers, data, Date.now());
   if (tmpNext !== tmpPlayers) { tmpPlayers = tmpNext; renderTmpPlayers(); }
+  if (showHaulmpPlayers && !conn.demo && !conn.spectator) {
+    if (data.game === 'ets2' && data.position) haulmp.own(data.position.x, data.position.z, Date.now());
+    else haulmp.reset();
+  }
   if (dashPanel) dashPanel.update(data);
   if (mapDashPanel) mapDashPanel.update(data);
   updateMap(data.position || {}, data.game, data.heading, data);
