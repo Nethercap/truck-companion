@@ -117,6 +117,17 @@ Los comentarios y los tests van en castellano, como el resto del codigo.
 - Entrar desde `/vtc/` deja en sessionStorage a donde volver (`truckdash_volver`,
   30 minutos) y `account.js` vuelve solo a rutas `/vtc/`.
 
+## Pagina de un viaje (29-12)
+
+- `/trip/?ID` redirige a `/account/?trip=ID` (como `/u/`), y `cargarViaje` de `account.js`
+  vuelve a poner la direccion corta en la barra. La lee de `GET /trip-page/{id}` de la API,
+  que decide quien la ve: el dueno, sus seguidores aceptados, y cualquiera con el link solo
+  si el dueno marco "Anyone with the link" en ESE viaje (`PATCH /trips/{id}` con `shared`).
+  Un perfil publico no abre recorridos. En curso se refresca sola cada 60 s.
+- Usa el mapa de la cuenta (`opcionesMapa`) y la proyeccion de `docs/vtc/mapa.js`. Los tiles
+  arrancan en el zoom 4: si el viaje no entra (de punta a punta de Europa en un celular), o
+  no hay WebGL, va el dibujo SVG de siempre. Siempre sobre el mapa sin mods.
+
 ## Datos de mapa y R2
 
 - El grafo de una variante son cinco archivos: `.bin` (v2, web vieja),
