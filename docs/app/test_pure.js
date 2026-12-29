@@ -1670,6 +1670,72 @@ test('projectAheadOnRoute: en una ida y vuelta por el mismo camino no pasa a la 
   assert.equal(projectAheadOnRoute(cruce, 20, 4, 400).idx, 3);
 });
 
+test('projectAheadOnRoute: en el cruce de un lazo corto, el rumbo dice que todavia no se recorrio (#78)', () => {
+  const { projectAheadOnRoute } = require('./pure.js');
+  // Al oeste por z = 0, lazo de 360 m, y la salida cruza la primera pasada
+  // hacia el sur por x = 0. El camion va al oeste, 6 m al costado, y ya casi
+  // encima del cruce: el tramo de despues queda mas cerca.
+  const lazo = [[80, 0], [-60, 0], [-60, -90], [0, -90], [0, 100]];
+  assert.equal(projectAheadOnRoute(lazo, 2, 6, 400, 270).idx, 0);
+  assert.equal(projectAheadOnRoute(lazo, 2, 6, 400, 257).idx, 0);
+  assert.equal(projectAheadOnRoute(lazo, 2, 6, 400, -90).idx, 0); // el rumbo puede venir negativo
+  assert.deepEqual(Object.keys(projectAheadOnRoute(lazo, 2, 6, 400, 270)), ['idx', 'point', 'dist']);
+  // ya recorrido el lazo va al sur: gana la salida
+  assert.equal(projectAheadOnRoute(lazo, 2, 6, 400, 180).idx, 3);
+  // sin rumbo, como siempre
+  assert.equal(projectAheadOnRoute(lazo, 2, 6, 400).idx, 3);
+  // el de antes tiene que estar en el ancho de la calle: a 40 m ya no es ese
+  assert.equal(projectAheadOnRoute(lazo, 2, 40, 400, 270).idx, 3);
+  // una esquina no es un cruce: a metros de haber doblado, con el rumbo viejo
+  const esquina = [[80, 0], [0, 0], [0, 100]];
+  assert.equal(projectAheadOnRoute(esquina, 0, 10, 400, 270).idx, 1);
+});
+
+test('createRoadFit y roadFitMatches: ProMods en TruckersMP se ve por donde anda el camion (#82, #83)', () => {
+  const { createRoadFit, roadFitMatches, roadFitVariant, graphRoadDistances } = require('./pure.js');
+  const manejar = (fit, off, n, kmh = 80, desde = 0) => {
+    let avisos = 0;
+    for (let i = 0; i < n; i++) if (fit.push(desde + i * 100, 0, kmh, () => off(i))) avisos++;
+    return avisos;
+  };
+  assert.equal(manejar(createRoadFit(), () => 5, 40), 0);
+  assert.equal(manejar(createRoadFit(), () => 200, 5), 0);
+  assert.equal(manejar(createRoadFit(), () => 200, 6), 1);
+  assert.equal(manejar(createRoadFit(), () => 200, 20, 10), 0); // un predio, despacio
+  assert.equal(manejar(createRoadFit(), i => (i % 12 < 5 ? 200 : 5), 60), 0); // un atajo suelto
+  // parado o entre dos puntos no se vuelve a medir
+  const quieto = createRoadFit();
+  let medidas = 0;
+  for (let i = 0; i < 50; i++) quieto.push(i, 0, 80, () => { medidas++; return 200; });
+  assert.equal(medidas, 1);
+  // un ferry corta la cuenta
+  const ferry = createRoadFit();
+  manejar(ferry, () => 200, 5);
+  assert.equal(manejar(ferry, () => 200, 5, 80, 90000), 0);
+  assert.equal(ferry.points().length, 5);
+
+  assert.equal(roadFitMatches([3, 8, 12, 24, 90]), true);
+  assert.equal(roadFitMatches([3, 8, 12, 60, 90]), false);
+  assert.equal(roadFitMatches([]), false);
+
+  const pub = { ets2_promods: '1' };
+  assert.equal(roadFitVariant('ets2', { truckersmp: true }, pub), 'ets2_promods');
+  assert.equal(roadFitVariant('ets2', { truckersmp: true, promods: true }, pub), null);
+  assert.equal(roadFitVariant('ets2', { truckersmp: false }, pub), null);
+  assert.equal(roadFitVariant('ats', { truckersmp: true }, pub), null);
+  assert.equal(roadFitVariant('ets2', { truckersmp: true }, {}), null);
+
+  // una calle con un punto del medio y un ferry por encima de los puntos
+  const d = {
+    ne: 2, nodes: [0, 0, 200, 0, 0, 50, 200, 50], edgeA: [0, 2], edgeB: [1, 3], edgeF: [0, 1],
+    midOff: [0, 1, 1], midXY: [100, 20],
+  };
+  const [a, b, c] = graphRoadDistances(d, [[100, 30], [0, 50], [200, 7]]);
+  assert.ok(Math.abs(a - 10 * Math.cos(Math.atan(0.2))) < 0.1 || Math.abs(a - 10) < 0.1, String(a));
+  assert.ok(b > 40, 'el ferry no es una calle');
+  assert.ok(c < 7.1, String(c));
+});
+
 test('waypointReached: por la ruta hasta el icono o el nodo de su tramo, en linea recta solo sin ruta', () => {
   const { waypointReached, WAYPOINT_ROUTE_END_M, WAYPOINT_STOPPED_M, WAYPOINT_SNAP_M } = require('./pure.js');
   const desde = (x, z, leg, resto) => [[x, z, 0, 0, null, leg], ...resto];
@@ -4209,6 +4275,7 @@ test('turnReportMapLines y turnReportDlcLine: por que ese mapa y que DLC se evit
     ['Map choice: auto, no mod list from the client (falls back to promods)']);
   assert.deepEqual(turnReportMapLines({ auto: false, manual: null, version: '1.61', jobMap: 'ets2_promods' }),
     ['Map choice: manual, base; game version 1.61; switched to ets2_promods for this job']);
+  assert.match(turnReportMapLines({ auto: true, jobMap: 'ets2_promods', jobMapByRoads: true })[0], /switched to ets2_promods, the truck is on its roads/);
   assert.deepEqual(turnReportMapLines(null), []);
   // Los nombres que parecen de mapa van primero, y la lista larga se corta con "+N more".
   const muchos = [...Array.from({ length: 60 }, (_, k) => `Truck skin pack number ${k}`), 'ProMods Europe', 'Coast to Coast'];
