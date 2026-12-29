@@ -3672,7 +3672,10 @@ function distanceToRouteMeters(x, z, alcanza = 0) {
 // 8 = 24-11: la izquierda y el rulo de un trebol, cada sentido por su camino
 // (PREFAB_OTRO_CAMINO_M del constructor, reporte #60, Ostrava). Cambian las 9
 // variantes de ETS2 con esos treboles (41 pares en ets2); ATS y ets2_gu no.
-const ROUTE_GRAPH_V3_REV = 8;
+// 9 = 29-12: sin los giros de mas en cruces con tranvia o calles ocultas
+// (puntas_sin_calle y abrir_muelles del constructor, reporte #81), 20
+// variantes; ats_161 sigue con el de antes.
+const ROUTE_GRAPH_V3_REV = 9;
 
 // Flechas de carril (decodeLanesBin en pure.js): archivo aparte y chico
 // (~90 KB en ATS), que se baja despues del grafo y solo sirve con ESE grafo
@@ -3729,8 +3732,9 @@ async function loadRouteTimes(base, v, game, decoded, graph) {
 // armados en la PC (local) lo traen desde el cliente con ese constructor, y
 // se pide siempre (el servidor del cliente no guarda nada). 1 = 22-10, con
 // ROUTE_GRAPH_V3_REV 6; 2 = 28-11, rotondas (TDRB); 3 = 16-12, semaforos y
-// pasos a nivel (TDSG).
-const ROUTE_PREFABS_REV = 3;
+// pasos a nivel (TDSG); 4 = 29-12, con ROUTE_GRAPH_V3_REV 9 y la marca de
+// giros exactos (TDEX).
+const ROUTE_PREFABS_REV = 4;
 async function loadRoutePrefabs(base, v, game, decoded, graph, local) {
   if (!ROUTE_PREFABS_REV && !local) return;
   try {
