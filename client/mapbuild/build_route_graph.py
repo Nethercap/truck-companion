@@ -1702,7 +1702,7 @@ def main(argv=None):
     prefabs_path = bin_path[:-4] + "-prefabs.bin"
     stats_p = write_prefabs(node_list, edges, [prefab_de_arista.get(id(e), 0) for e in edges], prefabs_path,
                             rotondas=prefabs_rotonda,
-                            senales=[senales_de_arista.get(id(e)) for e in edges])
+                            senales=[senales_de_arista.get(id(e)) for e in edges], giros_exactos=True)
     print(f"Prefabs en {prefabs_path} ({os.path.getsize(prefabs_path) / 1024:.0f} KB): {stats_p}")
 
 

@@ -3744,6 +3744,7 @@ async function loadRoutePrefabs(base, v, game, decoded, graph, local) {
     if (data && currentGame === game && routeGraph === graph) {
       graph.edgePrefab = data;
       graph.edgeRoundabout = decodePrefabRoundabouts(buf, decoded.n, decoded.ne);
+      graph.exactTurns = decodePrefabExactTurns(buf, decoded.n, decoded.ne);
       // Semaforos y pasos a nivel (decodePrefabSignals, desde el 16-12):
       // findSignalsAhead. No cambian la ruta.
       graph.edgeSignals = decodePrefabSignals(buf, decoded.n, decoded.ne);
@@ -5865,7 +5866,12 @@ function findUpcomingTurn(heading) {
   // -prefabs.bin), para detectRoundabout y la T con la otra calle oculta.
   const marcas = routeGraph && routeGraph.edgeRoundabout;
   const roundaboutEdge = marcas ? (a, b) => { const k = routeGraph.dirEdge(a, b); return k !== -1 && marcas[routeGraph.adjEdge[k]] === 1; } : null;
-  const graph = routeGraph ? { nodes: routeGraph.nodes, nodeXY: routeGraph.nodeXY, adjacency: routeGraph.adjacency, incoming: routeGraph.incoming, stubs: prefabStubs(routeGraph), roundaboutEdge } : {};
+  // prefabColor: el color de a -> b en el -prefabs.bin (0, una calle). Solo si
+  // el grafo no tiene giros de mas (decodePrefabExactTurns): prende el anillo de
+  // varios prefabs marcados y la T que se termina un prefab mas alla.
+  const colores = routeGraph && routeGraph.exactTurns ? routeGraph.edgePrefab : null;
+  const prefabColor = colores ? (a, b) => { const k = routeGraph.dirEdge(a, b); return k === -1 ? 0 : colores[routeGraph.adjEdge[k]]; } : null;
+  const graph = routeGraph ? { nodes: routeGraph.nodes, nodeXY: routeGraph.nodeXY, adjacency: routeGraph.adjacency, incoming: routeGraph.incoming, stubs: prefabStubs(routeGraph), roundaboutEdge, prefabColor } : {};
   // La curva de un tramo del grafo (para reconocer rotondas de un prefab).
   const edgeLine = routeGraph ? (a, b) => {
     const k = routeGraph.dirEdge(a, b);
@@ -5896,7 +5902,7 @@ function findUpcomingTurn(heading) {
   let lastKeep = null; // ultimo "keep" por carriles, aunque haya quedado atras (NAV_LANE_KEEP_REPEAT_M)
   const passed = []; // cruces sin aviso de aca al proximo giro: [i, iEnd] (ver sideExitToward)
   const roundaboutAt = (i, iEnd) => graph.adjacency
-    ? detectRoundabout({ pts, cum, i, iEnd, adjacency: graph.adjacency, incoming: graph.incoming, nodeAt: graph.nodeXY, edgeLine, bearingBetween, stubs: graph.stubs, roundaboutEdge: graph.roundaboutEdge }) : null;
+    ? detectRoundabout({ pts, cum, i, iEnd, adjacency: graph.adjacency, incoming: graph.incoming, nodeAt: graph.nodeXY, edgeLine, bearingBetween, stubs: graph.stubs, roundaboutEdge: graph.roundaboutEdge, prefabColor: graph.prefabColor }) : null;
   for (let i = 1; i < pts.length - 1; i++) {
     if (cum[i] - cum[here] > NAV_TURN_LOOKAHEAD_M) break;
     if (pts[i][3] !== 1) continue; // no es interseccion: una curva no es un giro
@@ -5924,7 +5930,7 @@ function findUpcomingTurn(heading) {
       i = Math.max(iEnd, rb.leave);
       continue;
     }
-    const ctx = { pts, cum, pointAt, bearingBetween, nodes: graph.nodes, nodeXY: graph.nodeXY, adjacency: graph.adjacency, incoming: graph.incoming, stubs: graph.stubs, roundaboutEdge: graph.roundaboutEdge, edgeLine, laneTurn, laneMask,
+    const ctx = { pts, cum, pointAt, bearingBetween, nodes: graph.nodes, nodeXY: graph.nodeXY, adjacency: graph.adjacency, incoming: graph.incoming, stubs: graph.stubs, roundaboutEdge: graph.roundaboutEdge, prefabColor: graph.prefabColor, edgeLine, laneTurn, laneMask,
       turnThreshold: NAV_TURN_ANGLE_THRESHOLD_DEG, legM: NAV_TURN_LEG_M, forkLegM: NAV_FORK_LEG_M };
     // Si ahi no hay nada que avisar, el prefab entero, de punta a punta de
     // su curva (junctionManeuver): partida en dos, una T se callaba.
