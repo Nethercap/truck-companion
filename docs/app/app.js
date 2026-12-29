@@ -4714,7 +4714,7 @@ function findRouteWith(startXY, endXY, filtro, startHeading = null, penal = null
   // STOP_SIDE_SWITCH_M. Asi no cambia donde termina la ruta por unos metros
   // (la calle de enfrente de una estacion en vez de su entrada), solo la
   // vuelta por la otra mano.
-  if (path && paradas) {
+  const porLaParada = () => {
     const llegan = new Map();
     for (const j of paradas) for (const a of routeGraph.incoming(j)) { const k = routeGraph.dirEdge(a, j); if (k !== -1) llegan.set(k, 1); }
     holgura = Math.max(...paradas.map(j => Math.hypot(nodes[2 * j] - ex, nodes[2 * j + 1] - ey)));
@@ -4722,7 +4722,8 @@ function findRouteWith(startXY, endXY, filtro, startHeading = null, penal = null
     const metros = (p) => { let m = 0; for (let k = 1; k < p.length; k++) { const d = routeGraph.dirEdge(p[k - 1], p[k]); m += d === -1 ? Infinity : edgeM[adjEdge[d]]; } return m; };
     if (otra && metros(path) - metros(otra) > STOP_SIDE_SWITCH_M) path = otra;
     holgura = 0;
-  }
+  };
+  if (path && paradas) porLaParada();
   if (!path && finales) {
     // Sin camino que pase por la calle del waypoint: al nodo mas cercano, como antes
     finales.clear();
@@ -4743,6 +4744,15 @@ function findRouteWith(startXY, endXY, filtro, startHeading = null, penal = null
       if (finales) finales.clear();
       endIdx = e2; ex = nodes[2 * endIdx]; ey = nodes[2 * endIdx + 1]; holgura = 0;
       path = porAristas(startIdx, arranque ? arranque.arc : null) || nodeRoutePath(startIdx, endIdx, byTime, heuristic, blocked);
+      // El nodo mas cercano a la parada era uno al que no se llega (un brazo
+      // de calle oculta): el que lo reemplaza puede ser el de la otra mano, y
+      // se compara con los demas de la parada como si se lo hubiera elegido
+      // de entrada. Sin esto, 335 km en vez de 88 a una parada de Roextended.
+      if (path && tramo && tramo.entrar && !tramo.empresa && !metas.length) {
+        const lentos = slowNodes(routeGraph);
+        const cerca = lentos[endIdx] ? stopEndNodes(routeGraph, endXY[0], endXY[1], endIdx, lentos, STOP_SLOW_TIE_M, nodeOk) : [];
+        if (cerca.length > 1 && !cerca.includes(startIdx)) { paradas = cerca; porLaParada(); }
+      }
     }
   }
   if (!path) return null;

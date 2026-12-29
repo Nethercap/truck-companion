@@ -6,7 +6,7 @@ import math
 import struct
 
 from mapbuild import build_route_graph
-from mapbuild.build_route_graph import prefab_nav_paths
+from mapbuild.build_route_graph import abrir_muelles, prefab_nav_paths
 from mapbuild.route_graph_bin import write_prefabs
 
 
@@ -358,3 +358,39 @@ def test_write_prefabs_marca_los_giros_exactos_al_final(tmp_path):
     write_prefabs(nodos, aristas, [9, 0], str(con), rotondas={9}, giros_exactos=True)
     # lo demas queda igual: la web de antes lee lo mismo
     assert con.read_bytes() == sin.read_bytes() + b"TDEX" + struct.pack("<I", 2)
+
+
+def muelle_con_giros(borrados, con_barco=True):
+    """Dos orillas (calles 0-1-2 y 5-6-7) unidas por un ferry 3 - 4. En la
+    primera, de la calle (2) al muelle (3) se pasa por un cruce."""
+    aristas = [[0, 1, 10, 0], [1, 2, 10, 0], [4, 5, 10, 0], [5, 6, 10, 0], [6, 7, 10, 0]]
+    if con_barco:
+        aristas.append([3, 4, 900, 1])
+    return aristas, list(borrados)
+
+
+def test_a_un_muelle_se_entra_por_tierra_aunque_se_llegue_en_el_ferry():
+    # Villa San Giovanni (29-12): el giro que sube al muelle estaba borrado, y
+    # relax_turns lo daba por bueno porque se llega en barco de la otra orilla.
+    aristas, borrados = muelle_con_giros([(2, 3, 5.0), (7, 0, 5.0)])
+    abiertos = abrir_muelles(8, aristas, [], borrados, lambda a, b, d: [a, b, d, 0], [3, 4])
+    assert abiertos == [3]
+    assert [2, 3, 5.0, 0] in aristas
+    assert borrados == [(7, 0, 5.0)]  # los demas siguen borrados
+
+
+def test_un_muelle_abierto_no_devuelve_giros():
+    aristas, borrados = muelle_con_giros([(1, 3, 5.0)])
+    aristas.append([2, 3, 5, 0])
+    antes = [list(e) for e in aristas]
+    assert abrir_muelles(8, aristas, [], borrados, lambda a, b, d: [a, b, d, 0], [3, 4]) == []
+    assert aristas == antes and borrados == [(1, 3, 5.0)]
+
+
+def test_el_muelle_al_que_no_se_puede_volver_recupera_los_dos_sentidos():
+    # Se entra (2 -> 3) y no se sale por tierra: el sentido lo pusimos nosotros
+    aristas, _ = muelle_con_giros([])
+    giro = [2, 3, 5, 2]
+    aristas.append(giro)
+    assert abrir_muelles(8, aristas, [giro], [], lambda a, b, d: [a, b, d, 0], [3, 4]) == [3]
+    assert giro[3] == 0

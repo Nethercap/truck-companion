@@ -786,6 +786,67 @@ def relax_turns(n, edges, marked, dropped, make_edge, max_passes=6, sin_calle=fr
     print("  !! no se pudo aflojar nada mas, quedan nodos sin llegada")
 
 
+def abrir_muelles(n, edges, marked, dropped, make_edge, muelles, tope=2000, max_saltos=3):
+    """Un muelle de ferry tiene que tener entrada y salida POR TIERRA. A
+    relax_turns le alcanza con que se llegue, y a un muelle siempre se llega: en
+    el propio ferry, desde la otra orilla. En Villa San Giovanni la entrada al
+    muelle de Messina va por un brazo de calle oculta, y al dejar de devolverle
+    giros a esos brazos (puntas_sin_calle, 29-12) no se podia subir al ferry:
+    a Sicilia, 608 km de mas.
+
+    Para cada muelle se cuentan los nodos que lo alcanzan y los que alcanza sin
+    usar ferries (hasta tope), contra la base permisiva de relax_turns. Si quedo
+    con menos de la mitad, vuelven los giros que tocan el muelle, y si no
+    alcanza, los de un salto mas. Devuelve los muelles que hubo que abrir."""
+    def vecinos(lista):
+        sale, entra = {}, {}
+        for a, b, flags in lista:
+            if flags & 1:
+                continue
+            sale.setdefault(a, []).append(b)
+            entra.setdefault(b, []).append(a)
+            if not (flags & 2):
+                sale.setdefault(b, []).append(a)
+                entra.setdefault(a, []).append(b)
+        return sale, entra
+
+    def alcance(adj, s):
+        vistos, cola = {s}, [s]
+        while cola and len(vistos) < tope:
+            for v in adj.get(cola.pop(), ()):
+                if v not in vistos:
+                    vistos.add(v)
+                    cola.append(v)
+        return min(len(vistos), tope)
+
+    if not muelles:
+        return []
+    marcadas = {id(e) for e in marked}
+    base = vecinos([(e[0], e[1], e[3] & 1 if id(e) in marcadas else e[3]) for e in edges] + [(a, b, 0) for a, b, _d in dropped])
+    antes = {m: [alcance(adj, m) for adj in base] for m in muelles}
+    abiertos = set()
+    for saltos in range(max_saltos + 1):
+        ahora = vecinos([(e[0], e[1], e[3]) for e in edges])
+        cerrados = [m for m in muelles if any(2 * alcance(adj, m) < a for adj, a in zip(ahora, antes[m]))]
+        if not cerrados:
+            break
+        abiertos.update(cerrados)
+        zona = set(cerrados)
+        for _ in range(saltos):
+            zona |= {v for u in list(zona) for adj in ahora for v in adj.get(u, ())}
+        for e in marked:
+            if (e[3] & 2) and (e[0] in zona or e[1] in zona):
+                e[3] &= ~2
+        quedan = []
+        for a, b, d in dropped:
+            if a in zona or b in zona:
+                edges.append(make_edge(a, b, d))
+            else:
+                quedan.append((a, b, d))
+        dropped[:] = quedan
+    return sorted(abiertos)
+
+
 def main(argv=None):
     argv = sys.argv if argv is None else argv
     if len(argv) != 4:
@@ -1642,7 +1703,12 @@ def main(argv=None):
         de_empresa = {uid_to_index[u] for p in prefabs if p["uid"] in company_prefab_uids
                       for u in p.get("nodeUids", []) if u in uid_to_index}
         puntas = puntas_sin_calle(edges, dropped_turns, prefab_de_arista, prefab_de_giro, de_empresa)
+        muelles = sorted({u for e in edges if e[3] & 1 for u in e[:2]})
         relax_turns(len(node_list), edges, one_way_edges, dropped_turns, giro_devuelto, sin_calle=puntas)
+        abiertos = abrir_muelles(len(node_list), edges, one_way_edges, dropped_turns, giro_devuelto, muelles)
+        if abiertos:
+            print("  muelles sin entrada o salida por tierra, se les devuelven los giros: "
+                  + ", ".join("(%d,%d)" % tuple(node_list[m]) for m in abiertos))
 
     graph = {"nodes": node_list, "edges": [[e[0], e[1], e[2], int(e[3] or 0) & 3] + list(e[4:]) for e in edges]}
 

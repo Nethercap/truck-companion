@@ -6408,6 +6408,30 @@ test('stopEndNodes: los nodos lentos casi igual de cerca de una parada, para ent
   assert.deepEqual(stopEndNodes(g, 0, 0, 0, lentos, STOP_SLOW_TIE_M, Uint8Array.from([1, 0, 1, 1, 1])), [0]);
 });
 
+test('ruteo a una parada cuyo nodo mas cercano no se alcanza: entra por el lado que queda a mano (Roextended, 29-12)', () => {
+  const H = require('../../tools/check_avisos.js').harness();
+  // La parada esta en 0,0. El nodo mas cercano (0, a 5 m) es el brazo de una
+  // calle oculta: se sale, no se llega. Le siguen el de la otra mano (1, a
+  // 20 m), al que se llega con una vuelta de 20 km, y el de esta (2, a 45).
+  const nodos = [[0, 5], [0, 20], [0, -45], [-500, -45], [10000, -45]];
+  const aristas = [[0, 1, 15, 2], [3, 2, 500, 0], [2, 4, 10000, 2], [4, 1, 10000, 2], [1, 3, 600, 2]];
+  // relleno: una calle larga para que la componente sea de las reales (300)
+  for (let i = 0; i < 400; i++) { nodos.push([-600 - i * 100, -45]); aristas.push([i ? nodos.length - 2 : 3, nodos.length - 1, 100, 0]); }
+  const n = nodos.length, ne = aristas.length;
+  const g = H.mod.buildRouteGraph({ n, ne, nodes: Float32Array.from(nodos.flat()),
+    edgeA: Uint32Array.from(aristas, e => e[0]), edgeB: Uint32Array.from(aristas, e => e[1]),
+    edgeM: Float32Array.from(aristas, e => e[2]), edgeS: Uint16Array.from(aristas, e => Math.max(1, Math.round(e[2] / 10))),
+    edgeF: Uint8Array.from(aristas, e => e[3]), midOff: new Uint32Array(ne + 1), midXY: new Float32Array(0) });
+  H.mod.set(g, null, []);
+  const ruta = H.mod.findRouteWith([-5000, -45], [0, 0], null, null, null, null, { entrar: true });
+  const ids = ruta.map(p => p[4]).filter(x => x != null);
+  assert.equal(ids[ids.length - 1], 2);
+  assert.ok(!ids.includes(4)); // sin la vuelta
+  // A la empresa del trabajo, el mas cercano al que se llega, como siempre
+  const emp = H.mod.findRouteWith([-5000, -45], [0, 0], null, null, null, null, { entrar: true, empresa: true });
+  assert.equal(emp[emp.length - 1][4], 1);
+});
+
 test('yardNodes: a la empresa del trabajo no se llega por un nodo de la autopista, aunque sus tramos de prefab sean lentos', () => {
   const { slowNodes, yardNodes } = require('./pure.js');
   // Como Rail Export de Casper (22-10): calzada de un sentido 0 -> 1 a 90
