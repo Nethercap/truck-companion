@@ -100,7 +100,7 @@ def test_es_rotonda_por_el_nombre_del_prefab():
     assert not es(None)
 
 
-def armar(tmp_path, nodos, calles, prefabs, descripciones=()):
+def armar(tmp_path, nodos, calles, prefabs, descripciones=(), empresas=()):
     """Corre el constructor con un mapa chico. nodos: {uid: (x, y)}; calles:
     (desde, hasta, doble) con doble=False de un solo sentido de desde a hasta.
     Devuelve las aristas por coordenadas: {((xa, ya), (xb, yb)): (metros,
@@ -116,7 +116,7 @@ def armar(tmp_path, nodos, calles, prefabs, descripciones=()):
     archivos = {
         "nodes": [{"uid": u, "x": x, "y": y, "z": 0, "rotation": 0} for u, (x, y) in nodos.items()],
         "roads": roads, "prefabs": prefabs, "prefabDescriptions": list(descripciones),
-        "roadLooks": looks, "cities": [], "companies": [], "ferries": [],
+        "roadLooks": looks, "cities": [], "companies": list(empresas), "ferries": [],
     }
     for nombre, datos in archivos.items():
         (tmp_path / f"usa-{nombre}.json").write_text(json.dumps(datos), encoding="utf-8")
@@ -273,3 +273,79 @@ def test_separar_sentidos_dice_por_que():
                             (530, [(200, -40), (140, -80), (60, -60), (20, 60)])) == "otro_camino"
     # el carril de giro de Wroclaw: juntos
     assert separar_sentidos(a, b, (84, [(40, -20)]), (84, [(40, -8)])) is None
+
+
+# Una calle de doble mano que cruza una via de tranvia (reporte #81, `ch_14111`
+# en Nuremberg): A y B llevan a calles, T y U solo a la via, que no se maneja.
+CRUCE = {"n1": (-1000, 0), "A": (0, 0), "B": (40, 0), "n4": (1040, 0), "T": (20, 20), "U": (20, -20)}
+CALLES_CRUCE = [("n1", "A", True), ("B", "n4", True)]
+
+
+def cruce(nodos=("A", "B", "T", "U"), pasos=((0, 1), (1, 0)), token="cruce", xy=CRUCE, uid="p1"):
+    """(prefab, descripcion) con esos nodos y un carril recto por cada paso."""
+    p = [xy[n] for n in nodos]
+    curvas = [curva(*p[a], *p[b], math.atan2(p[b][1] - p[a][1], p[b][0] - p[a][0])) for a, b in pasos]
+    navs = [fisico(i, *[(b, [k]) for k, (a, b) in enumerate(pasos) if a == i]) for i in range(len(p))]
+    desc = {"token": token, "nodes": [{"x": x, "y": y, "rotation": 0} for x, y in p], "navCurves": curvas, "navNodes": navs}
+    return {"uid": uid, "token": token, "nodeUids": list(nodos), "originNodeIndex": 0,
+            "x": p[0][0], "y": p[0][1]}, desc
+
+
+def pasos_entre(aristas, puntos):
+    return {par for (a, b), (_m, flags, _s) in aristas.items() if a in puntos and b in puntos
+            for par in ([(a, b)] if flags & 2 else [(a, b), (b, a)])}
+
+
+def test_la_via_del_tranvia_no_devuelve_giros(tmp_path):
+    prefab, desc = cruce()
+    aristas = armar(tmp_path, CRUCE, CALLES_CRUCE, [prefab], [desc])
+    A, B = CRUCE["A"], CRUCE["B"]
+    assert pasos_entre(aristas, {A, B, CRUCE["T"], CRUCE["U"]}) == {(A, B), (B, A)}
+
+
+def test_el_brazo_de_una_calle_oculta_queda_de_un_solo_sentido(tmp_path):
+    # Por T se entra al cruce desde una calle que el mapa del juego esconde (no
+    # llega al constructor): el paso sigue, sin la vuelta de contramano.
+    prefab, desc = cruce(pasos=((0, 1), (1, 0), (2, 1)))
+    aristas = armar(tmp_path, CRUCE, CALLES_CRUCE, [prefab], [desc])
+    A, B, T = CRUCE["A"], CRUCE["B"], CRUCE["T"]
+    assert pasos_entre(aristas, {A, B, T, CRUCE["U"]}) == {(A, B), (B, A), (T, B)}
+
+
+def test_un_prefab_que_no_lleva_a_ninguna_calle_tampoco(tmp_path):
+    # T esta pegado a otro prefab, que sigue hasta una punta: los dos sobran.
+    nodos = {**CRUCE, "V": (20, 60)}
+    p1, d1 = cruce(pasos=((0, 1), (1, 0), (2, 1)))
+    p2, d2 = cruce(("T", "V"), ((1, 0),), "tramo", nodos, "p2")
+    aristas = armar(tmp_path, nodos, CALLES_CRUCE, [p1, p2], [d1, d2])
+    A, B, T, V = nodos["A"], nodos["B"], nodos["T"], nodos["V"]
+    assert pasos_entre(aristas, {A, B, T, V}) == {(A, B), (B, A), (T, B), (V, T)}
+
+
+def test_una_calle_de_verdad_sin_llegada_si_devuelve_el_giro(tmp_path):
+    # Desde T sale una calle de doble mano sin otro acceso: hay que llegar.
+    nodos = {**CRUCE, "n7": (20, 1000)}
+    prefab, desc = cruce()
+    aristas = armar(tmp_path, nodos, [*CALLES_CRUCE, ("T", "n7", True)], [prefab], [desc])
+    A, B, T, U = nodos["A"], nodos["B"], nodos["T"], nodos["U"]
+    pasos = pasos_entre(aristas, {A, B, T, U})
+    assert (A, T) in pasos and (T, B) in pasos
+    assert not any(U in par for par in pasos)
+
+
+def test_el_nodo_de_una_empresa_se_alcanza_aunque_no_de_a_una_calle(tmp_path):
+    prefab, desc = cruce()
+    aristas = armar(tmp_path, CRUCE, CALLES_CRUCE, [prefab], [desc], empresas=[{"prefabUid": "p1"}])
+    assert (CRUCE["A"], CRUCE["T"]) in pasos_entre(aristas, {CRUCE["A"], CRUCE["B"], CRUCE["T"], CRUCE["U"]})
+
+
+def test_por_la_punta_si_es_el_unico_camino(tmp_path):
+    # Dos zonas unidas nada mas que por un nodo sin pasos (T): se devuelve
+    # igual, mejor un giro de mas que una zona sin llegada.
+    nodos = {**CRUCE, "C": (0, 60), "D": (40, 60), "n8": (-1000, 60), "n9": (1040, 60)}
+    p1, d1 = cruce(("A", "B", "T"))
+    p2, d2 = cruce(("C", "D", "T"), token="otro", xy=nodos, uid="p2")
+    aristas = armar(tmp_path, nodos, [*CALLES_CRUCE, ("n8", "C", True), ("D", "n9", True)], [p1, p2], [d1, d2])
+    pasos = pasos_entre(aristas, {nodos[n] for n in ("A", "B", "C", "D", "T")})
+    T = nodos["T"]
+    assert any(b == T for _a, b in pasos) and any(a == T for a, _b in pasos)

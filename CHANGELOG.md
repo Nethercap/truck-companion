@@ -6,6 +6,8 @@ updates on its own and is not versioned here.
 
 ## Unreleased
 
+- Build my map: junctions crossed by tram tracks or hidden roads no longer get turns that the game
+  does not have.
 - TruckersMP: ProMods is detected on its ProMods server. The game's log has no mod list there, so
   the dashboard loaded the map without ProMods and kept recalculating the route.
 - Follow the in-game GPS: if you haven't answered whether Truck Dash may read your latest save,

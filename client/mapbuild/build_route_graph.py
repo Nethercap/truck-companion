@@ -673,13 +673,62 @@ def _largest_scc(n, edges):
     return core
 
 
-def relax_turns(n, edges, marked, dropped, make_edge, max_passes=6):
+def puntas_sin_calle(edges, dropped, prefab_de_arista, prefab_de_giro, protegidos=()):
+    """Los nodos de prefab que no llevan a ninguna calle: la via de un tranvia
+    que lo cruza, o un brazo cuya calle esta oculta. En el juego no se llega a
+    ellos, asi que quedarse sin llegada no es un problema. Darselos por perdidos
+    a relax_turns le devolvia al cruce todos los giros que tocaban la punta: en
+    Nuremberg (`ch_14111`, reporte #81, 28-12) los dos brazos de tranvia, y con
+    ellos vueltas que el juego no tiene.
+
+    Son los que no toca ningun paso del juego, y los que tocan un solo prefab y
+    ninguna calle. Si a un prefab le queda un solo nodo que no es punta, tampoco
+    lleva a ningun lado: el nodo que comparte con el de al lado se mira sin el.
+    protegidos: nodos que valen igual (los de empresa, que son destinos)."""
+    con_calle, con_paso = set(protegidos), set(protegidos)
+    de_nodo, de_prefab = {}, {}
+
+    def anotar(pi, *nodos):
+        for u in nodos:
+            de_nodo.setdefault(u, set()).add(pi)
+            de_prefab.setdefault(pi, set()).add(u)
+    for e in edges:
+        con_paso.update(e[:2])
+        pi = prefab_de_arista.get(id(e), 0)
+        if pi:
+            anotar(pi, e[0], e[1])
+        else:
+            con_calle.update(e[:2])
+    for a, b, _d in dropped:
+        anotar(prefab_de_giro[(a, b)], a, b)
+    puntas = set()
+    mirar = list(de_nodo)
+    while mirar:
+        u = mirar.pop()
+        if u in puntas or u in con_calle or (u in con_paso and len(de_nodo[u]) > 1):
+            continue
+        puntas.add(u)
+        for pi in de_nodo[u]:
+            quedan = de_prefab[pi]
+            quedan.discard(u)
+            if len(quedan) == 1:
+                (v,) = quedan
+                if v not in con_calle:
+                    de_nodo[v].discard(pi)
+                    mirar.append(v)
+    return puntas
+
+
+def relax_turns(n, edges, marked, dropped, make_edge, max_passes=6, sin_calle=frozenset()):
     """Red de seguridad. Compara contra como era el grafo antes de respetar
     nada (todo doble sentido y todos los giros presentes) y, para cada nodo
     que se haya quedado sin forma de llegar, afloja lo justo: le devuelve el
     doble sentido a los giros marcados que lo tocan y le restaura los giros
     que se habian borrado. Mejor permitir un giro de mas que dejar un destino
-    inalcanzable."""
+    inalcanzable.
+
+    sin_calle (puntas_sin_calle): nodos que no hace falta alcanzar. Los giros
+    que los tocan se aflojan solo si sin eso queda perdido alguno que importa."""
     if not marked and not dropped:
         return
     # Base permisiva: como era el grafo antes de respetar los giros. Se
@@ -694,41 +743,47 @@ def relax_turns(n, edges, marked, dropped, make_edge, max_passes=6):
     base = _largest_scc(n, base_edges)
     del base_edges
     devueltas = restauradas = 0
-    for p in range(max_passes):
-        core = _largest_scc(n, edges)
-        perdidos = {i for i in range(n) if base[i] and not core[i]}
-        if not perdidos:
-            print(f"  giros respetados sin dejar ningun nodo afuera (pasada {p + 1}); "
-                  f"se aflojaron {devueltas} sentidos y se restauraron {restauradas} giros")
-            return
-        antes = devueltas + restauradas
-        # A veces al nodo no lo aisla una arista que lo toca sino una un poco
-        # mas alla (el sentido unico esta en el unico acceso, a dos cuadras).
-        # Por eso la zona a aflojar se agranda un salto por pasada.
-        zona = set(perdidos)
-        if p:
-            vecinos = {}
-            for e in edges:
-                vecinos.setdefault(e[0], []).append(e[1])
-                vecinos.setdefault(e[1], []).append(e[0])
-            for _ in range(p):
-                zona |= {v for u in list(zona) for v in vecinos.get(u, ())}
-        for e in marked:
-            if (e[3] & 2) and (e[0] in zona or e[1] in zona):
-                e[3] &= ~2
-                devueltas += 1
-        quedan = []
-        for (a, b, d) in dropped:
-            if a in zona or b in zona:
-                edges.append(make_edge(a, b, d))
-                restauradas += 1
-            else:
-                quedan.append((a, b, d))
-        dropped[:] = quedan
-        print(f"  pasada {p + 1}: {len(perdidos)} nodos sin llegada, se afloja a {p + 1} salto(s)")
-        if devueltas + restauradas == antes:
-            print("  !! no se pudo aflojar nada mas, quedan nodos sin llegada")
-            return
+    # Primero sin tocar las puntas; si alguien queda afuera, tambien por ellas.
+    for intocables in ([sin_calle, frozenset()] if sin_calle else [frozenset()]):
+        for p in range(max_passes):
+            core = _largest_scc(n, edges)
+            perdidos = {i for i in range(n) if base[i] and not core[i] and i not in sin_calle}
+            if not perdidos:
+                print(f"  giros respetados sin dejar ningun nodo afuera (pasada {p + 1}); "
+                      f"se aflojaron {devueltas} sentidos y se restauraron {restauradas} giros"
+                      + (f"; {sum(1 for i in sin_calle if not core[i])} puntas sin calle quedan sin llegada"
+                         if sin_calle else ""))
+                return
+            # A veces al nodo no lo aisla una arista que lo toca sino una un poco
+            # mas alla (el sentido unico esta en el unico acceso, a dos cuadras).
+            # Por eso la zona a aflojar se agranda un salto por pasada.
+            zona = set(perdidos)
+            if p:
+                vecinos = {}
+                for e in edges:
+                    vecinos.setdefault(e[0], []).append(e[1])
+                    vecinos.setdefault(e[1], []).append(e[0])
+                for _ in range(p):
+                    zona |= {v for u in list(zona) for v in vecinos.get(u, ())}
+
+            def aflojar(a, b):
+                return (a in zona or b in zona) and a not in intocables and b not in intocables
+
+            for e in marked:
+                if (e[3] & 2) and aflojar(e[0], e[1]):
+                    e[3] &= ~2
+                    devueltas += 1
+            quedan = []
+            for (a, b, d) in dropped:
+                if aflojar(a, b):
+                    edges.append(make_edge(a, b, d))
+                    restauradas += 1
+                else:
+                    quedan.append((a, b, d))
+            dropped[:] = quedan
+            print(f"  pasada {p + 1}{'' if intocables or not sin_calle else ', con las puntas'}: "
+                  f"{len(perdidos)} nodos sin llegada, se afloja a {p + 1} salto(s)")
+    print("  !! no se pudo aflojar nada mas, quedan nodos sin llegada")
 
 
 def main(argv=None):
@@ -1584,7 +1639,10 @@ def main(argv=None):
             prefab_de_arista[id(edge)] = prefab_de_giro.get((a, b), 0)
             return edge
 
-        relax_turns(len(node_list), edges, one_way_edges, dropped_turns, giro_devuelto)
+        de_empresa = {uid_to_index[u] for p in prefabs if p["uid"] in company_prefab_uids
+                      for u in p.get("nodeUids", []) if u in uid_to_index}
+        puntas = puntas_sin_calle(edges, dropped_turns, prefab_de_arista, prefab_de_giro, de_empresa)
+        relax_turns(len(node_list), edges, one_way_edges, dropped_turns, giro_devuelto, sin_calle=puntas)
 
     graph = {"nodes": node_list, "edges": [[e[0], e[1], e[2], int(e[3] or 0) & 3] + list(e[4:]) for e in edges]}
 
