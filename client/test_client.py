@@ -504,6 +504,23 @@ def test_is_truckersmp_session():
     assert not client.is_truckersmp_session("[mods] Active local mod truckersmp_skin (name: TruckersMP skin, version: 1, author: x)")
 
 
+def test_read_map_mods_ve_promods_en_truckersmp(tmp_path, monkeypatch):
+    """Reportes #82 y #83 (29-12): en TruckersMP el log no trae la lista de
+    mods, solo los montajes."""
+    tmp = r"00:00:01.855 : [fs] device C:\Users\x\AppData\Roaming\TruckersMP\installation/data/ets2/mods/data1.mp mounted to mod pool."
+    promods = r"00:00:02.100 : [fs] device C:/Users/x/Documents/Euro Truck Simulator 2/mod/promods-eu-map-v284.scs mounted to mod pool."
+    otro = r"00:00:02.200 : [fs] device C:/Users/x/Documents/Euro Truck Simulator 2/mod/real_life_currency_promods.scs mounted to mod pool."
+    log = tmp_path / "game.log.txt"
+    monkeypatch.setattr(client, "game_log_paths", lambda: {"ets2": str(log)})
+    log.write_text("\n".join([tmp, promods]), encoding="utf-8")
+    assert client.read_map_mods()["ets2"] == {**NO_MODS, "promods": True, "truckersmp": True}
+    log.write_text("\n".join([tmp, otro]), encoding="utf-8")
+    assert client.read_map_mods()["ets2"] == {**NO_MODS, "truckersmp": True}
+    # sin TruckersMP y sin lista sigue siendo "sin datos"
+    log.write_text(promods, encoding="utf-8")
+    assert client.read_map_mods()["ets2"] is None
+
+
 def test_detect_map_mods_flags():
     assert client.detect_map_mods(client.parse_active_mods(SAMPLE_LOG)) == {**NO_MODS, "promods": True}
     mods = [
@@ -2049,7 +2066,7 @@ def test_un_404_del_sitio_no_corta_los_demas(monkeypatch, tmp_path):
 @pytest.mark.parametrize("guardada, gana", [
     ("20261116b", "exe"),     # la guardada es de antes que el .exe
     ("20261221a", "cache"),   # la misma
-    ("20261225a", "cache"),   # el sitio salio despues del .exe y se llego a bajar
+    ("20261229a", "cache"),   # el sitio salio despues del .exe y se llego a bajar
     (None, "exe"),            # un index.html sin ?v= no se sabe de cuando es
 ])
 def test_lan_sin_sitio_se_queda_con_la_copia_mas_nueva(monkeypatch, tmp_path, guardada, gana):

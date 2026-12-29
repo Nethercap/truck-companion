@@ -310,6 +310,22 @@ def is_truckersmp_session(log_text: str) -> bool:
     return bool(_TMP_MOUNT_RE.search(log_text))
 
 
+def truckersmp_mounted_mods(log_text: str) -> list:
+    """Los mods del jugador en una sesion de TruckersMP, como parse_active_mods
+    pero solo con el archivo. Ahi el log no trae la lista "[mods] Active", y sin
+    ella no se veia ProMods en su servidor: la web cargaba el mapa de TruckersMP
+    (reportes #82 y #83, 29-12). El juego monta en el mod pool solo los activos;
+    los .mp de TruckersMP quedan afuera."""
+    import map_builder
+    mods = []
+    for m in map_builder._MOUNT_RE.finditer(log_text):
+        ruta = m.group("path").strip().replace("\\", "/")
+        if "/truckersmp/" in ruta.lower():
+            continue
+        mods.append({"file": os.path.splitext(ruta.rstrip("/").rsplit("/", 1)[-1])[0], "name": ""})
+    return mods
+
+
 # DLC de mapa: archivo en la carpeta del juego -> id de la web (DLC_LIST en
 # docs/app/pure.js). Steam baja el archivo de un DLC solo si lo tenes (y no
 # lo desactivaste en Steam), asi que con mirar la carpeta alcanza para que
@@ -424,7 +440,7 @@ def read_map_mods() -> dict:
         mods = parse_active_mods(text)
         flags = detect_map_mods(mods) if mods is not None else None
         if is_truckersmp_session(text):
-            flags = flags or detect_map_mods([])
+            flags = flags or detect_map_mods(truckersmp_mounted_mods(text))
             flags["truckersmp"] = True
         result[game] = flags
     return result

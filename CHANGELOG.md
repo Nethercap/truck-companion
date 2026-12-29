@@ -6,6 +6,8 @@ updates on its own and is not versioned here.
 
 ## Unreleased
 
+- TruckersMP: ProMods is detected on its ProMods server. The game's log has no mod list there, so
+  the dashboard loaded the map without ProMods and kept recalculating the route.
 - Follow the in-game GPS: if you haven't answered whether Truck Dash may read your latest save,
   Setup now asks at the top. The question used to wait until Setup was closed, so if you left it
   open while you played (building your map, for example), it only showed up after you quit the
